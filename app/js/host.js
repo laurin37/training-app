@@ -66,6 +66,7 @@
       return new Promise((gut, schlecht) => {
         const t = db.transaction('kv', art),
           r = f(t.objectStore('kv'));
+        if (art === 'readwrite' && t.commit) t.commit(); // sofort abschließen, falls die App gleich zugeht
         t.oncomplete = () => gut(r && r.result);
         t.onerror = t.onabort = () => schlecht(t.error);
       });
@@ -149,7 +150,7 @@
           }
         },
         z,
-        cache ? { cache } : {}
+        cache ? { cache } : { pause: 1500 } // ohne Zwischenspeicher nicht lange sammeln
       )
     );
     const da = await daten.start(),
@@ -221,7 +222,7 @@
         if (r && r.id !== alt && r.st === 'completed') break;
       }
       S.lauf = r;
-      await daten.abgleich();
+      await daten.abgleich(false);
       if (vonHand) T.toast(r && r.erg === 'success' ? 'Abgeglichen' : 'Der Abgleich ist nicht durchgelaufen. Mehr dazu unter „Daten“.');
     } catch (e) {
       S.laufFehler =
@@ -251,13 +252,14 @@
       T.host.an = true;
       automatik(false);
       setInterval(() => {
-        if (!document.hidden) daten.abgleich().catch(() => {});
+        if (!document.hidden) daten.abgleich(false).catch(() => {});
       }, 6e4);
       document.addEventListener('visibilitychange', () => {
-        daten.abgleich().catch(() => {});
+        daten.eilig = document.hidden; // beim Verlassen der App sofort abschicken
+        daten.abgleich(document.hidden).catch(() => {});
         if (!document.hidden) automatik(false);
       });
-      addEventListener('online', () => daten.abgleich().catch(() => {}));
+      addEventListener('online', () => daten.abgleich(false).catch(() => {}));
     },
     save: async (name, text) => {
       const a = document.createElement('a'),
@@ -420,6 +422,7 @@
     },
     cpclaude: () => T.copy(SATZ, 'Satz kopiert'),
     abmelden: async () => {
+      if (daten.offen.size) await daten.abgleich().catch(() => {});
       if (daten.offen.size && !confirm('Es gibt Änderungen, die noch nicht auf GitHub sind. Trotzdem abmelden?')) return;
       zugang.weg();
       try {

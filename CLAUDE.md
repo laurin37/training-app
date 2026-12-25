@@ -33,7 +33,7 @@ Gewöhnliche Skripte in fester Reihenfolge (siehe `app/index.html`), jedes in ei
 | `app/js/model.js` (`T`) | Datenmodell: Einheit aus Rohdaten (`actFull`, `actPuls`), Zuordnung Plan zu Einheit, Fitness und Form, Text für Intervals.icu |
 | `app/js/befunde.js` (`T.B`) | Statistik für die Analyse, ohne Oberfläche |
 | `app/js/util.js` | Text, Symbole, Diagramme (`timeChart`, `weekBars`, `dotChart`), Tabellen, Hinweise |
-| `app/js/gh.js` (`GH`) | Speicher über die GitHub-Schnittstelle: lesen, zusammenführen, ein Commit je Schub, Zwischenspeicher |
+| `app/js/gh.js` (`GH`) | Speicher über die GitHub-Schnittstelle: lesen, zusammenführen, Zwischenspeicher, ein Commit je Schub (10 s nach der letzten Änderung, spätestens nach 60 s, beim Verlassen der App sofort) |
 | `app/js/store.js` | Zustand `T.S`, `T.put`, `T.del`, abgeleitete Listen (`T.acts()`, `T.plans()`, `T.env()`) |
 | `app/js/host.js` | Alles, was mit GitHub zu tun hat: Anmeldung, Automatik, Stand der Übertragung |
 | `season.js`, `views.js`, `day.js`, `puls.js`, `eintragen.js`, `progress.js`, `analyse.js`, `daten.js` | die Ansichten |

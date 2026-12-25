@@ -1,5 +1,6 @@
 /* Daten in einem GitHub-Repository: eine JSON-Datei je Dokument, z. B. plan/2026-12-29-ride.json.
-   Gelesen wird über Baum und Blobs, geschrieben als ein Commit für alle Änderungen der letzten Sekunden.
+   Gelesen wird über Baum und Blobs, geschrieben als ein Commit für alle Änderungen, die kurz nacheinander kommen.
+   Bis dahin liegt jede Änderung im Zwischenspeicher des Geräts und geht spätestens beim nächsten Öffnen raus.
    Läuft in der Seite und in Node (Tests). */
 (function (g) {
   'use strict';
@@ -81,7 +82,8 @@
           branch: 'main',
           api: 'https://api.github.com',
           spaeter: ['trace'],
-          pause: 1500,
+          pause: 10000, // so lange ohne neue Änderung warten, dann ein Commit für alle
+          hoechstens: 60000, // aber nie länger als so
           fetch: (...a) => g.fetch(...a),
           cache: speicherLeer(),
           onChange() {},
@@ -96,7 +98,9 @@
       this.tree = null;
       this.stand = { st: 'idle', msg: '' };
       this.lauf = null;
-      this.uhr = 0;
+      this.uhr = 0; // läuft, solange noch Änderungen gesammelt werden
+      this.seit = 0; // erste Änderung der laufenden Sammlung
+      this.eilig = false; // App im Hintergrund: nichts mehr sammeln
     }
 
     /* ---------- Anfragen ---------- */
@@ -231,28 +235,42 @@
     }
 
     /* ---------- Schreiben ---------- */
+    // Bis zum Sichern auf dem Gerät ohne Warten, damit auch die letzte Eingabe vor dem Schließen ankommt
     async schreiben(pfad, neu) {
       if (!PFAD.test(pfad)) throw new Error('Unerwarteter Pfad ' + pfad);
       const alt = this.offen.get(pfad),
         inhalt = neu === null ? null : JSON.parse(JSON.stringify(neu));
       if (inhalt) delete inhalt.id; // die Kennung steckt im Dateinamen
-      const basis = alt ? alt.basis : this.baum.has(pfad) ? await this.blob(this.baum.get(pfad)) : null;
+      const basis = alt ? alt.basis : this.blobs.get(this.baum.get(pfad)) || null;
       this.offen.set(pfad, { neu: inhalt, basis });
-      await this.cache.set('offen', [...this.offen]).catch(() => {});
-      this.onChange(new Set([pfad.split('/')[0]]));
+      // Sichert das Gerät die Änderung nicht, soll sie nur kurz warten
+      const sichern = this.cache.set('offen', [...this.offen]).catch(() => this.planen(Math.min(this.pause, 1500)));
       this.zustand('busy', 'Speichert …');
-      clearTimeout(this.uhr);
-      this.uhr = setTimeout(() => this.abgleich().catch(() => {}), this.pause);
+      this.planen(this.pause);
+      this.onChange(new Set([pfad.split('/')[0]]));
+      await sichern;
     }
-    // Holt den Stand von GitHub und schreibt die offenen Änderungen als einen Commit
-    abgleich() {
+    planen(pause) {
+      if (this.eilig) return void this.abgleich().catch(() => {});
+      clearTimeout(this.uhr);
+      this.seit = this.seit || Date.now();
+      const rest = this.seit + this.hoechstens - Date.now();
+      this.uhr = setTimeout(() => this.abgleich().catch(() => {}), Math.max(0, Math.min(pause, rest)));
+    }
+    // Holt den Stand von GitHub und schreibt die offenen Änderungen als einen Commit.
+    // sofort = false: Werden gerade Änderungen gesammelt, nur holen und die Sammlung nicht unterbrechen
+    abgleich(sofort = true) {
+      if (sofort) {
+        clearTimeout(this.uhr);
+        this.uhr = this.seit = 0;
+      }
       return (this.lauf = (this.lauf || Promise.resolve()).catch(() => {}).then(() => this.runde()));
     }
     async runde() {
       try {
         if (!this.commit) this.zustand('busy', 'Lade deine Daten …');
         await this.holen();
-        for (let versuch = 0; this.offen.size; versuch++) {
+        for (let versuch = 0; this.offen.size && !this.uhr; versuch++) {
           const weg = new Map(this.offen),
             eintrag = [],
             shas = new Map();
@@ -297,7 +315,8 @@
           await this.cache.set('offen', [...this.offen]).catch(() => {});
           await this.merken();
         }
-        this.zustand('ok', 'Alles gespeichert');
+        if (this.offen.size) this.zustand('busy', 'Speichert …');
+        else this.zustand('ok', 'Alles gespeichert');
       } catch (e) {
         this.zustand(e.code === 'offline' ? 'off' : 'err', this.meldung(e), e.code);
         throw e;
