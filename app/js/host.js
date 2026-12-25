@@ -61,12 +61,12 @@
       r.onsuccess = () => gut(r.result);
       r.onerror = () => schlecht(r.error);
     });
-    const tun = async (art, f) => {
+    const tun = async (f, sofort = true) => {
       const db = await auf;
       return new Promise((gut, schlecht) => {
-        const t = db.transaction('kv', art),
+        const t = db.transaction('kv', 'readwrite'),
           r = f(t.objectStore('kv'));
-        if (art === 'readwrite' && t.commit) t.commit(); // sofort abschließen, falls die App gleich zugeht
+        if (sofort && t.commit) t.commit(); // sofort abschließen, falls die App gleich zugeht
         t.oncomplete = () => gut(r && r.result);
         t.onerror = t.onabort = () => schlecht(t.error);
       });
@@ -86,9 +86,17 @@
           r.onerror = () => schlecht(r.error);
         });
       },
-      set: (k, v) => tun('readwrite', s => s.put(v, k)),
-      del: k => tun('readwrite', s => s.delete(k)),
-      leeren: () => tun('readwrite', s => s.clear())
+      set: (k, v) => tun(s => s.put(v, k)),
+      // wenn: nur löschen, falls der gespeicherte Wert noch passt. Ein anderes Fenster kann ihn geändert haben
+      del: (k, wenn) =>
+        wenn
+          ? tun(s => {
+              const r = s.get(k);
+              r.onsuccess = () => wenn(r.result) && s.delete(k);
+              return r;
+            }, false)
+          : tun(s => s.delete(k)),
+      leeren: () => tun(s => s.clear())
     };
   };
 
@@ -108,9 +116,17 @@
           );
       }
     }),
+    kennungen: c => daten.kennungen(c),
+    lesbar: p => !daten.kaputt.has(p + '.json'),
+    // Aus einer Sicherung: [[Sammlung, Kennung, Inhalt]], überschreibt nichts
+    ergaenzen: l =>
+      daten.schreibenAlle(
+        l.map(([c, id, o]) => [`${c}/${id}.json`, o]),
+        true
+      ),
     doc: p => ({
-      get: async () => {
-        const o = await daten.lesen(p + '.json');
+      get: async merken => {
+        const o = await daten.lesen(p + '.json', merken);
         return { exists: !!o, data: () => o };
       },
       set: o => daten.schreiben(p + '.json', o),
@@ -267,7 +283,7 @@
       a.href = u;
       a.download = name;
       a.click();
-      setTimeout(() => URL.revokeObjectURL(u), 1e4);
+      setTimeout(() => URL.revokeObjectURL(u), 3e5); // am iPhone fragt der Browser erst nach, das darf dauern
     }
   };
 
@@ -284,6 +300,8 @@
     return e.stand !== 'übertragen' ? 'halt' : e.hinweis && /^\S+: /.test(e.hinweis) ? 'warn' : 'ok';
   };
   T.icuNote = p => (((status() || {}).einheiten || {})[p.id] || {}).hinweis || '';
+  // Einheit, die es in Intervals.icu nicht mehr gibt und die die Automatik nicht von selbst löscht (seit einer Stunde weg)
+  T.icuFehlt = a => Date.now() - Date.parse(((status() || {}).vermisst || {})[a.id]) > 36e5;
   T.ziele = p => {
     const x = {
       ok: ['check', 'Steht in Intervals.icu. MyWhoosh, Wahoo und dein Kalender bekommen sie von dort.', 'ok'],
@@ -393,7 +411,7 @@
       ['Angeschlossen', s.geraete],
       ['FTP in Intervals.icu', s.ftp ? `${s.ftp[0]} W am Trainer, ${s.ftp[1]} W draußen` : '']
     ])}
-    ${s.ftp && (s.ftp[0] !== fi || s.ftp[1] !== fo) ? `<p class="cond">${ic('warn')}<span>Dein Plan rechnet mit ${fi} W am Trainer und ${fo} W draußen. Trag in Intervals.icu dieselben Werte ein, sonst stimmen die Watt in MyWhoosh nicht.</span></p>` : ''}
+    ${s.ftp && (s.ftp[0] !== fi || s.ftp[1] !== fo) ? `<p class="cond">${ic('warn')}<span>Dein Plan rechnet mit ${T.nf(fi)} W am Trainer und ${T.nf(fo)} W draußen. Trag in Intervals.icu dieselben Werte ein, sonst stimmen die Watt in MyWhoosh nicht.</span></p>` : ''}
     ${bad.length ? `<ul class="ziele" style="margin-top:12px">${bad.map(p => `<li class="w">${ic('warn', 's')}<span><b>${esc(D.day(p.date))}, ${esc(p.title)}:</b> ${esc(T.icuNote(p) || 'nicht übernommen')}</span></li>`).join('')}</ul>` : ''}`
         : `<p>Damit dein Plan in MyWhoosh und auf den Wahoo kommt und fertige Einheiten hier erscheinen, braucht die Automatik einmal deinen API-Schlüssel von Intervals.icu.</p>
     <ol class="steps" style="margin-top:16px"><li><span>Kopiere den Schlüssel aus den <a href="https://intervals.icu/settings" target="_blank" rel="noopener">Einstellungen von Intervals.icu</a>, ganz unten bei „Developer Settings“.</span></li><li><span>Lege ihn auf GitHub als Secret mit dem Namen <b>INTERVALS_KEY</b> ab. Danach kann ihn niemand mehr auslesen, auch die App und Claude nicht.<br><a class="btn" href="${esc(web('/settings/secrets/actions/new'))}" target="_blank" rel="noopener">Secret anlegen</a></span></li><li><span>Starte den ersten Abgleich.</span></li></ol>${s && s.meldung ? `<p class="cond">${ic('warn')}<span>${esc(s.meldung)}</span></p>` : ''}`

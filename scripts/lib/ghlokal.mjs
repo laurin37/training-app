@@ -4,16 +4,25 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
+// Nur Dateien, wie sie im Daten-Repository vorkommen: ein Ordner, ein Name. Alles andere könnte außerhalb landen
+const PFAD = /^[a-z]+\/[^/\\]+\.json$/;
 const sha = b => createHash('sha1').update(b).digest('hex');
-const blob = text => {
-  const b = Buffer.from(text);
-  return sha(Buffer.concat([Buffer.from(`blob ${b.length}\0`), b]));
-};
 
 export function ghLokal({ dir, token = null, automatik = null }) {
   const trees = new Map(),
     commits = new Map(),
+    blobs = new Map(), // Prüfsumme -> Inhalt
+    summen = new Map(), // Inhalt -> Prüfsumme, damit nicht jede Anfrage alles neu rechnet
     laeufe = [];
+  const blob = text => {
+    if (!summen.has(text)) {
+      const b = Buffer.from(text),
+        k = sha(Buffer.concat([Buffer.from(`blob ${b.length}\0`), b]));
+      summen.set(text, k);
+      blobs.set(k, text);
+    }
+    return summen.get(text);
+  };
   let kopf = null,
     kopfTree = null;
   const lesen = () => {
@@ -48,6 +57,8 @@ export function ghLokal({ dir, token = null, automatik = null }) {
   async function antwort(methode, pfad, auth, body) {
     if (token && auth !== 'Bearer ' + token) return [401, { message: 'Bad credentials' }];
     let m;
+    if (methode === 'GET' && (m = pfad.match(/^\/git\/blobs\/(\w+)$/)))
+      return blobs.has(m[1]) ? [200, blobs.get(m[1])] : [404, { message: 'Not Found' }];
     const s = stand();
     if (methode === 'GET' && pfad === '/branches/main')
       return s.tree && trees.get(s.tree).size
@@ -64,11 +75,16 @@ export function ghLokal({ dir, token = null, automatik = null }) {
             }
           ]
         : [404, { message: 'Not Found' }];
-    if (methode === 'GET' && (m = pfad.match(/^\/git\/blobs\/(\w+)$/))) {
-      for (const t of trees.values()) for (const x of t.values()) if (blob(x) === m[1]) return [200, x];
-      return [404, { message: 'Not Found' }];
+    if (methode === 'GET' && (m = pfad.match(/^\/compare\/(\w+)\.\.\.(\w+)(\?.*)?$/))) {
+      if (!commits.has(m[1]) || !commits.has(m[2])) return [404, { message: 'Not Found' }];
+      const vor = (von, bis) => {
+        for (let l = [bis]; l.length; l = l.flatMap(c => (commits.get(c) || { parents: [] }).parents)) if (l.includes(von)) return true;
+        return false;
+      };
+      return [200, { status: m[1] === m[2] ? 'identical' : vor(m[1], m[2]) ? 'ahead' : vor(m[2], m[1]) ? 'behind' : 'diverged' }];
     }
     if (methode === 'POST' && pfad === '/git/trees') {
+      if (!body.tree.every(e => PFAD.test(e.path))) return [422, { message: 'tree.path contains a malformed path component' }];
       const t = new Map(trees.get(body.base_tree));
       for (const e of body.tree) {
         if (e.sha === null) {
