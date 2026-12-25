@@ -555,7 +555,7 @@
         b = v[v.length - 1],
         mx = v.reduce((m, x) => (x.rm > m.rm ? x : m), v[0]);
       h.push(
-        `<figure class="fig wide gym"><div class="head"><h3>${esc(cur)}: bester Satz zuletzt ${nf(b.kg, b.kg % 1 ? 1 : 0)} kg × ${b.reps}</h3><label class="fld" style="grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px">Übung<select data-a-change="ex">${list.map(([n, x]) => `<option${n === cur ? ' selected' : ''} value="${esc(n)}">${esc(n)} (${x.length}×)</option>`).join('')}</select></label></div><p class="muted sm">Geschätzte Maximalkraft für eine Wiederholung aus dem besten Satz (Epley). Erste Einheit: ${nf(a.kg, a.kg % 1 ? 1 : 0)} kg × ${a.reps}. Bestwert am ${D.short(mx.d)}: ${nf(mx.kg, mx.kg % 1 ? 1 : 0)} kg × ${mx.reps}.</p><div class="plot" id="c-ex"></div>${T.tab(
+        `<figure class="fig wide gym"><div class="head"><h3>${esc(cur)}: bester Satz zuletzt ${nf(b.kg, b.kg % 1 ? 1 : 0)} kg × ${nf(b.reps)}</h3><label class="fld" style="grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px">Übung<select data-a-change="ex">${list.map(([n, x]) => `<option${n === cur ? ' selected' : ''} value="${esc(n)}">${esc(n)} (${x.length}×)</option>`).join('')}</select></label></div><p class="muted sm">Geschätzte Maximalkraft für eine Wiederholung aus dem besten Satz (Epley). Erste Einheit: ${nf(a.kg, a.kg % 1 ? 1 : 0)} kg × ${nf(a.reps)}. Bestwert am ${D.short(mx.d)}: ${nf(mx.kg, mx.kg % 1 ? 1 : 0)} kg × ${nf(mx.reps)}.</p><div class="plot" id="c-ex"></div>${T.tab(
           ['Datum', 'Alle Sätze (kg × Wdh.)', 'Geschätztes Maximum'],
           v
             .slice()

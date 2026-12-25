@@ -352,3 +352,26 @@ test('Dort gelöschte Einheit mit geprüftem Puls: Hinweis am Tag, von Hand lös
   await a.fertig();
   assert.deepEqual(w.lies(p), o);
 });
+test('Ein Eintrag mit falschem Datum hält die Ansichten nicht auf', async () => {
+  const w = welt();
+  for (const [p, o] of Object.entries({
+    'act/x1': { date: '2027-02-30', sport: 'ride', name: 'x', sec: 600 },
+    'act/x2': { sport: 'unbekannt', name: 'x', sec: 600, date: HEUTE },
+    'plan/x3': { date: 'morgen', sport: 'ride', title: 'x' },
+    'event/x4': { date: '2027', name: 'x' },
+    'test/x5': { kind: 'ramp', ftp: 230 },
+    'block/x6': { n: 9, from: HEUTE, to: 'später', name: 'x' }
+  }))
+    w.lege(p, o);
+  const a = await w.oeffne();
+  for (const o of [
+    { view: 'start' },
+    { view: 'kalender', mode: 'tag', date: HEUTE },
+    { view: 'kalender', mode: 'monat' },
+    { view: 'fortschritt' },
+    { view: 'daten' }
+  ]) {
+    a.T.go(o);
+    assert.doesNotMatch(a.text(), /lässt sich gerade nicht zeigen/, JSON.stringify(o));
+  }
+});

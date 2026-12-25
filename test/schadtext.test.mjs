@@ -1,0 +1,169 @@
+// Kein Feld der Daten darf als HTML in der Oberfläche landen. Namen und Notizen kommen zum Teil von außen (Intervals.icu, Geräte),
+// und mit eingeschleustem HTML wäre der Zugangsschlüssel in Gefahr. Der Test setzt der Reihe nach in jedes Feld einen Schadtext ein
+// und öffnet alles, was dieses Feld zeigen könnte.
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { D, Ordner } from '../scripts/lib/daten.mjs';
+import { beispiel } from './beispiel.mjs';
+import { oeffne, warte } from './dom.mjs';
+
+const HEUTE = '2027-03-10',
+  GIFT = '"\'><b data-gift="1">x</b>';
+let app, plan, fahrt, kraft;
+before(async () => {
+  const dir = beispiel({ t: HEUTE }),
+    o = new Ordner(dir),
+    letzte = s => o.acts().findLast(a => a.sport === s),
+    neu = (s, id, x) => o.schreib(s, id, { ...(o[s].get(id) || {}), ...x });
+  plan = o.plaene().find(p => p.sport === 'ride' && p.date > HEUTE);
+  fahrt = letzte('ride');
+  kraft = letzte('gym');
+  // Beispieldaten um alles ergänzen, was die App sonst noch anzeigen kann
+  neu('plan', plan.id, { alt: [{ t: 'Ersatz', code: plan.code, in: 1 }], cond: 'Bedingung', feel: 'Gefühl', was: HEUTE });
+  neu('plan', '2027-03-09-swim', {
+    date: '2027-03-09',
+    sport: 'swim',
+    type: 'schwimm',
+    title: 'Technik',
+    status: 'skipped',
+    why: 'Erkältung'
+  });
+  for (let i = 0; i < 6; i++)
+    neu('act', 'l' + i, {
+      ...{ date: D.add(HEUTE, -5 * i - 2), start: '09:00', sport: i % 2 ? 'run' : 'swim', type: 'Run', name: 'Lauf', sec: 2400, km: 5 },
+      ...{ txt: 'ohne Schmerzen, 5,5 km', hr: 140, hrMax: 160, tss: 30, est: 1, cad: 84, hm: 20, temp: 11, src: 'ich' }
+    });
+  neu('insight', 'n1', { art: 'gut', titel: 'Titel', text: 'Text', folge: 'Folge', sicher: 'sicher', beleg: 'Beleg', pos: 1 });
+  neu('coach', HEUTE + '-stand', { art: 'stand', date: HEUTE, titel: 'Stand', text: 'Hinweis' });
+  neu('coach', '2027-02-01-stand', { art: 'stand', date: '2027-02-01', titel: 'Alt', text: 'Alt' });
+  neu('block', 'b1', { sum: 'Rückblick' });
+  neu('event', 'alt', { name: 'Rennen', date: '2027-02-20', prio: 'B', dist: '50 km', goal: 'x', res: 'Dritter', info: 'Info', done: 1 });
+  neu('event', 'lauf', { name: 'Lauf', bis: 'zum Lauf', date: '2027-04-20', prio: 'A', dist: '10 km', goal: 'x', info: 'Info', tent: 1 });
+  neu('day', HEUTE, { date: HEUTE, legs: 2, sleep: 7.5, stomach: 1, gh: 50, felt: 1, note: 'Notiz' });
+  neu('meta', 'status', {
+    ...{ verbunden: true, meldung: 'Meldung', einheitenMsg: 'Einheiten', geraete: 'MyWhoosh', ftp: [231, 241], nurStrava: ['2027-03-09'] },
+    vermisst: { [fahrt.id]: '2026-01-01T10:00Z' },
+    einheiten: { [plan.id]: { icu: '1', hash: 'x', stand: 'Fehler', hinweis: 'WAHOO: Hinweis', datum: plan.date } }
+  });
+  app = await oeffne({ dir, heute: HEUTE });
+});
+after(() => app.zu());
+
+/* ---------- Felder ---------- */
+const FREI = ['einheiten', 'vermisst', 'best']; // Objekte, deren Schlüssel selbst Daten sind
+// Alle Wege zu Einzelwerten, Listen von Objekten zusammengefasst: iv.*.3, weeks.*.t
+function wege(x, bisher = [], alle = new Map()) {
+  for (const [k, v] of Object.entries(x)) {
+    const sammeln = Array.isArray(x) ? typeof x[0] === 'object' || x.length > 12 : FREI.includes(bisher.at(-1)),
+      weg = [...bisher, sammeln ? '*' : k];
+    if (v && typeof v === 'object') wege(v, weg, alle);
+    else alle.set(weg.join('.'), weg);
+  }
+  return alle;
+}
+function vergifte(x, [k, ...rest]) {
+  for (const n of k === '*' ? Object.keys(x || {}) : [k]) {
+    if (!x || typeof x !== 'object' || !(n in x)) continue;
+    if (rest.length) vergifte(x[n], rest);
+    else x[n] = (typeof x[n] === 'string' ? x[n] : '') + GIFT;
+  }
+}
+const felder = s => {
+  const m = new Map();
+  for (const x of s === 'config' ? [app.S.cfg] : app.S[s].values()) for (const [k, w] of wege(x)) if (k !== 'id') m.set(k, w);
+  return [...m.values()];
+};
+
+/* ---------- Ansichten ---------- */
+const tag = (date, puls = null) => app.T.go({ view: 'kalender', mode: 'tag', date, puls }),
+  kalender = mode => app.T.go({ view: 'kalender', mode, date: HEUTE }),
+  fortschritt = sport => app.T.go({ view: 'fortschritt', sport, range: 'all' });
+const ZEIGE = {
+  start: () => app.T.go({ view: 'start' }),
+  woche: () => kalender('woche'),
+  monat: () => kalender('monat'),
+  heute: () => tag(HEUTE),
+  fahrt: () => tag(fahrt.date),
+  puls: async () => {
+    tag(fahrt.date, fahrt.id);
+    await warte(1); // der Verlauf lädt nach
+  },
+  kraft: () => tag(kraft.date),
+  lauf: () => tag('2027-03-08'),
+  geplant: () => tag(plan.date),
+  ausgefallen: () => tag('2027-03-09'),
+  rad: () => fortschritt('ride'),
+  gym: () => fortschritt('gym'),
+  laufen: () => fortschritt('run'),
+  schwimmen: () => fortschritt('swim'),
+  analyse: () => app.T.go({ view: 'analyse' }),
+  daten: () => app.T.go({ view: 'daten' }),
+  bearbeiten: () => app.T.editDlg(plan.id),
+  eintrag: () => app.T.logDlg({ a: app.T.acts().find(a => a.id === kraft.id), d: HEUTE }),
+  gemacht: () => app.T.logDlg({ p: app.T.plans().find(p => p.sport === 'gym' && p.date > HEUTE), d: HEUTE }),
+  verschieben: () => app.T.moveDlg(plan.id)
+};
+const TAGE = ['heute', 'fahrt', 'kraft', 'lauf', 'geplant', 'ausgefallen'],
+  WO = {
+    act: ['start', 'woche', 'monat', ...TAGE, 'puls', 'rad', 'gym', 'laufen', 'schwimmen', 'eintrag', 'gemacht'],
+    plan: ['start', 'woche', 'monat', ...TAGE, 'rad', 'bearbeiten', 'eintrag', 'gemacht', 'verschieben'],
+    config: ['start', 'geplant', 'rad', 'daten'],
+    day: ['heute', 'fahrt', 'rad'],
+    block: ['start', 'woche', 'monat', 'geplant'],
+    event: ['start', 'woche', 'monat', 'rad', 'laufen'],
+    test: ['start', 'rad', 'daten'],
+    insight: ['analyse'],
+    coach: ['start', 'heute'],
+    meta: ['start', 'geplant', 'fahrt', 'daten']
+  };
+
+// Vergiftet diese Felder in allen Einträgen einer Sammlung, öffnet die Ansichten und liefert, wo der Schadtext zu HTML wurde
+async function suche(sammlung, liste, wo) {
+  const { S } = app,
+    funde = [],
+    k = sammlung === 'config' ? 'cfg' : sammlung,
+    alt = S[k],
+    gift = x => {
+      const y = structuredClone(x);
+      for (const w of liste) vergifte(y, w);
+      return y;
+    };
+  S[k] = k === 'cfg' ? gift(alt) : new Map([...alt].map(([id, x]) => [id, gift(x)]));
+  S.v++;
+  for (const v of wo) {
+    await ZEIGE[v]();
+    if (app.$('[data-gift]')) funde.push(`${sammlung}: ${liste.map(w => w.join('.')).join(', ')} in „${v}“`);
+  }
+  S[k] = alt;
+  S.v++;
+  return funde;
+}
+
+test('Der Schadtext würde auffallen', async () => {
+  const haupt = app.$('#main');
+  haupt.innerHTML = `<p title="${GIFT}">`;
+  assert.ok(app.$('[data-gift]'));
+  haupt.innerHTML = `<p title="${app.T.esc(GIFT)}">${app.T.esc(GIFT)}</p>`;
+  assert.equal(app.$('[data-gift]'), null);
+  assert.ok(felder('act').length > 40 && felder('config').length > 20, 'es gibt genug Felder zu prüfen');
+});
+for (const s of Object.keys(WO))
+  test(`Kein Feld aus ${s}/ wird zu HTML`, async () => {
+    const funde = [];
+    // Die Analyse rechnet lange, für sie reicht ein Durchgang mit allen Feldern zugleich
+    for (const l of s === 'insight' ? [felder(s)] : felder(s).map(w => [w])) funde.push(...(await suche(s, l, WO[s])));
+    assert.deepEqual(funde, []);
+  });
+test('Auch die Analyse zeigt Texte nur als Text', async () => {
+  const texte = ['name', 'title', 'txt', 'note', 'goal', 'sum', 'titel', 'text', 'start', 'type'],
+    funde = [];
+  for (const s of ['act', 'plan', 'day', 'block'])
+    funde.push(
+      ...(await suche(
+        s,
+        felder(s).filter(w => texte.includes(w.at(-1))),
+        ['analyse']
+      ))
+    );
+  assert.deepEqual(funde, []);
+});

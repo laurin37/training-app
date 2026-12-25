@@ -98,7 +98,7 @@
           py = Y(T.loadAt(x.date).c);
         s += `<path d="M${px} ${py - 6}l6.5 11h-13z" class="trig"/>`;
         if (lx - px > 54 && px > 26) {
-          s += `<text x="${px}" y="${py + 22}" text-anchor="middle" class="tl">${x.ftp} W</text>`;
+          s += `<text x="${px}" y="${py + 22}" text-anchor="middle" class="tl">${T.nf(x.ftp)} W</text>`;
           lx = px;
         }
       }
