@@ -1,5 +1,7 @@
 // Prüft das Daten-Repository, bevor geänderte Pläne hochgeladen werden: node scripts/pruefen.mjs ../training-daten
-// Zeigt Fehler, Hinweise und die kommenden Einheiten mit gerechneter Dauer und Belastung.
+// Zeigt Fehler, Hinweise und die kommenden Einheiten mit gerechneter Dauer und Belastung. Vergleicht außerdem mit main,
+// damit niemand aus Versehen Einheiten, Tages-Checks oder selbst geprüften Puls löscht.
+import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { D, Ordner, T, TM, heute } from './lib/daten.mjs';
 
@@ -10,12 +12,86 @@ const ARTEN = {
   swim: ['schwimm', 'test', 'race', 'ruhe']
 };
 
+/* ---------- Vergleich mit main ---------- */
+const WENIGE = 3, // so viele Einträge darf ein Zweig löschen, mehr ist eher ein Versehen
+  INHALT = {
+    act: ['date', 'sec', 'np', 'hrOk', 'ex', 'txt'],
+    day: ['legs', 'sleep', 'stomach', 'gh', 'felt', 'note'],
+    test: ['date', 'best', 'cp', 'ftp']
+  };
+// Dateien, die es auf main gibt und die hier fehlen oder anders sind: [[Pfad, Inhalt auf main]].
+// Ohne Git oder ohne main (Beispieldaten, Kopie) gibt es nichts zu vergleichen.
+function anders(pfad) {
+  const git = (...a) =>
+      execFileSync('git', ['-C', pfad, ...a], { encoding: 'utf8', maxBuffer: 2 ** 28, stdio: ['ignore', 'pipe', 'ignore'] }),
+    liste = (...a) =>
+      git(...a)
+        .split('\0')
+        .filter(Boolean);
+  try {
+    const basis = git('merge-base', 'HEAD', 'origin/main').trim(),
+      ordner = ['act', 'arch', 'day', 'test', 'trace'];
+    return {
+      alle: new Set(liste('ls-tree', '-r', '-z', '--name-only', basis)),
+      dateien: liste('diff', '-z', '--name-only', '--no-renames', '--diff-filter=DM', '--relative', basis, '--', ...ordner).map(f => {
+        try {
+          return [f, f.startsWith('trace/') ? null : JSON.parse(git('show', `${basis}:./${f}`))];
+        } catch {
+          return [f, null];
+        }
+      })
+    };
+  } catch {
+    return { alle: new Set(), dateien: [] };
+  }
+}
+function verluste(pfad, o) {
+  const { alle, dateien } = anders(pfad),
+    acts = new Map(o.acts().map(a => [a.id, a])),
+    tage = o.days(),
+    kaputt = new Set(o.fehler.map(f => f[0])),
+    fehler = [],
+    weg = new Set();
+  const leerer = (art, alt, neu) => !neu || INHALT[art].some(k => alt[k] != null && neu[k] == null),
+    einheit = (id, alt) => {
+      const neu = o.act.get(id) || acts.get(id),
+        w = `act/${id}.json`;
+      if (alt.hrBy && !neu) fehler.push(`${w}: gelöscht, obwohl der Puls selbst geprüft ist`);
+      else if (alt.hrBy && (!neu.hrBy || JSON.stringify(neu.hrOk) !== JSON.stringify(alt.hrOk)))
+        fehler.push(`${w}: selbst geprüfte Pulsabschnitte (hrOk) geändert`);
+      else if (leerer('act', alt, neu)) weg.add(w);
+    },
+    tag = (d, alt) => leerer('day', alt, tage.get(d)) && weg.add(`day/${d}.json`);
+  for (const [f, alt] of dateien) {
+    const [art, id] = f.replace(/\.json$/, '').split('/');
+    if (kaputt.has(f)) continue; // steht schon bei den Fehlern
+    if (art === 'trace') {
+      if (!o.lies('trace', id) && (o.act.has(id) || acts.has(id))) weg.add(f);
+    } else if (!alt) continue;
+    else if (art === 'act') einheit(id, alt);
+    else if (art === 'day') tag(alt.date || id, alt);
+    else if (art === 'test') leerer('test', alt, o.test.get(id)) && weg.add(f);
+    // Im Archiv zählt der Inhalt. Gibt es auf main auch eine einzelne Datei, gilt die
+    else if (id.startsWith('acts')) for (const x of alt.items || []) alle.has(`act/${x.id}.json`) || einheit(x.id, x);
+    else if (id.startsWith('days')) for (const x of alt.items || []) alle.has(`day/${x.date}.json`) || tag(x.date, x);
+  }
+  const l = [...weg],
+    text = l.slice(0, 5).join(', ') + (l.length > 5 ? ` und ${l.length - 5} weitere` : '');
+  if (l.length > WENIGE) fehler.push(`${l.length} Einträge fehlen oder sind leerer als auf main: ${text}`);
+  if (fehler.length) fehler[fehler.length - 1] += '. Ist das gewollt, führ den Zweig auf GitHub selbst zusammen (Pull Request)';
+  return { fehler, hinweise: l.length && l.length <= WENIGE ? [`gegenüber main fehlt oder ist leerer: ${text}`] : [] };
+}
+
 export function pruefen(pfad, t = heute()) {
   const o = new Ordner(pfad),
     fehler = o.fehler.map(([f, m]) => `${f}: kein gültiges JSON (${m})`),
     hinweise = [],
     cfg = o.cfg;
   if (!cfg) return { fehler: fehler.concat('config/main.json fehlt'), hinweise, kommend: [] };
+  const v = verluste(pfad, o);
+  fehler.push(...v.fehler);
+  hinweise.push(...v.hinweise);
+  for (const [id, a] of o.act) if (!D.ok(a.date)) fehler.push(`act/${id}.json: date fehlt oder ist kein echter Tag`);
   const plaene = o.plaene(),
     by = new Map();
   for (const p of plaene) by.set(p.date, (by.get(p.date) || []).concat(p));
