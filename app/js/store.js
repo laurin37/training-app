@@ -81,22 +81,18 @@
       );
   };
 
-  /* ---------- Schreiben: ein Schreibvorgang je Dokument zur Zeit ---------- */
-  const queue = {};
-  const chain = (k, f) => {
-    const p = (queue[k] || Promise.resolve()).catch(() => {}).then(f);
-    queue[k] = p;
-    return p.catch(e => {
+  /* ---------- Schreiben: sofort weitergeben, gh.js hält die Reihenfolge ein ---------- */
+  const melde = p =>
+    p.catch(e => {
       T.toast(T.host.err(e) || 'Speichern hat nicht geklappt. Bitte noch einmal versuchen.');
       throw e;
     });
-  };
   T.put = (c, id, data) => {
     const o = Object.assign({}, data);
     delete o._;
     S[c] instanceof Map ? S[c].set(id, Object.assign({ id }, o)) : (S.cfg = o);
     S.v++;
-    return chain(c + '/' + id, () => S.db.doc(c + '/' + id).set(o));
+    return melde(S.db.doc(c + '/' + id).set(o));
   };
   // Gelöschte Einheiten und „Rückgängig“: host.js kann beides ergänzen, zum Beispiel um den Kalendereintrag
   T.delPlan = id => T.del('plan', id);
@@ -104,7 +100,7 @@
   T.del = (c, id) => {
     S[c].delete(id);
     S.v++;
-    return chain(c + '/' + id, () => S.db.doc(c + '/' + id).delete());
+    return melde(S.db.doc(c + '/' + id).delete());
   };
 
   /* ---------- Abgeleitete Daten (je Datenstand einmal) ---------- */

@@ -324,7 +324,7 @@
   document.addEventListener('change', e => {
     const x = e.target,
       f = x.closest('[data-check]');
-    if (f) return T.saveCheck(f, x.type === 'radio');
+    if (f) return T.saveCheck(f);
     if (x.id === 'mv-date') return T.moveWarn();
     if (x.dataset.aChange === 'ex') return go({ ex: x.value }, true);
   });

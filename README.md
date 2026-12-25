@@ -14,7 +14,7 @@ App im Browser  ⇄  training-daten (privat)  ⇄  GitHub Action „Abgleich“ 
                      Claude plant und wertet aus
 ```
 
-- Die App hat keinen eigenen Server. Sie liest und schreibt die Dateien direkt über die GitHub-Schnittstelle. Jede Änderung ist ein Commit und lässt sich zurückholen.
+- Die App hat keinen eigenen Server. Sie liest und schreibt die Dateien direkt über die GitHub-Schnittstelle. Änderungen kurz nacheinander fasst sie zu einem Commit zusammen, jeder frühere Stand lässt sich zurückholen.
 - Ohne Netz zeigt sie den letzten Stand. Änderungen speichert sie zwischen und lädt sie später hoch.
 - Claude arbeitet im Daten-Repository. Die Anleitung dafür steht dort in `CLAUDE.md` (Vorlage: `vorlage/CLAUDE.md`).
 

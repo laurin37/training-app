@@ -51,36 +51,32 @@
   )}</div>
   <label class="fld">Notiz <small>nur wenn etwas auffällt</small><textarea id="nt-${d}" data-k="note">${esc(c.note || '')}</textarea></label></form>`;
   };
-  const saveT = {};
-  T.saveCheck = function (f, now) {
+  // Jede Eingabe geht sofort in den Speicher des Geräts, gh.js fasst sie zu einem Commit zusammen
+  T.saveCheck = function (f) {
     const d = f.dataset.check,
-      go = () => {
-        delete saveT[d];
-        const o = Object.assign({}, T.days().get(d) || {}, { date: d });
-        delete o.id;
-        for (const e of T.$$('[data-k]', f)) {
-          const k = e.dataset.k;
-          if (e.type === 'radio') {
-            if (e.checked) o[k] = +e.value;
-          } else if (e.type === 'number') {
-            if (e.value === '') delete o[k];
-            else o[k] = parseFloat(e.value);
-          } else {
-            if (e.value.trim()) o[k] = e.value.trim();
-            else delete o[k];
-          }
-        }
-        o.at = new Date().toISOString();
-        T.put('day', d, o)
-          .then(() => {
-            const h = T.$(`[data-saved="${d}"]`);
-            if (h) h.textContent = 'Gespeichert';
-          })
-          .catch(() => {});
-      };
-    clearTimeout(saveT[d]);
-    if (now) go();
-    else saveT[d] = setTimeout(go, 1200);
+      alt = Object.assign({}, T.days().get(d) || {}, { date: d });
+    delete alt.id;
+    const o = Object.assign({}, alt);
+    for (const e of T.$$('[data-k]', f)) {
+      const k = e.dataset.k;
+      if (e.type === 'radio') {
+        if (e.checked) o[k] = +e.value;
+      } else if (e.type === 'number') {
+        if (e.value === '') delete o[k];
+        else o[k] = parseFloat(e.value);
+      } else {
+        if (e.value.trim()) o[k] = e.value.trim();
+        else delete o[k];
+      }
+    }
+    if (GH.gleich(alt, o)) return; // nur das Feld verlassen
+    o.at = new Date().toISOString();
+    T.put('day', d, o)
+      .then(() => {
+        const h = T.$(`[data-saved="${d}"]`);
+        if (h) h.textContent = 'Gespeichert';
+      })
+      .catch(() => {});
   };
 
   /* ---------- Leistungsverlauf ---------- */
