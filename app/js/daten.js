@@ -15,9 +15,9 @@
       is = S.owner !== false;
     el.innerHTML = `<section class="band"><div class="wrap"><h1>Daten und Verbindungen</h1><div class="two"><div class="wrap">
 ${T.host.html(is)}</div>
-  <div class="wrap"><div class="panel"><h2>Deine Werte</h2><form class="form" id="f-cfg" style="margin-top:14px"><div class="f2"><label class="fld">Gewicht (kg)<input type="number" id="v-kg" step="0.1" min="40" max="150" inputmode="decimal" value="${c.kg}"></label><label class="fld">HFmax<input type="number" id="v-hf" min="120" max="230" inputmode="numeric" value="${c.hfMax}"></label><label class="fld">Schwellenpuls<input type="number" id="v-lt" min="100" max="210" inputmode="numeric" value="${c.lthr}"></label></div><button class="btn">Speichern</button></form><p class="muted sm" style="margin-top:12px">Diese Werte gelten nur in der App. In Intervals.icu trägst du sie getrennt ein.</p></div>
-  <div class="panel"><h2>Neuer Test</h2><p class="muted" style="margin:4px 0 14px">Aus der besten Minute im Ramp-Test wird die FTP: Faktor ${nf(c.ramp.ftp, 3)}.</p><form class="form" id="f-test"><div class="f2"><label class="fld">Datum<input type="date" id="t-date" value="${t}" required></label><label class="fld">Beste Minute (W)<input type="number" id="t-best" min="100" max="700" inputmode="numeric" placeholder="370"></label><label class="fld">oder CP (W)<input type="number" id="t-cp" min="100" max="500" inputmode="numeric"></label></div><p class="b" id="t-out"></p><button class="btn">Übernehmen</button></form></div>
-  <div class="panel"><h2>Zonen</h2><p class="muted" style="margin:4px 0 10px">FTP ${fi} W am Trainer, ${fo} W draußen.</p>${T.table(
+  <div class="wrap"><div class="panel"><h2>Deine Werte</h2><form class="form" id="f-cfg" style="margin-top:14px"><div class="f2"><label class="fld">Gewicht (kg)${T.zahlFeld('v-kg', 40, 150, c.kg)}</label><label class="fld">HFmax${T.zahlFeld('v-hf', 120, 230, c.hfMax)}</label><label class="fld">Schwellenpuls${T.zahlFeld('v-lt', 100, 210, c.lthr)}</label></div><button class="btn">Speichern</button></form><p class="muted sm" style="margin-top:12px">Diese Werte gelten nur in der App. In Intervals.icu trägst du sie getrennt ein.</p></div>
+  <div class="panel"><h2>Neuer Test</h2><p class="muted" style="margin:4px 0 14px">Aus der besten Minute im Ramp-Test wird die FTP: Faktor ${nf(c.ramp.ftp, 3)}.</p><form class="form" id="f-test"><div class="f2"><label class="fld">Datum<input type="date" id="t-date" value="${t}" required></label><label class="fld">Beste Minute (W)${T.zahlFeld('t-best', 100, 700, null, 'placeholder="370"')}</label><label class="fld">oder CP (W)${T.zahlFeld('t-cp', 100, 500)}</label></div><p class="b" id="t-out"></p><button class="btn">Übernehmen</button></form></div>
+  <div class="panel"><h2>Zonen</h2><p class="muted" style="margin:4px 0 10px">FTP ${nf(fi)} W am Trainer, ${nf(fo)} W draußen.</p>${T.table(
     ['Zone', '% FTP', 'Trainer (W)', 'Draußen (W)', 'Puls'],
     (c.zonen || []).map(z => [
       `${z[0]} ${z[1]}`,
@@ -33,8 +33,8 @@ ${T.host.html(is)}</div>
   };
   T.testOut = () => {
     const c = S.cfg,
-      b = +T.$('#t-best').value,
-      cp = +T.$('#t-cp').value,
+      b = T.zahl(T.$('#t-best').value, 100, 700),
+      cp = T.zahl(T.$('#t-cp').value, 100, 500),
       f = cp ? Math.round(cp * 0.95) : b ? Math.round(b * c.ramp.ftp) : 0,
       e = T.$('#t-out');
     e.textContent = f ? `FTP ${f} W am Trainer (${nf(f / c.kg, 2)} W/kg), ${Math.round(f * (c.outFactor || 1))} W draußen` : '';
@@ -43,21 +43,24 @@ ${T.host.html(is)}</div>
   T.saveTest = async function () {
     const c = S.cfg,
       d = T.$('#t-date').value,
-      b = +T.$('#t-best').value,
-      cp = +T.$('#t-cp').value,
+      b = T.feldZahl(T.$('#t-best')),
+      cp = T.feldZahl(T.$('#t-cp')),
       f = T.testOut();
+    if (Number.isNaN(b) || Number.isNaN(cp)) return;
     if (!f || !D.ok(d)) {
       T.toast('Trag die beste Minute oder die CP ein.');
       return;
     }
     const id = `${d}-${cp ? 'cp' : 'ramp'}`,
-      old = c,
+      alt = S.test.get(id), // an diesem Tag schon einmal eingetragen
       of = c.outFactor || 1;
     await T.put(
       'test',
       id,
       Object.assign(
-        { id, date: d, kind: cp ? 'cp' : 'ramp', ftp: f, cp: cp || Math.round(b * c.ramp.cp), note: 'In der App eingetragen' },
+        { note: 'In der App eingetragen' },
+        alt,
+        { id, date: d, kind: cp ? 'cp' : 'ramp', ftp: f, cp: cp || Math.round(b * c.ramp.cp) },
         b ? { best: b } : {}
       )
     ).catch(() => {});
@@ -65,10 +68,10 @@ ${T.host.html(is)}</div>
       .filter(x => x.from !== d)
       .concat({ from: d, in: f, out: Math.round(f * of), note: cp ? 'CP-Test' : 'Ramp' })
       .sort((a, b) => (a.from < b.from ? -1 : 1));
-    await T.put('config', 'main', Object.assign({}, c, { ftpHist: hist, cp: cp || Math.round(b * c.ramp.cp) })).catch(() => {});
+    await T.put('config', 'main', Object.assign({}, S.cfg, { ftpHist: hist, cp: cp || Math.round(b * c.ramp.cp) })).catch(() => {});
     T.toast(`FTP ab ${D.short(d)}: ${f} W`, async () => {
-      await T.del('test', id).catch(() => {});
-      await T.put('config', 'main', old).catch(() => {});
+      await (alt ? T.put('test', id, alt) : T.del('test', id)).catch(() => {});
+      await T.put('config', 'main', Object.assign({}, S.cfg, { ftpHist: c.ftpHist, cp: c.cp })).catch(() => {});
       T.refresh();
     });
     T.refresh();

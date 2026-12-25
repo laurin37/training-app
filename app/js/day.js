@@ -27,7 +27,7 @@
       ],
       c.legs
     )}</div>
-  <div class="f2"><label class="fld">Schlaf in Stunden<input type="number" id="sl-${d}" data-k="sleep" min="0" max="14" step="0.5" inputmode="decimal" value="${c.sleep != null ? c.sleep : ''}"></label><label class="fld">KH pro Stunde (g)<input type="number" id="gh-${d}" data-k="gh" min="0" max="150" step="1" inputmode="numeric" value="${c.gh != null ? c.gh : ''}"></label></div>
+  <div class="f2"><label class="fld">Schlaf in Stunden${T.zahlFeld('sl-' + d, 0, 14, c.sleep, 'data-k="sleep"')}</label><label class="fld">KH pro Stunde (g)${T.zahlFeld('gh-' + d, 0, 150, c.gh, 'data-k="gh"')}</label></div>
   <div class="fld"><span>Magen <small>0 nichts · 1 Grummeln · 2 Beschwerden · 3 abgebrochen</small></span>${scale(
     d,
     'stomach',
@@ -51,24 +51,18 @@
   )}</div>
   <label class="fld">Notiz <small>nur wenn etwas auffällt</small><textarea id="nt-${d}" data-k="note">${esc(c.note || '')}</textarea></label></form>`;
   };
-  // Jede Eingabe geht sofort in den Speicher des Geräts, gh.js fasst sie zu einem Commit zusammen
-  T.saveCheck = function (f) {
+  // Jede Eingabe geht sofort in den Speicher des Geräts, gh.js fasst sie zu einem Commit zusammen.
+  // Gespeichert wird nur das Feld x, in dem sich etwas tat: Die übrigen können veraltet sein, wenn inzwischen ein anderes Gerät eingetragen hat
+  T.saveCheck = function (f, x) {
     const d = f.dataset.check,
+      k = x.dataset.k,
       alt = Object.assign({}, T.days().get(d) || {}, { date: d });
     delete alt.id;
-    const o = Object.assign({}, alt);
-    for (const e of T.$$('[data-k]', f)) {
-      const k = e.dataset.k;
-      if (e.type === 'radio') {
-        if (e.checked) o[k] = +e.value;
-      } else if (e.type === 'number') {
-        if (e.value === '') delete o[k];
-        else o[k] = parseFloat(e.value);
-      } else {
-        if (e.value.trim()) o[k] = e.value.trim();
-        else delete o[k];
-      }
-    }
+    if (!k || (x.type === 'radio' && !x.checked)) return;
+    const o = Object.assign({}, alt),
+      v = x.type === 'radio' ? +x.value : x.dataset.bis ? T.feldZahl(x) : x.value.trim();
+    if (v || v === 0) o[k] = v;
+    else delete o[k];
     if (GH.gleich(alt, o)) return; // nur das Feld verlassen
     o.at = new Date().toISOString();
     T.put('day', d, o)
@@ -327,7 +321,14 @@
         )}</div>`
       : ''
   }
-  ${main && main.txt ? `<p class="muted" style="margin-top:12px">Notiz zur Aufzeichnung: ${esc(main.txt)}</p>` : ''}
+  ${main && main.txt ? `<p class="muted" style="margin-top:12px">Notiz zur Aufzeichnung: ${T.br(main.txt)}</p>` : ''}
+  ${acts
+    .filter(T.icuFehlt)
+    .map(
+      a =>
+        `<p class="cond">${ic('warn')}<span>„${esc(a.name || T.SP[a.sport])}“ gibt es in Intervals.icu nicht mehr. Hier bleibt die Einheit, bis du sie löschst.</span></p>${is ? `<div class="row" style="margin-top:12px"><button type="button" class="btn dan" data-a="logweg" data-id="${esc(a.id)}">${ic('trash', 's')}Hier löschen</button></div>` : ''}`
+    )
+    .join('')}
   ${f.length ? `<dl class="facts">${f.map(([a, b]) => `<div><dt>${a}</dt><dd>${T.br(b)}</dd></div>`).join('')}</dl>` : ''}
   ${p && p.code ? `<details style="margin-top:12px"><summary>Workout-Text für Intervals.icu</summary><pre class="code">${esc(p.code)}</pre><div class="row" style="margin-top:10px"><button type="button" class="btn q" data-a="copy" data-id="${esc(p.id)}">${ic('copy', 's')}Kopieren</button></div></details>` : ''}
   ${p && p.alt ? p.alt.map((x, k) => `<details><summary>${esc(x.t)}</summary><pre class="code">${esc(x.code)}</pre><div class="row" style="margin-top:10px"><button type="button" class="btn q" data-a="copy" data-id="${esc(p.id)}" data-n="${k}">${ic('copy', 's')}Kopieren</button>${st === 'planned' && is ? `<button type="button" class="btn q" data-a="usealt" data-id="${esc(p.id)}" data-n="${k}">Stattdessen planen</button>` : ''}</div></details>`).join('') : ''}
@@ -470,9 +471,16 @@
     run: ['lauf', 'ga', 'lang', 'test', 'race'],
     swim: ['schwimm', 'test', 'race']
   };
+  // Was im Fenster „Einheit bearbeiten“ steht. Beim Speichern zählt nur, was sich seit dem Öffnen geändert hat
+  let offen = null;
+  const felder = () => {
+    const o = { in: T.$('#e-in').checked, key: T.$('#e-key').checked };
+    for (const k of ['title', 'date', 'sport', 'type', 'dur', 'code', 'struct', 'fuel', 'cond']) o[k] = T.$('#e-' + k).value.trim();
+    return o;
+  };
   T.editDlg = function (id, date) {
     const p = id ? S.plan.get(id) : { date: date || D.today(), sport: 'ride', type: 'ga', in: 1 };
-    const sp = p.sport;
+    const sp = TYPES[p.sport] ? p.sport : 'ride';
     T.dlg(
       id ? 'Einheit bearbeiten' : 'Neue Einheit',
       `<form class="form" id="f-edit" data-id="${esc(id || '')}"><label class="fld">Titel<input id="e-title" value="${esc(p.title || '')}" required maxlength="120"></label>
@@ -512,34 +520,42 @@
     for (const k of ['#e-code', '#e-date']) T.$(k).oninput = prev;
     T.$('#e-in').onchange = prev;
     typ();
+    offen = { p: id ? p : null, w: felder() };
   };
   T.saveEdit = async function (f) {
     const id = f.dataset.id,
-      old = id ? S.plan.get(id) : null,
-      g = k => T.$('#e-' + k).value.trim(),
-      sport = g('sport'),
-      date = g('date');
-    if (!D.ok(date) || !g('title')) return;
-    const o = Object.assign({}, old || { src: 'ich' }, { date, sport, type: g('type'), title: g('title'), upd: new Date().toISOString() });
-    for (const k of ['struct', 'fuel', 'cond'])
-      if (g(k)) o[k] = g(k);
-      else delete o[k];
-    if (sport === 'ride') o.in = T.$('#e-in').checked ? 1 : 0;
-    else delete o.in;
-    if (T.$('#e-key').checked) o.key = 1;
-    else delete o.key;
-    if (g('code') && sport !== 'gym') o.code = g('code');
-    else delete o.code;
+      alt = (id && S.plan.get(id)) || null, // wie die Einheit jetzt ist, vielleicht inzwischen von Claude geändert
+      w = felder(),
+      neu = k => !alt || w[k] !== offen.w[k];
+    if (!D.ok(w.date) || !w.title) return;
+    const lesbar = !w.dur || !neu('dur') || (parseDur(w.dur) > 0 && parseDur(w.dur) <= 86400);
+    T.feldFalsch(T.$('#e-dur'), lesbar ? '' : 'Schreib die Dauer als h:mm oder in Minuten, zum Beispiel 1:15 oder 75.');
+    if (!lesbar) return T.$('#e-dur').focus();
+    const o = Object.assign({}, alt || offen.p || { src: 'ich' }, { upd: new Date().toISOString() });
+    for (const k of ['title', 'date', 'sport', 'type', 'struct', 'fuel', 'cond', 'code'])
+      if (neu(k)) {
+        if (w[k]) o[k] = w[k];
+        else delete o[k];
+      }
+    if (neu('in') || neu('sport')) o.in = w.in ? 1 : 0;
+    if (neu('key')) {
+      if (w.key) o.key = 1;
+      else delete o.key;
+    }
+    const sport = o.sport,
+      date = o.date;
+    if (sport !== 'ride') delete o.in;
+    if (sport === 'gym') delete o.code;
     const q = T.planOf(o);
     if (q) {
       o.dur = q.sec;
       o.tss = q.tss;
-    } else {
-      o.dur = parseDur(g('dur'));
-      o.tss = sport === 'gym' ? undefined : Math.round((o.dur / 3600) * ({ ride: 50, run: 70, swim: 55 }[sport] || 50));
-      if (o.tss == null) delete o.tss;
+    } else if (neu('dur') || neu('sport') || neu('code')) {
+      o.dur = parseDur(w.dur);
+      o.tss = Math.round((o.dur / 3600) * ({ ride: 50, run: 70, swim: 55 }[sport] || 50));
+      if (sport === 'gym') delete o.tss;
     }
-    if (old && old.date !== date) o.was = old.was || old.date;
+    if (alt && alt.date !== date) o.was = alt.was || alt.date;
     const b = T.weekOf(T.blocks(), date);
     if (b) o.blk = b.b.id;
     const nid = id || `${date}-${sport}-${Math.random().toString(36).slice(2, 6)}`;
@@ -547,7 +563,7 @@
     T.$('#dlg').close();
     await T.put('plan', nid, o).catch(() => {});
     T.toast(id ? 'Gespeichert' : 'Einheit angelegt', () => {
-      T.restore(nid, id ? old : null);
+      T.restore(nid, alt);
       T.host.later();
       T.refresh();
     });
