@@ -7,6 +7,8 @@
     esc = T.esc,
     ic = T.ic,
     nf = T.nf;
+  let laedt = false, // Sicherung wird gerade zusammengestellt
+    sagt = ''; // Meldung dazu
   T.viewData = function (el) {
     const c = S.cfg,
       t = D.today(),
@@ -29,7 +31,7 @@ ${T.host.html(is)}</div>
     'nw'
   )}</div>
   ${T.host.claude()}
-  <div class="panel"><h2>Sicherung</h2><p style="margin:4px 0 14px">Alle Pläne, Einheiten und Checks als eine JSON-Datei.</p><button type="button" class="btn" data-a="export">${ic('dl', 's')}Daten herunterladen</button></div></div></div></div></section>`;
+  <div class="panel"><h2>Sicherung</h2><p style="margin:4px 0 14px">Alle Pläne, Einheiten mit Verlauf, Checks und Werte als eine Datei. Einspielen ergänzt nur, was hier fehlt.</p><div class="row"><button type="button" class="btn" data-a="export"${laedt ? ' disabled' : ''}>${ic('dl', 's')}Alles herunterladen</button>${is ? '<button type="button" class="btn q" data-a="einspielen">Sicherung einspielen</button>' : ''}</div><p id="sich-out" class="b" style="margin-top:12px" role="status">${esc(sagt)}</p></div></div></div></div></section>`;
   };
   T.testOut = () => {
     const c = S.cfg,
@@ -76,11 +78,164 @@ ${T.host.html(is)}</div>
     });
     T.refresh();
   };
+
+  /* ---------- Sicherung ---------- */
+  const TEILE = {
+      plan: ['geplante Einheit', 'geplante Einheiten'],
+      act: ['fertige Einheit', 'fertige Einheiten'],
+      trace: ['Verlauf', 'Verläufe'],
+      day: ['Tages-Check', 'Tages-Checks'],
+      test: ['Test', 'Tests'],
+      block: ['Trainingsblock', 'Trainingsblöcke'],
+      event: ['Termin', 'Termine'],
+      insight: ['Notiz', 'Notizen'],
+      coach: ['Hinweis', 'Hinweise']
+    },
+    KENNUNG = /^[\p{L}\p{N}_-][\p{L}\p{N} ._-]{0,99}$/u; // wird zum Dateinamen
+  const zahl = (n, c) => `${nf(n)} ${TEILE[c][n === 1 ? 0 : 1]}`;
+  // Alles, was da ist, auch aus dem Archiv und auch, was die App wegen eines falschen Datums nicht zeigt
+  const bestand = c => {
+    const m = new Map();
+    if (c === 'act' || c === 'day')
+      for (const a of S.arch.values()) if (a.id.startsWith(c + 's')) for (const x of a.items || []) m.set(String(x.id || x.date), x);
+    for (const [id, x] of S[c]) m.set(id, x);
+    return m;
+  };
+  const melden = t => {
+    sagt = t;
+    const e = T.$('#sich-out');
+    if (e) e.textContent = t;
+  };
+  const dateien = n => (n === 1 ? 'eine Datei' : nf(n) + ' Dateien');
   T.exportAll = async function () {
-    const o = { exportiert: new Date().toISOString(), config: S.cfg };
-    for (const k of ['plan', 'block', 'event', 'test', 'insight', 'coach']) o[k] = [...S[k].values()];
-    o.act = T.acts();
-    o.day = [...T.days().values()];
-    await T.host.save(`trainingszentrale-${D.today()}.json`, JSON.stringify(o, null, 1));
+    if (laedt) return;
+    laedt = true;
+    T.refresh();
+    const o = { exportiert: new Date().toISOString(), config: S.cfg },
+      ids = S.db.kennungen('trace'),
+      warten = ids.slice(),
+      // Was auf GitHub liegt, hier aber nicht ankam, zum Beispiel weil es beschädigt ist
+      fehlt = new Set(ids.map(id => 'trace/' + id));
+    for (const c of ['arch', ...Object.keys(TEILE)])
+      if (c !== 'trace') for (const id of S.db.kennungen(c)) if (!S[c].has(id)) fehlt.add(c + '/' + id);
+    for (const c of Object.keys(TEILE)) o[c] = c === 'trace' ? [] : [...bestand(c)].map(([id, x]) => Object.assign({ id }, x));
+    // Die Verläufe liegen einzeln auf GitHub. Antwortet es nicht mehr, nicht für jeden noch einmal warten
+    const holen = async () => {
+      while (warten.length) {
+        const id = warten.pop();
+        try {
+          const x = await S.db.doc('trace/' + id).get(false);
+          if (x.exists) o.trace.push(Object.assign({ id }, x.data()));
+          fehlt.delete('trace/' + id);
+        } catch (e) {
+          if (e.code !== 'unlesbar') warten.length = 0;
+        }
+        if (o.trace.length % 10 === 0) melden(`Lade Verlauf ${nf(o.trace.length)} von ${nf(ids.length)} …`);
+      }
+    };
+    await Promise.all(Array.from({ length: 8 }, holen));
+    if (fehlt.size) o.fehlt = [...fehlt];
+    // Je Eintrag eine Zeile, so bleibt die Datei klein und lesbar
+    const zeile = v => (Array.isArray(v) ? `[\n${v.map(x => JSON.stringify(x)).join(',\n')}\n]` : JSON.stringify(v));
+    try {
+      await T.host.save(
+        `trainingszentrale-${D.today()}.json`,
+        `{\n${Object.entries(o)
+          .map(([k, v]) => `${JSON.stringify(k)}: ${zeile(v)}`)
+          .join(',\n')}\n}\n`
+      );
+      melden(
+        fehlt.size
+          ? `Nicht vollständig: Es fehlt ${dateien(fehlt.size)}, weil sie nicht zu laden war${fehlt.size === 1 ? '' : 'en'} (${[...fehlt].slice(0, 3).join(', ')}${fehlt.size > 3 ? ' …' : ''}). Alles andere ist in der Sicherung.`
+          : `Heruntergeladen: ${['plan', 'act', 'day'].map(c => zahl(o[c].length, c)).join(', ')} und alle Verläufe.`
+      );
+    } catch (e) {
+      melden('Die Datei ließ sich nicht speichern.');
+    }
+    laedt = false;
+    T.refresh();
+  };
+
+  // Was in der Sicherung steht und hier fehlt. l: [[Sammlung, Kennung, Inhalt]]. null: keine Sicherung dieser App
+  T.fehlend = function (text) {
+    let o = null;
+    try {
+      o = JSON.parse(text);
+    } catch (e) {
+      /* keine Sicherung */
+    }
+    if (!o || !Array.isArray(o.plan) || !Array.isArray(o.act)) return null;
+    const alle = Object.keys(TEILE).flatMap(c => {
+        const da = new Set([...S.db.kennungen(c), ...(c === 'trace' ? [] : bestand(c).keys())]);
+        return (Array.isArray(o[c]) ? o[c] : [])
+          .filter(x => x && typeof x === 'object')
+          .map(x => [c, String(x.id || x.date || ''), x])
+          .filter(x => !da.has(x[1]));
+      }),
+      l = alle.filter(x => KENNUNG.test(x[1])),
+      werte = o.config && typeof o.config === 'object' && S.db.lesbar('config/main') && !(S.cfg && window.GH.gleich(o.config, S.cfg));
+    return {
+      l,
+      werte: werte ? o.config : null,
+      vom: D.iso(new Date(o.exportiert)),
+      ohne: alle.length - l.length, // Name unbrauchbar
+      fehlt: Array.isArray(o.fehlt) ? o.fehlt.length : 0 // war schon beim Herunterladen nicht dabei
+    };
+  };
+  let wahl = null;
+  T.einspielDlg = function (text) {
+    wahl = T.fehlend(text);
+    if (!wahl) return T.toast('Das ist keine Sicherung aus dieser App.');
+    const { l, werte, vom, ohne, fehlt } = wahl,
+      n = c => l.filter(x => x[0] === c).length,
+      neu = !S.cfg || !(S.plan.size + S.act.size + S.arch.size), // frisch angelegtes Repository
+      haken = (c, t, an) => `<label class="sw"><input type="checkbox" name="${c}"${an ? ' checked' : ''}>${esc(t)}</label>`;
+    T.dlg(
+      'Sicherung einspielen',
+      `<form class="form" id="f-sich"><p>${D.ok(vom) ? `Sicherung vom ${esc(D.mid(vom))}. ` : ''}${l.length ? 'Das fehlt hier und kommt dazu, auch was du seitdem gelöscht hast. Was schon da ist, bleibt, wie es ist.' : 'Hier fehlt nichts daraus.'}</p>
+      ${fehlt ? `<p class="cond">${ic('warn')}<span>Diese Sicherung war beim Herunterladen nicht vollständig, es fehlt ${dateien(fehlt)}.</span></p>` : ''}
+      ${ohne ? `<p class="cond">${ic('warn')}<span>${ohne === 1 ? 'Ein Eintrag hat' : nf(ohne) + ' Einträge haben'} einen unbrauchbaren Namen und bleib${ohne === 1 ? 't' : 'en'} draußen.</span></p>` : ''}
+      ${Object.keys(TEILE)
+        .filter(n)
+        .map(c => haken(c, zahl(n(c), c), true))
+        .join('')}
+      ${werte ? haken('config', 'Auch deine Werte ersetzen: Gewicht, Puls, FTP, Zonen und Regeln', neu) : ''}
+      ${l.length || werte ? '<div class="row"><button class="btn pri">Einspielen</button></div>' : ''}</form>`
+    );
+  };
+  async function einspielen(f) {
+    if (!wahl) return;
+    const an = c => (T.$(`input[name="${c}"]`, f) || {}).checked,
+      l = wahl.l.filter(x => an(x[0])),
+      werte = an('config') && wahl.werte;
+    wahl = null;
+    T.$('#dlg').close();
+    if (!l.length && !werte) return;
+    if (werte) T.put('config', 'main', werte).catch(() => {});
+    if (l.length) await S.db.ergaenzen(l);
+    const was = [l.length ? `${nf(l.length)} ${l.length === 1 ? 'Eintrag' : 'Einträge'}` : '', werte ? 'deine Werte' : ''];
+    melden(`Eingespielt: ${was.filter(Boolean).join(' und ')}. Oben rechts siehst du, wann alles auf GitHub ist.`);
+    if (!T.$('#sich-out')) T.toast(sagt);
+    T.refresh();
+  }
+  document.addEventListener('submit', e => {
+    if (e.target.id !== 'f-sich') return;
+    e.preventDefault();
+    einspielen(e.target);
+  });
+  T.ACT.einspielen = () => {
+    // Eigenes Feld außerhalb der Ansicht: Die darf sich neu zeichnen, während die Dateiauswahl offen ist
+    const f = document.createElement('input');
+    f.type = 'file';
+    f.accept = '.json,application/json';
+    f.hidden = true;
+    f.oncancel = () => f.remove();
+    f.onchange = async () => {
+      const d = f.files[0];
+      f.remove();
+      if (d) T.einspielDlg(await d.text());
+    };
+    document.body.append(f);
+    f.click();
   };
 })();

@@ -320,6 +320,165 @@ test('Einheit eintragen: Strecke mit Komma', async () => {
   assert.deepEqual([o.km, o.sec, o.src], [32.5, 4200, 'ich']);
 });
 
+/* ---------- Sicherung ---------- */
+const sichern = async a => {
+  let text = '';
+  a.T.host.save = async (name, t) => {
+    assert.match(name, /^trainingszentrale-\d{4}-\d\d-\d\d\.json$/);
+    text = t;
+  };
+  a.T.go({ view: 'daten' });
+  a.klick('[data-a="export"]');
+  await bis(() => text, 'Sicherung');
+  await warte(100);
+  return text;
+};
+test('Sicherung: alles herunterladen und in ein leeres Repository einspielen', async () => {
+  const w = welt(),
+    alt = w.inhalt(),
+    // Eine Einheit und ein Tages-Check liegen im Archiv
+    [act] = Object.keys(alt).filter(p => p.startsWith('act/bsp')),
+    [day] = Object.keys(alt).filter(p => p.startsWith('day/'));
+  mkdirSync(join(w.dir, 'arch'));
+  w.lege('arch/acts-2026', { items: [{ id: act.slice(4), ...alt[act] }] });
+  w.lege('arch/days-2026', { items: [alt[day]] });
+  w.weg(act);
+  w.weg(day);
+  const a = await w.oeffne(),
+    text = await sichern(a);
+  assert.match(
+    a.text('#sich-out'),
+    /^Heruntergeladen: \d+ geplante Einheiten, \d+ fertige Einheiten, \d+ Tages-Checks und alle Verläufe\.$/
+  );
+  assert.equal(JSON.parse(text).trace.length, Object.keys(alt).filter(p => p.startsWith('trace/')).length);
+
+  // Ganz leer: Die Startseite bietet das Einspielen an
+  const leer = mkdtempSync(join(tmpdir(), 'leer-'));
+  mkdirSync(join(leer, 'plan'));
+  writeFileSync(join(leer, 'plan', '2020-01-01-ruhe.json'), '{}\n');
+  const n = welt(leer),
+    b = await n.oeffne();
+  assert.match(b.text(), /Hier ist noch kein Training/);
+  assert.ok(b.$('[data-a="einspielen"]'));
+  b.T.einspielDlg(text);
+  b.$('#f-sich').melde('submit');
+  await b.fertig();
+  assert.equal(b.S.state, 'ok');
+  const neu = n.inhalt();
+  delete neu['plan/2020-01-01-ruhe'];
+  assert.deepEqual(neu, alt);
+
+  // Aus der Vorlage angelegt: Die eigenen Werte ersetzen die Beispielwerte
+  const v = welt(join(import.meta.dirname, '../vorlage')),
+    c = await v.oeffne();
+  c.T.einspielDlg(text);
+  assert.equal(c.$('input[name="config"]').checked, true);
+  c.$('#f-sich').melde('submit');
+  await c.fertig();
+  assert.deepEqual(v.inhalt(), alt);
+});
+test('Sicherung einspielen ergänzt nur, was fehlt, und lässt alles andere in Ruhe', async () => {
+  const w = welt(),
+    a = await w.oeffne(),
+    text = await sichern(a),
+    alle = Object.keys(w.inhalt()),
+    [act, act2] = alle.filter(p => p.startsWith('act/bsp')),
+    [day, day2] = alle.filter(p => p.startsWith('day/')),
+    [plan] = alle.filter(p => p.startsWith('plan/')),
+    vorher = w.inhalt();
+  a.T.einspielDlg(text);
+  assert.match(a.text('#dlg'), /Hier fehlt nichts daraus/);
+  assert.equal(a.$('#f-sich button'), null);
+  a.T.$('#dlg').close();
+  for (const p of [act, 'trace/' + act.slice(4), day, plan]) w.weg(p);
+  w.lege(act2, { ...vorher[act2], name: 'Seitdem umbenannt' });
+  w.lege(day2, { date: day2.slice(4), legs: 5 });
+  w.lege('config/main', { ...vorher['config/main'], kg: 70 });
+  await a.fertig();
+  a.T.einspielDlg(text);
+  assert.match(a.text('#dlg'), /1 geplante Einheit1 fertige Einheit1 Verlauf1 Tages-Check/);
+  assert.equal(a.$('input[name="config"]').checked, false, 'eigene Werte nur auf Wunsch');
+  a.$('input[name="plan"]').checked = false; // abgewählt
+  a.$('#f-sich').melde('submit');
+  await a.fertig();
+  assert.match(a.text('#sich-out'), /^Eingespielt: 3 Einträge\./);
+  const jetzt = w.inhalt(),
+    soll = { ...vorher, [act2]: { ...vorher[act2], name: 'Seitdem umbenannt' }, [day2]: { date: day2.slice(4), legs: 5 } };
+  delete soll[plan];
+  soll['config/main'] = { ...vorher['config/main'], kg: 70 };
+  assert.deepEqual(jetzt, soll);
+});
+test('Sicherung: fehlt etwas, steht es dabei, und Fremdes wird nicht eingespielt', async () => {
+  const w = welt(),
+    a = await w.oeffne(),
+    n = readdirSync(join(w.dir, 'trace')).length;
+  let i = 0;
+  const holen = a.S.db.doc;
+  a.S.db.doc = p => ({
+    ...holen(p),
+    get: async merken => {
+      if (++i > 20) throw Object.assign(new Error('weg'), { code: 'offline' });
+      return holen(p).get(merken);
+    }
+  });
+  const text = await sichern(a),
+    o = JSON.parse(text);
+  assert.equal(o.trace.length, 20);
+  assert.equal(o.fehlt.length, n - 20);
+  assert.match(a.text('#sich-out'), new RegExp(`^Nicht vollständig: Es fehlt ${n - 20} Dateien, .*\\(trace/`));
+  a.T.einspielDlg(text);
+  assert.match(a.text('#dlg'), new RegExp(`Diese Sicherung war beim Herunterladen nicht vollständig, es fehlt ${n - 20} Dateien`));
+  for (const t of ['kein JSON', '[]', '{"plan": 1}', 'null']) assert.equal(a.T.fehlend(t), null, t);
+  a.T.einspielDlg('{"name": "etwas anderes"}');
+  assert.match(a.text('#toast'), /keine Sicherung aus dieser App/);
+  const boese = {
+    plan: [{ id: '../config/main', date: HEUTE }, { id: '.github', date: HEUTE }, null, 'x'],
+    act: [{ id: 'a/b' }, { id: 'neu' }]
+  };
+  a.T.einspielDlg(JSON.stringify(boese));
+  assert.match(a.text('#dlg'), /3 Einträge haben einen unbrauchbaren Namen und bleiben draußen\.\s*1 fertige Einheit/);
+  a.$('#f-sich').melde('submit');
+  await a.fertig();
+  assert.deepEqual(w.lies('act/neu'), {});
+});
+test('Sicherung einspielen auf einem Gerät, das Neueres noch nicht kennt: Neueres bleibt', async () => {
+  const w = welt(),
+    a = await w.oeffne(),
+    o = JSON.parse(await sichern(a)),
+    kaputt = o.act[0].id;
+  o.day.push({ id: HEUTE, date: HEUTE, legs: 1, note: 'aus der Sicherung' }, { id: '2027-03-11', date: '2027-03-11', legs: 2 });
+  a.welt.netz = false;
+  w.lege('day/' + HEUTE, { date: HEUTE, legs: 4 }); // auf dem Handy eingetragen, hier noch unbekannt
+  a.T.einspielDlg(JSON.stringify(o));
+  assert.match(a.text('#dlg'), /2 Tages-Checks/);
+  a.$('#f-sich').melde('submit');
+  await warte(50);
+  assert.equal(a.T.days().get(HEUTE).legs, 1);
+  // Wer den Eintrag danach selbst ändert, meint es so
+  a.T.put('day', '2027-03-11', { date: '2027-03-11', legs: 5 });
+  w.lege('day/2027-03-11', { date: '2027-03-11', legs: 3, sleep: 8 });
+  a.welt.netz = true;
+  await a.fertig();
+  assert.deepEqual(w.lies('day/' + HEUTE), { date: HEUTE, legs: 4 });
+  assert.equal(a.T.days().get(HEUTE).legs, 4);
+  assert.deepEqual(w.lies('day/2027-03-11'), { date: '2027-03-11', legs: 5, sleep: 8 });
+
+  // Eine beschädigte Datei fehlt nicht, sie ist nur gerade nicht lesbar
+  writeFileSync(join(w.dir, 'act', kaputt + '.json'), '{"date": ');
+  const b = await w.oeffne();
+  assert.equal(b.T.fehlend(JSON.stringify(o)).l.length, 0);
+  const neu = JSON.parse(await sichern(b));
+  assert.equal(neu.fehlt.join(), 'act/' + kaputt);
+  assert.match(b.text('#sich-out'), /^Nicht vollständig: Es fehlt eine Datei, weil sie nicht zu laden war \(act\//);
+});
+test('Beschädigte Einstellungen: Die App sagt, was los ist, statt „noch kein Training“', async () => {
+  const w = welt();
+  writeFileSync(join(w.dir, 'config', 'main.json'), '{"kg": 72,,}');
+  const a = await w.oeffne();
+  assert.match(a.text(), /Deine Einstellungen sind beschädigt.*config\/main\.json/);
+  assert.equal(a.$('[data-a="einspielen"]'), null);
+});
+
 /* ---------- Eintragen ---------- */
 test('Lange Notizen bleiben vollständig', async () => {
   const w = welt(),

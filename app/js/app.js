@@ -152,7 +152,8 @@
       if (late && !busy()) render(false);
     }, 150)
   );
-  const seite = (t, x) => `<section class="band"><h1>${t}</h1><p class="muted" style="margin-top:10px;max-width:62ch">${x}</p></section>`;
+  const seite = (t, x, mehr = '') =>
+    `<section class="band"><h1>${t}</h1><p class="muted" style="margin-top:10px;max-width:62ch">${x}</p>${mehr}</section>`;
   const state = () =>
     S.state === 'login'
       ? T.host.login()
@@ -162,10 +163,16 @@
             esc(S.sync.msg || S.login || 'Prüfe die Internetverbindung und lade die Seite neu.')
           )
         : S.state === 'empty'
-          ? seite(
-              'Hier ist noch kein Training',
-              'Im Daten-Repository fehlt die Datei config/main.json. Wie du anfängst, steht in der README der App.'
-            )
+          ? !S.db.lesbar('config/main')
+            ? seite(
+                'Deine Einstellungen sind beschädigt',
+                'Die Datei config/main.json auf GitHub ist nicht lesbar. Deine Daten sind noch da. Lass Claude die Datei reparieren oder hole auf GitHub den Stand davor zurück.'
+              )
+            : seite(
+                'Hier ist noch kein Training',
+                'Im Daten-Repository fehlt die Datei config/main.json. Wie du anfängst, steht in der README der App.',
+                '<div class="row" style="margin-top:18px"><button type="button" class="btn" data-a="einspielen">Sicherung einspielen</button></div>'
+              )
           : seite(
               'Lade dein Training …',
               S.state === 'slow'
