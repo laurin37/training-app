@@ -41,11 +41,13 @@
   };
   const besitzer = () => (location.hostname.match(/^([a-z0-9-]+)\.github\.io$/i) || [])[1] || '';
   const web = p => `https://github.com/${(daten || zugang.lesen() || {}).repo || `${besitzer()}/training-daten`}${p || ''}`;
-  const tokenUrl =
+  // GitHub verlangt je Schlüssel einen eigenen Namen, deshalb stehen Gerät und Uhrzeit darin (höchstens 40 Zeichen)
+  const geraet = () => (navigator.userAgent.match(/iPhone|iPad|Android|Windows|Mac/) || ['Browser'])[0];
+  const tokenUrl = () =>
     'https://github.com/settings/personal-access-tokens/new?' +
     new URLSearchParams({
-      name: 'Trainingszentrale',
-      description: 'Trainings-App auf diesem Gerät',
+      name: `Trainings-App ${geraet()} ${new Date().toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '')}`,
+      description: 'Zugang der Trainings-App auf diesem Gerät',
       expires_in: '366',
       contents: 'write',
       actions: 'write'
@@ -335,7 +337,7 @@
     const z = zugang.lesen() || {},
       iphone = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
     return `<section class="band"><div class="two"><div><h1>Mit deinen Daten verbinden</h1><p style="margin-top:12px;max-width:60ch">Deine Trainingsdaten liegen in einem privaten GitHub-Repository. Damit dieses Gerät sie lesen und ändern darf, braucht es einmal einen Zugangsschlüssel.</p>${iphone ? '<p class="note" style="margin-top:16px;max-width:60ch">Leg die App am iPhone zuerst auf den Home-Bildschirm (Teilen, „Zum Home-Bildschirm“) und verbinde sie dort. Safari und Home-Bildschirm merken sich den Schlüssel getrennt.</p>' : ''}
-  <ol class="steps" style="margin-top:22px"><li><span>Öffne GitHub. Name, Laufzeit und Rechte sind schon ausgefüllt.<br><a class="btn" href="${esc(tokenUrl)}" target="_blank" rel="noopener">Schlüssel erstellen</a></span></li><li><span>Wähle bei „Repository access“ den Punkt „Only select repositories“ und dort nur dein Daten-Repository. Klicke unten auf „Generate token“ und kopiere den Schlüssel.</span></li><li><span>Füge ihn hier ein.</span></li></ol></div>
+  <ol class="steps" style="margin-top:22px"><li><span>Öffne GitHub. Name, Laufzeit und Rechte sind schon ausgefüllt.<br><a class="btn" href="${esc(tokenUrl())}" target="_blank" rel="noopener">Schlüssel erstellen</a></span></li><li><span>Wähle bei „Repository access“ den Punkt „Only select repositories“ und dort nur dein Daten-Repository. Klicke unten auf „Generate token“ und kopiere den Schlüssel.</span></li><li><span>Füge ihn hier ein.</span></li></ol></div>
   <div class="panel"><form class="form" id="f-login"><label class="fld">Daten-Repository<input id="l-repo" value="${esc(z.repo || (besitzer() ? besitzer() + '/training-daten' : ''))}" placeholder="name/training-daten" autocomplete="off" autocapitalize="off" spellcheck="false" required></label><label class="fld">Zugangsschlüssel<input id="l-token" type="password" autocomplete="off" placeholder="github_pat_…" required></label><button type="submit" class="btn pri">Verbinden</button><p id="l-out" class="b" role="status">${esc(S.login)}</p></form><p class="muted sm" style="margin-top:12px">Der Schlüssel bleibt in diesem Browser und gilt nur für dieses eine Repository. Du kannst ihn auf GitHub jederzeit löschen.</p></div></div></section>`;
   };
   document.addEventListener('submit', e => {
