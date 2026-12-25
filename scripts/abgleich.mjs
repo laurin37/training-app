@@ -21,10 +21,11 @@ export async function abgleich(pfad, { key, voll = false, jetzt = new Date(), ap
   if (!key) s.meldung = 'Es fehlt noch der API-Schlüssel von Intervals.icu (Secret INTERVALS_KEY).';
   else {
     const a = new Intervals(key, api),
-      e = await einheitenHolen(a, o, t);
+      e = await einheitenHolen(a, o, t, { voll, jetzt, vermisst: alt.vermisst });
     s.einheitenMsg = e.text;
-    if (e.ok) s.nurStrava = e.nurStrava;
-    else if (alt.nurStrava) s.nurStrava = alt.nurStrava;
+    const { nurStrava, vermisst } = e.ok ? e : alt;
+    if (nurStrava) s.nurStrava = nurStrava;
+    if (vermisst && Object.keys(vermisst).length) s.vermisst = vermisst;
     // Erledigte Einheiten festhalten, damit sie nicht noch einmal übertragen werden
     for (const [p, ids] of T.settleList(o.plaene(), o.acts(), t))
       o.schreib('plan', p.id, Object.assign({}, o.plan.get(p.id), { status: 'done', act: ids }));

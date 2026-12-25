@@ -260,17 +260,14 @@ export const alsAktivitaet = x => ({
   },
   weather: x.average_weather_temp != null ? { temperature: x.average_weather_temp } : null
 });
-const minuten = s => +s.slice(0, 2) * 60 + +s.slice(3, 5);
-// Dieselbe Einheit aus einer anderen Quelle, z. B. aus der Zeit mit Strava
-export const doppelt = (a, acts) =>
-  acts.find(
-    b =>
-      b.id !== a.id &&
-      b.date === a.date &&
-      b.sport === a.sport &&
-      Math.abs(minuten(b.start) - minuten(a.start)) <= 6 &&
-      Math.abs(b.sec - a.sec) <= Math.max(300, 0.15 * a.sec)
-  );
+const minuten = s => +String(s).slice(0, 2) * 60 + +String(s).slice(3, 5);
+// Dieselbe Einheit aus einer anderen Quelle, z. B. aus der Zeit mit Strava. Von Hand eingetragen ist der Beginn oft nur geschätzt.
+export const gleich = (a, b) =>
+  b.id !== a.id &&
+  b.date === a.date &&
+  b.sport === a.sport &&
+  !(Math.abs(minuten(b.start) - minuten(a.start)) > (b.src === 'ich' && !a.cm ? 180 : 6)) &&
+  Math.abs(b.sec - a.sec) <= Math.max(300, 0.15 * a.sec);
 const KANAL = {
   time: 'time',
   watts: 'watts',
@@ -279,34 +276,54 @@ const KANAL = {
   velocity_smooth: 'velocity_smooth',
   distance: 'distance'
 };
-export async function einheitenHolen(api, ordner, t) {
+const RUECK = 30, // Tage, die jeder Lauf zurückschaut: Manche Fahrt kommt erst Tage später an
+  RUECK_VOLL = 90, // bei „voll“ und nach einer langen Pause
+  WARTEN = 45; // Minuten, die eine Einheit dort fehlen muss, bevor sie hier verschwindet
+// vermisst: was beim letzten Lauf dort fehlte, { id: seit wann }
+export async function einheitenHolen(api, ordner, t, { voll = false, jetzt = new Date(), vermisst = {} } = {}) {
   const cfg = ordner.cfg,
     alle = ordner.acts(),
-    letzte = alle.filter(a => a.src !== 'ich').reduce((m, a) => (a.date > m ? a.date : m), D.add(t, -30)),
-    von = D.add(letzte < D.add(t, -90) ? D.add(t, -90) : letzte, -5);
+    letzte = alle.filter(a => a.src !== 'ich' && a.date <= t).reduce((m, a) => (a.date > m ? a.date : m), ''),
+    zurueck = voll ? RUECK_VOLL : Math.min(RUECK_VOLL, Math.max(RUECK, letzte ? D.diff(letzte, t) + 5 : 0)),
+    von = D.add(t, -zurueck),
+    frisch = D.add(letzte > von ? letzte : von, -5); // nur so weit zurück gilt, was dort fehlt oder nur über Strava kommt
+  // Ohne Archiv sähen ältere Einheiten neu aus und würden darüber gespeichert
+  const archiv = ordner.fehler.find(f => f[0].startsWith('arch/'));
+  if (archiv) return { ok: false, text: `Neue Einheiten kommen erst wieder, wenn ${archiv[0]} repariert ist.` };
   const r = await api.ruf('GET', `/athlete/0/activities?oldest=${von}&newest=${t}T23:59:59`);
   if (!gut(r) || !Array.isArray(r.json)) return { ok: false, text: gut(r) ? 'Intervals.icu hat unlesbar geantwortet.' : meldung(r) + '.' };
   let neu = 0,
     teil = 0;
   const ids = new Set(),
-    strava = [];
+    strava = [],
+    kaputt = new Set(ordner.fehler.map(f => f[0]));
   for (const x of r.json.slice().reverse()) {
+    const a = alsAktivitaet(x),
+      tag = String(x.start_date_local || '').slice(0, 10);
+    ids.add(a.id);
     if (String(x.source || '').toUpperCase() === 'STRAVA' || x._note || !x.type) {
-      strava.push(String(x.start_date_local || '').slice(0, 10));
+      if (tag >= frisch) strava.push(tag);
       continue;
     } // nur ein Platzhalter ohne Werte
-    const a = alsAktivitaet(x),
-      alt = alle.find(b => b.id === a.id);
-    ids.add(a.id);
+    if (!D.ok(tag) || kaputt.has(`act/${a.id}.json`)) continue; // Unlesbares nicht überschreiben, darin kann geprüfter Puls stehen
+    const alt = ordner.act.get(a.id) || alle.find(b => b.id === a.id);
     let o = T.actBase(a, cfg);
     if (!o.sec) continue;
-    if (alt && !alt.part && Math.abs(alt.sec - o.sec) <= 2) {
+    if (alt && alt.txt) o.txt = alt.txt;
+    const umbenannt = () => {
       if (alt.name !== o.name && ordner.act.has(o.id)) ordner.schreib('act', o.id, Object.assign({}, alt, { name: o.name }));
+    };
+    if (alt && !alt.part && Math.abs(alt.sec - o.sec) <= 2) {
+      umbenannt();
       continue;
     }
-    if (!alt && (alle.some(b => x.strava_id && b.id === String(x.strava_id)) || doppelt(o, alle))) continue;
+    const messbar = ['ride', 'run', 'swim'].includes(o.sport) && !o.cm,
+      doppelt = alt ? [] : alle.filter(b => (x.strava_id && b.id === String(x.strava_id)) || gleich(o, b)),
+      // Von Hand eingetragen und doch noch aufgezeichnet: Die Aufzeichnung ersetzt den Eintrag. Kraft bleibt, nur im Eintrag stehen die Sätze.
+      vonHand = messbar && doppelt.length === 1 && doppelt[0].src === 'ich' && ordner.act.has(doppelt[0].id) ? doppelt[0] : null;
+    if (doppelt.length && !vonHand) continue;
     let verlauf = null;
-    if (['ride', 'run', 'swim'].includes(o.sport) && !o.cm) {
+    if (messbar) {
       const s = await api.ruf('GET', `/activity/${encodeURIComponent(a.id)}/streams.json?types=${Object.keys(KANAL).join(',')}`),
         st = {};
       for (const k of gut(s) && Array.isArray(s.json) ? s.json : [])
@@ -320,31 +337,69 @@ export async function einheitenHolen(api, ordner, t) {
       } else if (!gut(s) && s.code !== 404) {
         o.part = 1;
         teil++;
+        if (vonHand) continue; // erst ersetzen, wenn der Verlauf da ist
       }
+    }
+    // Kommt weniger zurück, als schon da ist, bleibt der bisherige Stand, vor allem selbst geprüfter Puls
+    if (alt && !alt.part && (o.part || (alt.np != null && o.np == null) || (alt.hrOk && !o.hrOk))) {
+      umbenannt();
+      continue;
+    }
+    if (vonHand) {
+      const notiz = [vonHand.name === o.name ? '' : vonHand.name, vonHand.txt, o.txt].filter(Boolean);
+      if (notiz.length) o.txt = notiz.join('\n');
+      ordner.loesch('act', vonHand.id);
+      alle.splice(alle.indexOf(vonHand), 1);
+      for (const p of [...ordner.plan.values()])
+        if (Array.isArray(p.pin) && p.pin.includes(vonHand.id))
+          ordner.schreib('plan', p.id, Object.assign({}, p, { pin: p.pin.map(i => (i === vonHand.id ? o.id : i)) }));
     }
     if (verlauf) ordner.schreib('trace', o.id, verlauf);
     ordner.schreib('act', o.id, o);
     alle.push(o);
     if (!alt) neu++;
   }
-  // Dort gelöschte Einheiten verschwinden auch hier; von Hand eingetragene und ältere bleiben
-  const fort = [...ordner.act.values()].filter(b => /^i\d+$/.test(b.id) && b.date > von && !ids.has(b.id));
-  if (fort.length <= 3)
-    for (const b of fort) {
-      ordner.loesch('act', b.id);
-      ordner.loesch('trace', b.id);
-    } // mehr auf einmal ist eher eine Störung
-  const n = strava.length;
+  // Dort gelöschte Einheiten verschwinden auch hier; von Hand eingetragene und ältere bleiben. Weil die Liste auch einmal unvollständig
+  // sein kann, erst nach einer Weile, nie viele auf einmal und nie mit selbst geprüftem Puls: Diese löscht nur er selbst, in der App.
+  const fort = r.json.length
+      ? [...ordner.act.values()].filter(b => /^i\d+$/.test(b.id) && !ids.has(b.id) && b.date >= von && (b.date > frisch || vermisst[b.id]))
+      : [],
+    zeit = jetzt.toISOString().slice(0, 16) + 'Z',
+    fehlt = r.json.length ? {} : Object.assign({}, vermisst),
+    weg = [],
+    bleibt = [];
+  for (const b of fort) {
+    const seit = vermisst[b.id] || zeit;
+    if (Date.parse(zeit) - Date.parse(seit) >= WARTEN * 6e4) {
+      if (!b.hrBy && fort.length <= 3) {
+        ordner.loesch('act', b.id);
+        ordner.loesch('trace', b.id);
+        weg.push(b);
+        continue;
+      }
+      bleibt.push(b);
+    }
+    fehlt[b.id] = seit;
+  }
+  const n = strava.length,
+    was = l =>
+      l
+        .slice(0, 4)
+        .map(b => `„${b.name || T.SP[b.sport]}“ vom ${D.day(b.date)}`)
+        .join(', ') + (l.length > 4 ? ` und ${l.length - 4} weitere` : '');
   return {
     ok: true,
     neu,
+    vermisst: fehlt,
     nurStrava: [...new Set(strava)].filter(D.ok).sort(),
     text: [
       `Aktuell bis ${D.day(t)}`,
       n
         ? `${n} ${n === 1 ? 'Einheit kommt' : 'Einheiten kommen'} nur über Strava und ${n === 1 ? 'fehlt' : 'fehlen'} deshalb hier, denn Strava-Daten gibt Intervals.icu nicht weiter`
         : '',
-      teil ? `${teil} ohne Verlauf, der nächste Lauf versucht es wieder` : ''
+      teil ? `${teil} ohne Verlauf, der nächste Lauf versucht es wieder` : '',
+      weg.length ? `Gelöscht, weil es sie in Intervals.icu nicht mehr gibt: ${was(weg)}` : '',
+      bleibt.length ? `Fehlt in Intervals.icu, bleibt aber hier, bis du es im Kalender löschst: ${was(bleibt)}` : ''
     ]
       .filter(Boolean)
       .map(x => (x.endsWith('.') ? x : x + '.'))
