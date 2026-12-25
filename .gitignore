@@ -1,0 +1,11 @@
+node_modules/
+.DS_Store
+*.log
+# Trainingsdaten gehören ins private Repository, nie hierher
+/daten/
+/training-daten/
+
+# Claude Code, nur auf diesem Rechner
+.claude/worktrees/
+.claude/settings.local.json
+CLAUDE.local.md

@@ -1,0 +1,47 @@
+# Cloud-Sitzungen von Claude laden oft auf einen eigenen Zweig „claude/…“, die App liest aber nur main.
+# Dieser Workflow prüft den Zweig, führt ihn nach main zusammen und startet den Abgleich.
+# Findet die Prüfung einen Fehler, bleibt main unverändert und GitHub meldet den Fehlschlag.
+name: Übernehmen
+on:
+  push:
+    branches: ['claude/**']
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: uebernehmen
+jobs:
+  uebernehmen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: daten
+          fetch-depth: 0
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/training-app
+          path: app
+          persist-credentials: false
+      - name: Prüfen und zusammenführen
+        working-directory: daten
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZWEIG: ${{ github.ref_name }}
+        run: |
+          git config user.name 'Trainingszentrale'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for versuch in 1 2 3; do
+            git fetch -q origin
+            git checkout -q -B main origin/main
+            git merge -q --no-edit -m "Übernommen: $ZWEIG" "origin/$ZWEIG"
+            node ../app/scripts/pruefen.mjs .
+            if git push -q origin main; then
+              gh workflow run abgleich.yml --ref main -f voll=nein
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "main hat sich dreimal geändert, bitte neu starten."
+          exit 1

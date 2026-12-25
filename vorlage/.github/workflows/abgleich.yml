@@ -1,0 +1,52 @@
+# Tauscht Plan und fertige Einheiten mit Intervals.icu aus.
+# Braucht das Secret INTERVALS_KEY (Settings, Secrets and variables, Actions).
+name: Abgleich
+on:
+  workflow_dispatch:
+    inputs:
+      voll:
+        description: 'ja: auch Fehler und dort gelöschte Einheiten noch einmal übertragen'
+        default: 'nein'
+  schedule:
+    - cron: '23 4-21 * * *' # tagsüber jede Stunde (Zeit in UTC)
+  push:
+    branches: [main]
+    paths: ['plan/**', 'config/**']
+permissions:
+  contents: write
+concurrency:
+  group: abgleich
+  cancel-in-progress: false
+jobs:
+  abgleich:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: daten
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/training-app
+          path: app
+          persist-credentials: false
+      - name: Abgleichen und speichern
+        working-directory: daten
+        env:
+          INTERVALS_KEY: ${{ secrets.INTERVALS_KEY }}
+          VOLL: ${{ inputs.voll == 'ja' && '--voll' || '' }}
+        run: |
+          git config user.name 'Trainingszentrale'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # Kommt beim Speichern eine Änderung aus der App dazwischen, noch einmal auf dem neuen Stand
+          for i in 1 2 3; do
+            node ../app/scripts/abgleich.mjs . $VOLL --titel "$RUNNER_TEMP/titel"
+            git add -A
+            if git diff --cached --quiet; then echo 'Nichts zu speichern.'; exit 0; fi
+            git commit -qF "$RUNNER_TEMP/titel"
+            if git push -q; then exit 0; fi
+            git fetch -q origin main
+            git reset -q --hard origin/main
+          done
+          echo '::error::Das Speichern hat dreimal nicht geklappt.'
+          exit 1

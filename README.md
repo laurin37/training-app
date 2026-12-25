@@ -1,0 +1,61 @@
+# Trainingszentrale
+
+Trainingsplan, Kalender, Verlauf und Auswertung für Rad, Laufen, Schwimmen und Kraft. Der Plan geht von selbst an Intervals.icu und von dort an MyWhoosh und Wahoo, fertige Einheiten kommen auf demselben Weg zurück.
+
+Dieses Repository enthält nur das Programm. Die Trainingsdaten liegen in einem zweiten, privaten Repository. Hier gehören **keine persönlichen Daten und keine Schlüssel** hinein, denn GitHub Pages ist nur bei öffentlichen Repositories kostenlos.
+
+## So hängt es zusammen
+
+```
+App im Browser  ⇄  training-daten (privat)  ⇄  GitHub Action „Abgleich“  ⇄  Intervals.icu  ⇄  MyWhoosh, Wahoo
+(GitHub Pages)       eine JSON-Datei                jede Stunde, bei jeder
+                     je Einheit, Tag, Test          Planänderung, beim Öffnen
+                              ⇅
+                     Claude plant und wertet aus
+```
+
+- Die App hat keinen eigenen Server. Sie liest und schreibt die Dateien direkt über die GitHub-Schnittstelle. Jede Änderung ist ein Commit und lässt sich zurückholen.
+- Ohne Netz zeigt sie den letzten Stand. Änderungen speichert sie zwischen und lädt sie später hoch.
+- Claude arbeitet im Daten-Repository. Die Anleitung dafür steht dort in `CLAUDE.md` (Vorlage: `vorlage/CLAUDE.md`).
+
+## Einrichten
+
+1. **Zwei Repositories anlegen:** `training-app` (öffentlich) und `training-daten` (privat). Dieses Projekt kommt nach `training-app`, der Inhalt von `vorlage/` nach `training-daten`. In dessen `config/main.json` stehen Gewicht, Maximalpuls und FTP, die Startwerte dort ersetzen.
+2. **App bereitstellen:** In `training-app` unter Settings → Pages bei „Source“ den Punkt „GitHub Actions“ wählen. Danach unter Actions → „App bereitstellen“ auf „Run workflow“ klicken. Die Adresse lautet `https://<name>.github.io/training-app/`.
+3. **Intervals.icu verbinden:** Dort unter Settings → Developer Settings den API-Schlüssel kopieren. In `training-daten` unter Settings → Secrets and variables → Actions als neues Secret mit dem Namen `INTERVALS_KEY` eintragen.
+4. **MyWhoosh und Wahoo verbinden:** In den Einstellungen von Intervals.icu müssen beide verbunden sein, mit Hochladen der geplanten und Herunterladen der fertigen Einheiten.
+5. **App öffnen:** Sie führt durch das Anlegen des Zugangsschlüssels. Der gilt nur für `training-daten`, bleibt im Browser und läuft nach einem Jahr ab. Am iPhone die App zuerst auf den Home-Bildschirm legen und dort verbinden.
+
+## Kosten
+
+Nichts. GitHub Pages ist für öffentliche Repositories frei. Der Abgleich läuft im privaten Repository und braucht etwa 550 der 2.000 freien Minuten im Monat, dazu kommt je Öffnen der App höchstens alle 20 Minuten eine. Ist das Kontingent aufgebraucht, hält GitHub die Automatik bis zum Monatswechsel an.
+
+## Daten
+
+Fertige Einheiten holt die App über Intervals.icu, nicht über Strava. Strava erlaubt Programmen nur eine kurze Zwischenspeicherung und keine Nutzung der Daten mit KI. Was nur über Strava zu Intervals.icu kommt, gibt Intervals.icu deshalb nicht weiter. Die App zeigt solche Tage an, die Einheit lässt sich von Hand eintragen. Das gilt auch für Krafttraining.
+
+## Entwickeln
+
+Node.js ab Version 22, sonst nichts. Kein Bauschritt, keine Abhängigkeiten.
+
+```
+npm start         App unter http://localhost:4173, mit ../training-daten oder Beispieldaten
+npm test          Tests für Kennzahlen, Speicher, Abgleich und Prüfung
+npm run format    Code einheitlich formatieren (Prettier)
+npm run pruefen   Pläne in ../training-daten prüfen
+npm run befunde   Auswertungen aus ../training-daten als Text
+npm run abgleich  Abgleich von Hand (braucht INTERVALS_KEY in der Umgebung)
+```
+
+Ein Push auf `main` testet die App und stellt sie bereit. Wie der Code aufgebaut ist, steht in `CLAUDE.md`.
+
+## Mit Claude Code
+
+**Am PC:** [Claude für Windows](https://claude.ai/claude-code/desktop-download?platform=win), [Git](https://git-scm.com/downloads/win) und [Node.js](https://nodejs.org) installieren. Beide Repositories nebeneinander in einen Ordner klonen, zum Beispiel `C:\Projekte`, aber nicht in OneDrive. Im Code-Tab „Local“ und den Ordner `training-app` wählen. Die Vorschau startet über `.claude/launch.json` und zeigt die echten Daten aus `../training-daten`. Vor dem Anfangen `git pull`, am Ende `git push`.
+
+**Unterwegs und auf weiteren Geräten:** [claude.ai/code](https://claude.ai/code) oder der Code-Tab der Claude-App mit „Cloud“, dann das Repository wählen. Dafür muss die [Claude GitHub App](https://github.com/apps/claude/installations/new) Zugriff auf beide Repositories haben.
+
+- In `training-app` lädt eine Cloud-Sitzung einen eigenen Zweig hoch. Pull Request ansehen, Tests abwarten, zusammenführen, danach geht die neue Fassung online.
+- In `training-daten` prüft der Workflow „Übernehmen“ den Zweig und führt ihn selbst zusammen.
+
+Schrift: Overpass, SIL Open Font License (`app/fonts/OFL.txt`).

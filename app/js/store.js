@@ -1,0 +1,281 @@
+/* Zustand, Datenbank und abgeleitete Daten. Alles, was nach außen geht, steht in host.js */
+(function () {
+  'use strict';
+  const T = window.T,
+    D = T.D;
+  const S = (T.S = {
+    cfg: null,
+    plan: new Map(),
+    act: new Map(),
+    day: new Map(),
+    block: new Map(),
+    event: new Map(),
+    test: new Map(),
+    insight: new Map(),
+    coach: new Map(),
+    arch: new Map(),
+    meta: new Map(),
+    v: 0,
+    got: new Set(),
+    db: null,
+    owner: null,
+    state: 'load'
+  });
+  const COLS = ['config', 'plan', 'act', 'day', 'block', 'event', 'test', 'insight', 'coach', 'arch', 'meta'];
+
+  /* ---------- Laden ---------- */
+  // T.host.db() liefert die Datenbank: collection(c).onSnapshot(cb, fehler) und doc(pfad).get() / set() / delete()
+  T.boot = async function () {
+    const slow = setTimeout(() => {
+      if (S.state === 'load') {
+        S.state = 'slow';
+        T.refresh();
+      }
+    }, 10000);
+    try {
+      S.db = await T.host.db();
+    } catch (e) {
+      S.db = null;
+    }
+    clearTimeout(slow);
+    if (!S.db) {
+      if (S.state !== 'login') S.state = 'nodb';
+      T.refresh();
+      return;
+    }
+    T.host
+      .owner()
+      .then(o => {
+        S.owner = o;
+        T.refresh();
+        T.host.auto();
+      })
+      .catch(() => {
+        S.owner = null;
+        T.refresh();
+      });
+    for (const c of COLS)
+      S.db.collection(c).onSnapshot(
+        q => {
+          if (c === 'config') {
+            const d = q.docs.find(x => x.id === 'main');
+            if (d) S.cfg = d.data();
+          } else {
+            const m = new Map();
+            q.docs.forEach(d => m.set(d.id, Object.assign({ id: d.id }, d.data())));
+            S[c] = m;
+          }
+          if (!q.metadata || !q.metadata.fromCache || q.docs.length) S.got.add(c);
+          if (!q.metadata || !q.metadata.fromCache) S.fresh = (S.fresh || new Set()).add(c);
+          S.v++;
+          if (S.state !== 'login' && (S.got.size >= COLS.length - 1 || S.cfg))
+            S.state = S.cfg ? 'ok' : S.fresh && S.fresh.has('config') ? 'empty' : S.state;
+          T.refresh();
+          T.host.auto();
+        },
+        e => {
+          S.err = e;
+          if (S.state !== 'ok') S.state = 'nodb';
+          T.refresh();
+        }
+      );
+  };
+
+  /* ---------- Schreiben: ein Schreibvorgang je Dokument zur Zeit ---------- */
+  const queue = {};
+  const chain = (k, f) => {
+    const p = (queue[k] || Promise.resolve()).catch(() => {}).then(f);
+    queue[k] = p;
+    return p.catch(e => {
+      T.toast(T.host.err(e) || 'Speichern hat nicht geklappt. Bitte noch einmal versuchen.');
+      throw e;
+    });
+  };
+  T.put = (c, id, data) => {
+    const o = Object.assign({}, data);
+    delete o._;
+    S[c] instanceof Map ? S[c].set(id, Object.assign({ id }, o)) : (S.cfg = o);
+    S.v++;
+    return chain(c + '/' + id, () => S.db.doc(c + '/' + id).set(o));
+  };
+  // Gelöschte Einheiten und „Rückgängig“: host.js kann beides ergänzen, zum Beispiel um den Kalendereintrag
+  T.delPlan = id => T.del('plan', id);
+  T.restore = (id, old) => (old ? T.put('plan', id, old).catch(() => {}) : T.delPlan(id));
+  T.del = (c, id) => {
+    S[c].delete(id);
+    S.v++;
+    return chain(c + '/' + id, () => S.db.doc(c + '/' + id).delete());
+  };
+
+  /* ---------- Abgeleitete Daten (je Datenstand einmal) ---------- */
+  const memo = {};
+  const der = (k, f) => {
+    const m = memo[k];
+    if (m && m.v === S.v && m.t === D.today()) return m.r;
+    const r = f();
+    memo[k] = { v: S.v, t: D.today(), r };
+    return r;
+  };
+  T.acts = () =>
+    der('acts', () => {
+      const m = new Map();
+      for (const a of S.arch.values()) if (/^acts/.test(a.id)) for (const x of a.items || []) m.set(x.id, x);
+      for (const [k, x] of S.act) m.set(k, x);
+      return [...m.values()].sort((a, b) => (a.date + a.start < b.date + b.start ? -1 : 1));
+    });
+  // Dauer und Belastung kommen immer aus dem Workout-Text, wenn es einen gibt; so genügt beim Planen der Text
+  const full = p => {
+    const o = Object.assign({ sport: 'ride', type: 'ga', title: 'Einheit' }, p),
+      q = p.code && S.cfg ? T.planOf(p) : null;
+    if (q) {
+      o.dur = q.sec;
+      o.tss = q.tss;
+    }
+    return o;
+  };
+  T.plans = () =>
+    der('plans', () =>
+      [...S.plan.values()]
+        .filter(p => D.ok(p.date))
+        .map(full)
+        .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.sport === 'gym' ? 0 : 1) - (b.sport === 'gym' ? 0 : 1)))
+    );
+  T.days = () =>
+    der('days', () => {
+      const m = new Map();
+      for (const a of S.arch.values()) if (/^days/.test(a.id)) for (const x of a.items || []) m.set(x.date, x);
+      for (const x of S.day.values()) m.set(x.date || x.id, x);
+      return m;
+    });
+  T.blocks = () => der('blocks', () => [...S.block.values()].sort((a, b) => a.n - b.n));
+  T.events = () => der('events', () => [...S.event.values()].sort((a, b) => (a.date < b.date ? -1 : 1)));
+  T.tests = () => der('tests', () => [...S.test.values()].sort((a, b) => (a.date < b.date ? -1 : 1)));
+  const byDate = (k, f) => () =>
+    der(k, () => {
+      const m = new Map();
+      for (const x of f()) {
+        if (!m.has(x.date)) m.set(x.date, []);
+        m.get(x.date).push(x);
+      }
+      return m;
+    });
+  T.actsBy = byDate('actsBy', () => T.acts());
+  T.plansBy = byDate('plansBy', () => T.plans());
+  T.matches = () => der('match', () => new Map());
+  T.dayOf = d => {
+    const c = T.matches();
+    if (!c.has(d)) c.set(d, T.matchDay(T.plansBy().get(d) || [], T.actsBy().get(d) || []));
+    return c.get(d);
+  };
+  T.loadAll = () =>
+    der('load', () =>
+      T.load(
+        T.acts(),
+        T.plans(),
+        T.blocks(),
+        D.today(),
+        T.events()
+          .filter(e => !e.done)
+          .reduce((m, e) => (e.date > m ? e.date : m), D.add(D.today(), 60))
+      )
+    );
+  T.loadAt = d => {
+    const L = T.loadAll();
+    if (!L.length) return null;
+    const i = D.diff(L[0].d, d);
+    return L[Math.max(0, Math.min(L.length - 1, i))];
+  };
+  T.weekStat = m => {
+    const t = D.today(),
+      r = { soll: {}, ist: {}, tS: 0, tI: 0, lmh: [0, 0, 0], sl: [0, 0, 0], n: 0, d: 0, ses: 0 };
+    for (let i = 0; i < 7; i++) {
+      const d = D.add(m, i),
+        x = T.dayOf(d);
+      for (const { p, acts } of x.rows) {
+        if (p.type === 'ruhe') continue;
+        if (p.status !== 'skipped' || acts.length) {
+          r.ses++;
+          if (acts.length || p.status === 'done') r.d++;
+        }
+        r.soll[p.sport] = (r.soll[p.sport] || 0) + (p.dur || 0);
+        if (p.sport !== 'gym') r.tS += p.tss || 0;
+        const q = p.sport === 'ride' && T.planOf(p);
+        if (q) q.lmh.forEach((v, k) => (r.sl[k] += v));
+      }
+      for (const a of T.actsBy().get(d) || []) {
+        if (a.cm) {
+          r.tI += a.tss || 0;
+          continue;
+        }
+        r.ist[a.sport] = (r.ist[a.sport] || 0) + a.sec;
+        if (a.sport !== 'gym') r.tI += a.tss || 0;
+        if (a.lmh) a.lmh.forEach((v, k) => (r.lmh[k] += v));
+      }
+    }
+    return r;
+  };
+
+  /* ---------- Verlauf einer Einheit ---------- */
+  S.trace = new Map();
+  T.trace = async id => {
+    if (S.trace.has(id)) return S.trace.get(id);
+    try {
+      const s = await S.db.doc('trace/' + id).get(),
+        d = s.exists ? s.data() : null;
+      if (!d) return null;
+      if (!d.h && d.hr) {
+        d.h = [];
+        for (let i = 0; i < (d.hr.length * d.dt) / 5; i++) d.h.push(d.hr[Math.floor((i * 5) / d.dt)]);
+      } // älteres Format
+      S.trace.set(id, d);
+      return d;
+    } catch (e) {
+      return null;
+    }
+  };
+
+  /* ---------- Umgebung für die Auswertungen in befunde.js ---------- */
+  T.env = () =>
+    der('env' + (T.ui.nurGeprueft ? 1 : 0), () => {
+      const only = T.ui.nurGeprueft,
+        strip = a => {
+          const o = Object.assign({}, a);
+          for (const k of T.HRK) delete o[k];
+          if (o.iv) o.iv = o.iv.map(i => i.slice(0, 3).concat(null, i.slice(4)));
+          return o;
+        };
+      const acts = T.acts().map(a => (only && a.hrq != null && !a.hrBy ? strip(a) : a)),
+        t = D.today(),
+        actsBy = new Map();
+      for (const a of acts) {
+        if (!actsBy.has(a.date)) actsBy.set(a.date, []);
+        actsBy.get(a.date).push(a);
+      }
+      const c = new Map(),
+        dayOf = d => {
+          if (!c.has(d)) c.set(d, T.matchDay(T.plansBy().get(d) || [], actsBy.get(d) || []));
+          return c.get(d);
+        };
+      const E = {
+        acts,
+        actsBy,
+        days: T.days(),
+        plans: T.plans(),
+        dayOf,
+        loadAt: T.loadAt,
+        planOf: T.planOf,
+        stepAt: T.stepAt,
+        cfg: S.cfg,
+        today: t
+      };
+      E.rows = E.plans
+        .filter(p => p.date <= t && p.type !== 'ruhe')
+        .map(p => {
+          const r = dayOf(p.date).rows.find(x => x.p.id === p.id),
+            l = r ? r.acts : [];
+          return { p, acts: l, st: T.stateOf(p, l, t) };
+        });
+      E.rides = T.B.rides(E);
+      return E;
+    });
+})();

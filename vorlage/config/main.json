@@ -1,0 +1,15 @@
+{
+ "name": "",
+ "kg": 75,
+ "hfMax": 190,
+ "lthr": 170,
+ "ftpHist": [
+  {"from":"2026-01-01","in":200,"out":200,"note":"Startwert, nach dem ersten Test ersetzen"}
+ ],
+ "ramp": {"ftp":0.75,"cp":0.79},
+ "outFactor": 1,
+ "maxH": 10,
+ "zonen": [["Z1","Regeneration",0,55,"–"],["Z2","Grundlage",56,75,"–"],["Z3","Tempo",76,87,"–"],["SST","Sweet Spot",88,94,"–"],["Z4","Schwelle",95,105,"–"],["Z5","VO2max",106,120,"–"],["Z6","Anaerob",121,150,"–"],["Z7","Sprint",151,null,"–"]],
+ "icu": {"ride":true,"run":true,"swim":true,"gym":true},
+ "regeln": []
+}

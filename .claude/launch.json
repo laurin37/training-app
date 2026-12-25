@@ -1,0 +1,4 @@
+{
+  "version": "0.0.1",
+  "configurations": [{ "name": "trainingszentrale", "runtimeExecutable": "node", "runtimeArgs": ["scripts/dev.mjs"], "port": 4173 }]
+}

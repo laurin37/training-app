@@ -1,0 +1,70 @@
+# Trainingszentrale: Anleitung für die Entwicklung
+
+Trainings-App ohne Server und ohne Bauschritt. Überblick und Einrichtung stehen in `README.md`. Wer Training planen oder auswerten will, arbeitet nicht hier, sondern im privaten Repository `training-daten` (Anleitung dort in `CLAUDE.md`).
+
+## Grenzen, die nicht verhandelbar sind
+
+- **Dieses Repository ist öffentlich.** Keine echten Trainingsdaten, Namen, Gesundheitsangaben oder Schlüssel in Code, Tests, Beispielen, Commit-Texten oder Screenshots. Tests laufen mit den erfundenen Daten aus `test/beispiel.mjs`.
+- **Es muss kostenlos bleiben.** Keine bezahlten Dienste. Der Abgleich läuft im privaten Repository und verbraucht dort Actions-Minuten (2.000 im Monat frei).
+- **Keine fremden Adressen.** Die App lädt nichts nach außer von sich selbst und `api.github.com`, das erzwingt die Content-Security-Policy in `app/index.html`. Schriften und Skripte liegen im Projekt.
+- **Kein Import über die Strava-Schnittstelle.** Deren Regeln verbieten dauerhaftes Speichern und die Nutzung der Daten mit KI.
+- **Vom Nutzer geprüfte Pulsabschnitte (`hrBy: 1`) überschreibt nichts**, auch kein neuer Import.
+- Schlüssel erscheinen in keiner Ausgabe und in keinem Commit. Nie danach fragen.
+
+## Arbeiten
+
+```
+npm start         http://localhost:4173, mit ../training-daten (falls vorhanden) oder Beispieldaten
+npm test          node --test, muss vor jedem Push durchlaufen
+npm run format    Prettier, Einstellungen in .prettierrc.json
+```
+
+Der lokale Server ahmt die GitHub-Schnittstelle nach (`scripts/lib/ghlokal.mjs`) und schreibt in den gewählten Ordner. Mit `node scripts/dev.mjs <ordner>` nimmt er einen anderen, zum Ausprobieren am besten eine Kopie.
+
+Ein Push auf `main` testet und stellt die App bereit (`.github/workflows/seite.yml`). Pull Requests laufen durch dieselben Tests, online geht die App erst nach dem Zusammenführen. Änderungen an `scripts/` und `app/js/{metrics,model,befunde}.js` wirken sofort auch auf den Abgleich, weil der Workflow im Daten-Repository dieses Repository auscheckt.
+
+## Aufbau
+
+Gewöhnliche Skripte in fester Reihenfolge (siehe `app/index.html`), jedes in einer eigenen Funktion. Alles Gemeinsame hängt an `T`, die Rechenkerne laufen auch in Node.
+
+| Datei | Aufgabe |
+| --- | --- |
+| `app/js/metrics.js` (`TM`) | Workout-Text lesen, NP, TSS, Zonen, Bestwerte, Entkopplung, Pulsprüfung (`hrAuto`, `mark`, `hrStats`) |
+| `app/js/model.js` (`T`) | Datenmodell: Einheit aus Rohdaten (`actFull`, `actPuls`), Zuordnung Plan zu Einheit, Fitness und Form, Text für Intervals.icu |
+| `app/js/befunde.js` (`T.B`) | Statistik für die Analyse, ohne Oberfläche |
+| `app/js/util.js` | Text, Symbole, Diagramme (`timeChart`, `weekBars`, `dotChart`), Tabellen, Hinweise |
+| `app/js/gh.js` (`GH`) | Speicher über die GitHub-Schnittstelle: lesen, zusammenführen, ein Commit je Schub, Zwischenspeicher |
+| `app/js/store.js` | Zustand `T.S`, `T.put`, `T.del`, abgeleitete Listen (`T.acts()`, `T.plans()`, `T.env()`) |
+| `app/js/host.js` | Alles, was mit GitHub zu tun hat: Anmeldung, Automatik, Stand der Übertragung |
+| `season.js`, `views.js`, `day.js`, `puls.js`, `eintragen.js`, `progress.js`, `analyse.js`, `daten.js` | die Ansichten |
+| `app/js/app.js` | Navigation, Klicks (`data-a="…"` ruft `T.ACT[…]`), Zeichnen |
+| `scripts/abgleich.mjs`, `scripts/lib/intervals.mjs` | Austausch mit Intervals.icu |
+| `scripts/pruefen.mjs`, `scripts/befunde.mjs` | Pläne prüfen, Auswertungen als Text (beides nutzt Claude im Daten-Repository) |
+| `vorlage/` | Startinhalt für das Daten-Repository |
+
+Die Felder der Daten beschreibt `vorlage/CLAUDE.md`. Ändert sich dort etwas, beide `CLAUDE.md` und die Datei im Daten-Repository anpassen.
+
+## Häufige Aufgaben
+
+**Neuer Wert in der Tabelle „Was sich verändert hat“:** Eintrag in `B.WERTE` (`app/js/befunde.js`): `k` Kürzel, `n` Name, `u` Einheit, `d` Nachkommastellen, `dir` (1 mehr ist besser, −1 weniger ist besser, 0 neutral), `eq` Unterschied, der noch als gleich gilt, `f` Mittelwert oder Median, `v` Einzelwerte je Fahrt, `puls: 1`, wenn er Puls braucht. App und `scripts/befunde.mjs` zeigen ihn dann von selbst.
+
+**Neuer Zusammenhang:** Wert je Fahrt in `B.rides` berechnen (`x` Einfluss, `y` Ergebnis) und in `B.X` oder `B.Y` benennen, mit den Satzteilen für den Klartext.
+
+**Neue Kennzahl je Einheit:** in `TM.analyse` rechnen, in `T.actFull` übernehmen. Bestehende Einheiten haben sie erst nach einem neuen Import. Kommt sie aus dem Puls, gehört sie in `T.HRK`, damit sie nur aus gültigen Abschnitten entsteht.
+
+**Neue Ansicht oder neuer Knopf:** `data-a="name"` ins HTML, Funktion nach `T.ACT.name`.
+
+## Statistik
+
+- Vergleiche laufen über Permutationstests, kein Ergebnis ohne Anzahl der Messungen.
+- Unter der Mindestzahl steht „zu wenig Daten“ statt einer Zahl mit falscher Sicherheit.
+- Werden viele Paare geprüft, steht dabei, wie viele Zufallstreffer zu erwarten sind.
+- Zusammenhänge heißen Zusammenhänge, nie Ursache.
+
+## Oberfläche
+
+- Deutsch, per Du, kurze Sätze, keine Fachwörter aus der Programmierung. Zahlen mit `T.nf` (Komma), Dauer mit `T.hm` und `T.hh`.
+- Schrift ab 13 px, Bedienelemente ab 44 px Höhe, kein seitliches Scrollen ab 360 px Breite.
+- Farben nur über die Variablen in `app.css`, sie gelten für hell und dunkel. Jede Sportart hat ihre feste Farbe. Nie Farbe allein: immer Symbol oder Text dazu.
+- Diagramme haben eine Achse je Bild, einen Hinweis beim Antippen und eine Tabelle darunter.
+- Text aus Daten immer durch `T.esc`.

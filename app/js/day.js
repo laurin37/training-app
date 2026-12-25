@@ -1,0 +1,561 @@
+/* Tagesansicht: Soll gegen Ist, Tages-Check, Bearbeiten */
+(function () {
+  'use strict';
+  const T = window.T,
+    D = T.D,
+    S = T.S,
+    esc = T.esc,
+    ic = T.ic,
+    nf = T.nf,
+    hm = T.hm,
+    hh = T.hh;
+
+  /* ---------- Tages-Check ---------- */
+  const scale = (d, k, vals, cur) =>
+    `<fieldset class="scale">${vals.map(([v, l]) => `<label title="${esc(l)}"><input type="radio" name="${k}-${d}" data-k="${k}" value="${v}"${String(cur) === String(v) ? ' checked' : ''} aria-label="${esc(l)}">${esc(k === 'felt' ? l : v)}</label>`).join('')}</fieldset>`;
+  T.checkForm = function (d) {
+    const c = T.days().get(d) || {};
+    return `<form class="form" data-check="${d}"><div class="fld"><span>Beine <small>1 frisch · 3 leicht müde · 5 sehr schwer</small></span>${scale(
+      d,
+      'legs',
+      [
+        [1, '1 frisch'],
+        [2, '2 normal'],
+        [3, '3 leicht müde'],
+        [4, '4 schwer oder Muskelkater'],
+        [5, '5 sehr schwer']
+      ],
+      c.legs
+    )}</div>
+  <div class="f2"><label class="fld">Schlaf in Stunden<input type="number" id="sl-${d}" data-k="sleep" min="0" max="14" step="0.5" inputmode="decimal" value="${c.sleep != null ? c.sleep : ''}"></label><label class="fld">KH pro Stunde (g)<input type="number" id="gh-${d}" data-k="gh" min="0" max="150" step="1" inputmode="numeric" value="${c.gh != null ? c.gh : ''}"></label></div>
+  <div class="fld"><span>Magen <small>0 nichts · 1 Grummeln · 2 Beschwerden · 3 abgebrochen</small></span>${scale(
+    d,
+    'stomach',
+    [
+      [0, '0 nichts'],
+      [1, '1 Grummeln'],
+      [2, '2 Beschwerden'],
+      [3, '3 Menge reduziert oder abgebrochen']
+    ],
+    c.stomach
+  )}</div>
+  <div class="fld"><span>Einheit im Vergleich zum Plan</span>${scale(
+    d,
+    'felt',
+    [
+      [-1, 'deutlich leichter'],
+      [0, 'wie geplant'],
+      [1, 'deutlich schwerer']
+    ],
+    c.felt == null ? '' : c.felt
+  )}</div>
+  <label class="fld">Notiz <small>nur wenn etwas auffällt</small><textarea id="nt-${d}" data-k="note">${esc(c.note || '')}</textarea></label></form>`;
+  };
+  const saveT = {};
+  T.saveCheck = function (f, now) {
+    const d = f.dataset.check,
+      go = () => {
+        delete saveT[d];
+        const o = Object.assign({}, T.days().get(d) || {}, { date: d });
+        delete o.id;
+        for (const e of T.$$('[data-k]', f)) {
+          const k = e.dataset.k;
+          if (e.type === 'radio') {
+            if (e.checked) o[k] = +e.value;
+          } else if (e.type === 'number') {
+            if (e.value === '') delete o[k];
+            else o[k] = parseFloat(e.value);
+          } else {
+            if (e.value.trim()) o[k] = e.value.trim();
+            else delete o[k];
+          }
+        }
+        o.at = new Date().toISOString();
+        T.put('day', d, o)
+          .then(() => {
+            const h = T.$(`[data-saved="${d}"]`);
+            if (h) h.textContent = 'Gespeichert';
+          })
+          .catch(() => {});
+      };
+    clearTimeout(saveT[d]);
+    if (now) go();
+    else saveT[d] = setTimeout(go, 1200);
+  };
+
+  /* ---------- Leistungsverlauf ---------- */
+  const hm2 = s => (s < 60 ? s + ' s' : s % 60 ? T.ms(s) : s / 60 + ' min');
+  T.ridePlot = function (el, p, a, tr) {
+    // Beim Laufen und Schwimmen gibt es keine Watt: dort in Prozent der Schwelle zeichnen
+    let q = p && T.planOf(p);
+    const ride = (p ? p.sport : a.sport) === 'ride';
+    if (!q && !tr) {
+      el.remove();
+      return;
+    }
+    if (q && !ride) q = Object.assign({}, q, { w: q.w.map(v => (v / q.ftp) * 100), ftp: 100 });
+    T.draw(el, w => {
+      const L = 44,
+        R = 10,
+        dur = Math.max(q ? q.w.length : 0, tr ? Math.max((tr.w || tr.v || tr.cad || []).length * tr.dt, (tr.h || []).length * TM.HD) : 0),
+        X = s => L + (s / dur) * (w - L - R),
+        ftp = ride ? (a && a.ftp) || (q && q.ftp) : 100;
+      const rows = [];
+      if (q || tr.w) rows.push({ k: 'w', n: ride ? 'Leistung' : 'Intensität in % der Schwelle', u: ride ? 'W' : '%', h: 176 });
+      if (tr && tr.v) rows.push({ k: 'v', n: a.sport === 'run' ? 'Tempo' : 'Geschwindigkeit', u: 'km/h', h: 130, f: v => v * 0.036 });
+      if (tr && tr.h && tr.h.some(Boolean))
+        rows.push({ k: 'h', dt: TM.HD, n: `Puls${a && a.hrq < 97 ? ` (${a.hrq} % gewertet)` : ''}`, u: 'bpm', h: 108 });
+      if (tr && tr.cad && tr.cad.some(Boolean)) rows.push({ k: 'cad', n: 'Kadenz', u: a.sport === 'ride' ? 'rpm' : 'spm', h: 92 });
+      let y = 0,
+        s = '';
+      for (const r of rows) {
+        const g = r.f || (v => v),
+          dt = r.dt || (tr && tr.dt),
+          gut = i => (a.hrOk || []).some(q => (i + 0.5) * dt >= q[0] && (i + 0.5) * dt < q[1]),
+          act =
+            tr && tr[r.k]
+              ? tr[r.k].map(v => (v == null || (r.k === 'cad' && v < 30) || (r.k === 'h' && (v < 60 || v > 210)) ? null : g(v)))
+              : [],
+          ok = r.k === 'h' ? act.map((v, i) => (v != null && gut(i) ? v : null)) : act,
+          vals = (z => (z.length > 10 ? z : act))(ok).filter(v => v != null),
+          hi = (r.k === 'w' ? Math.max(ftp * 1.12, q ? Math.max(...q.w) : 0, ...vals) : Math.max(...vals)) * (r.k === 'w' ? 1.06 : 1.02),
+          lo = r.k === 'w' || r.k === 'v' ? 0 : Math.min(...vals) - 4,
+          t = y + 24,
+          H = r.h - 30,
+          Y = v => t + ((hi - v) / (hi - lo)) * H;
+        r.act = act;
+        r.ok = ok;
+        r.dt = dt;
+        s += `<text x="0" y="${y + 14}" class="lb" style="stroke:none">${esc(r.n)}</text>`;
+        for (const v of T.nice(lo, hi, r.k === 'w' ? 4 : 3))
+          s += `<line class="grid" x1="${L}" x2="${w - R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${nf(v)}</text>`;
+        if (r.k === 'w') {
+          if (q) {
+            const n = Math.min(q.w.length, Math.round(w)),
+              st = q.w.length / n;
+            let d = `M${L} ${Y(0)}`;
+            for (let i = 0; i < n; i++) {
+              let m = 0;
+              for (let j = Math.floor(i * st); j <= (i + 1) * st && j < q.w.length; j++) m = Math.max(m, q.w[j]);
+              d += `L${X(i * st).toFixed(1)} ${Y(m).toFixed(1)}L${X((i + 1) * st).toFixed(1)} ${Y(m).toFixed(1)}`;
+            }
+            s += `<path d="${d}L${X(q.w.length)} ${Y(0)}Z" fill="var(--c)" opacity="${tr ? 0.26 : 0.42}"/>`;
+          }
+          s += `<line class="ref" x1="${L}" x2="${w - R}" y1="${Y(ftp)}" y2="${Y(ftp)}"/>`;
+        }
+        const pfad = l => T.pathOf(l.map((v, i) => [X((i + 0.5) * dt), v == null || v < lo - 3 || v > hi + 3 ? null : Y(v)]));
+        if (r.k === 'h' && ok.some((v, i) => v == null && act[i] != null))
+          s += `<path d="${pfad(act)}" fill="none" stroke="var(--ink2)" stroke-width="1" opacity=".55"/>`;
+        if (act.length) s += `<path d="${pfad(ok)}" fill="none" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"/>`;
+        if (r.k === 'w')
+          s += `<text class="lb" x="${w - R}" y="${Y(ftp) - 5}" text-anchor="end">${ride ? `FTP ${nf(ftp)} W` : 'Schwelle'}</text>`; // über der Linie, sonst unlesbar
+        y += r.h;
+      }
+      const step = dur > 9000 ? 1800 : dur > 3600 ? 900 : dur > 1200 ? 300 : 120;
+      for (let v = 0; v <= dur - step * 0.3; v += step)
+        s += `<text class="ax" x="${X(v)}" y="${y + 12}" text-anchor="${v ? 'middle' : 'start'}">${T.uhr(v, dur)}</text>`;
+      const Hh = y + 20;
+      el.innerHTML = `${
+        p && tr && q && tr.w
+          ? T.legend([
+              [`color-mix(in srgb,var(--${p.sport}) 40%,var(--land))`, 'Soll'],
+              ['var(--ink)', 'Ist', 'l']
+            ])
+          : ''
+      }<svg viewBox="0 0 ${w} ${Hh}" width="${w}" height="${Hh}" role="img" aria-label="Verlauf der Einheit"><g>${s}</g><line class="cross" x1="0" x2="0" y1="20" y2="${y}" visibility="hidden"/><rect class="hit" x="${L}" y="0" width="${w - L - R}" height="${Hh}" fill="transparent"/></svg>`;
+      const cr = T.$('.cross', el),
+        hit = T.$('.hit', el);
+      hit.onpointermove = e => {
+        const b = T.$('svg', el).getBoundingClientRect(),
+          x = Math.max(0, Math.min(dur - 1, ((e.clientX - b.left - L) / (w - L - R)) * dur)),
+          rr = [];
+        cr.setAttribute('x1', X(x));
+        cr.setAttribute('x2', X(x));
+        cr.setAttribute('visibility', 'visible');
+        if (q && q.w[Math.floor(x)] != null) rr.push(['var(--c)', nf(q.w[Math.floor(x)]) + (ride ? ' W' : ' %'), 'Soll']);
+        for (const r of rows) {
+          const i = tr ? Math.floor(x / r.dt) : 0,
+            v = r.act[i];
+          if (v != null)
+            rr.push([
+              'var(--land)',
+              nf(v, r.k === 'v' ? 1 : 0) + ' ' + r.u,
+              r.n.split(' (')[0] + (r.ok[i] == null ? ', nicht gewertet' : '')
+            ]);
+        }
+        T.tip(e.clientX, b.top + 40, T.ms(x), rr);
+      };
+      hit.onpointerleave = () => {
+        cr.setAttribute('visibility', 'hidden');
+        T.untip();
+      };
+    });
+  };
+  T.stepAt = (p, i) => {
+    const q = p && T.planOf(p);
+    if (!q || !i) return null;
+    let t = 0,
+      b = null,
+      bd = 0;
+    for (const s of q.steps) {
+      const d = TM.stepDur(s, p.sport),
+        m = t + d / 2;
+      if (m > i[0] && m < i[0] + i[1] && d > bd) {
+        b = s;
+        bd = d;
+      }
+      t += d;
+    }
+    return b;
+  };
+  T.ivName = (p, i) => {
+    const q = p && T.planOf(p);
+    if (!q || !i) return null;
+    let t = 0;
+    const hit = [];
+    for (const s of q.steps) {
+      const d = TM.stepDur(s, p.sport),
+        m = t + d / 2;
+      if (m > i[0] && m < i[0] + i[1]) hit.push(s);
+      t += d;
+    }
+    if (!hit.length) return { t: '', r: '' };
+    const pc = s => (s.lw != null ? s.lw + ' W' : nf((s.lo + s.hi) * 50) + ' %');
+    if (hit.length > 3) {
+      const h = hit.slice().sort((x, y) => TM.frac(y, q.ftp)[0] - TM.frac(x, q.ftp)[0])[0];
+      const c = hit.filter(s => s.dur === h.dur && pc(s) === pc(h)).length;
+      return { t: `${c} × ${hm2(h.dur)} @ ${pc(h)}${h.lw != null ? '' : ` (${nf(TM.frac(h, q.ftp)[0] * q.ftp)} W)`}`, r: h.rpm };
+    }
+    const h = hit.sort((x, y) => y.dur - x.dur)[0];
+    return { t: `${h.label ? h.label + ' ' : ''}${hm2(h.dur)} @ ${pc(h)}`, r: h.rpm };
+  };
+  // Blöcke aus Plan und Fahrt nebeneinander
+  T.ivTable = function (p, a) {
+    const q0 = p && T.planOf(p),
+      pi = q0 ? q0.iv : [],
+      q = pi.length ? q0 : null,
+      ai = (a && a.iv) || [];
+    if (!pi.length && !ai.length) return '';
+    const name = i => T.ivName(p, i);
+    const n = Math.max(pi.length, ai.length),
+      same = pi.length === ai.length,
+      rows = [];
+    for (let i = 0; i < n; i++) {
+      const x = pi[i],
+        y = ai[i],
+        nm = name(x),
+        drop = y && y[5] && y[6] ? y[6] - y[5] : 0;
+      rows.push([
+        String(i + 1),
+        ...(q ? [nm ? nm.t : '–', x ? nf(x[2]) + ' W' : '–'] : []),
+        ...(a
+          ? [
+              y ? nf(y[2]) + ' W' : 'fehlt',
+              y ? T.ms(y[1]) : '–',
+              y && y[4] ? { html: `${nf(y[5])} → ${nf(y[6])}${drop <= -10 ? ' <b style="color:var(--warn)">fällt</b>' : ''}` } : '–',
+              y && y[3] ? nf(y[3]) : '–',
+              y && y[7] != null ? nf(y[7]) + ' kJ' : '–'
+            ]
+          : [nm && nm.r ? nm.r : '–'])
+      ]);
+    }
+    return `<div style="margin-top:16px"><h4 style="margin:0 0 4px;font-size:16px">Belastungsblöcke</h4>${T.table(['', ...(q ? ['Vorgabe', 'Ø Soll'] : []), ...(a ? ['Ø Ist', 'Dauer', 'Kadenz', 'Puls', 'Arbeit davor'] : ['Kadenz'])], rows, 'nw')}${a && q && !same ? `<p class="muted sm" style="margin-top:6px">Geplant waren ${pi.length} Blöcke, gefahren ${ai.length}.</p>` : ''}${a && ai.some(x => x[5]) ? '<p class="muted sm" style="margin-top:6px">Kadenz: erstes Viertel → letztes Viertel des Blocks.</p>' : ''}</div>`;
+  };
+
+  /* ---------- Tag ---------- */
+  const cmp = (p, acts) => {
+    const s = f => T.sum(acts, f),
+      one = acts.length === 1 && acts[0],
+      q = p && T.planOf(p),
+      rows = [['Dauer', p ? hm(p.dur) : null, acts.length ? hm(s(a => a.sec)) : null]];
+    if ((p && p.sport === 'gym') || (one && one.sport === 'gym')) {
+      if (one && one.sets) rows.push(['Sätze', null, nf(one.sets)], ['Volumen', null, nf(one.vol) + ' kg']);
+      return rows;
+    }
+    if ((p && p.tss) || s(a => a.tss))
+      rows.push([
+        'Belastung (TSS)',
+        p && p.tss ? nf(p.tss) : null,
+        acts.length ? nf(s(a => a.tss)) + (acts.some(a => a.est) ? ' geschätzt' : '') : null
+      ]);
+    const rd = (p ? p.sport : one.sport) === 'ride';
+    if (rd && (q || (one && one.np))) rows.push(['NP', q ? nf(q.np) + ' W' : null, one && one.np ? nf(one.np) + ' W' : null]);
+    if (rd && (q || (one && one.kj))) rows.push(['Arbeit', q ? nf(q.kj) + ' kJ' : null, one && one.kj ? nf(one.kj) + ' kJ' : null]);
+    const z = l => (l ? l.map(x => nf(x / 60)).join(' / ') + ' min' : null);
+    if (q || (one && one.lmh)) rows.push(['Locker / mittel / hart', q ? z(q.lmh) : null, one ? z(one.lmh) : null]);
+    if (one) {
+      if (one.km) rows.push(['Strecke', null, nf(one.km, 1) + ' km' + (one.hm ? `, ${nf(one.hm)} hm` : '')]);
+      if (one.sport === 'run' && one.km) rows.push(['Tempo', null, T.ms(one.sec / one.km) + ' min/km']);
+      if (one.sport === 'swim' && one.km) rows.push(['Tempo', null, T.ms(one.sec / one.km / 10) + ' min/100 m']);
+      if (one.hr)
+        rows.push([
+          one.hrq < 97 ? 'Ø Puls / max (gewerteter Teil)' : 'Ø Puls / max',
+          null,
+          `${one.hr}${one.hrMax ? ' / ' + one.hrMax : ''} bpm`
+        ]);
+      if (one.cad) rows.push(['Ø Kadenz', null, nf(one.cad)]);
+      if (one.dec != null) rows.push(['Entkopplung', null, nf(one.dec, 1) + ' %']);
+      if (one.temp != null) rows.push(['Temperatur', null, one.temp + ' °C']);
+    }
+    return rows;
+  };
+  const unit = function (p, acts, i) {
+    const t = D.today(),
+      main = acts.slice().sort((a, b) => b.sec - a.sec)[0],
+      sp = p ? p.sport : main.sport,
+      st = p ? T.stateOf(p, acts, t) : 'done',
+      v = p && T.verdict(p, acts),
+      has = acts.length,
+      rows = cmp(p, acts),
+      ist = p && has,
+      is = S.owner !== false;
+    const f = [
+      ['Ablauf', p && p.struct],
+      ['Verpflegung', p && p.fuel],
+      ['So soll es sich anfühlen', p && p.feel],
+      ['Wofür', p && p.goal]
+    ].filter(x => x[1]);
+    return `<article class="unit ${sp}" id="u-${esc(p ? p.id : main.id)}"><div class="uh"><span class="tile">${ic(sp)}</span><div><h2>${esc(p ? p.title : main.name || T.SP[sp])}</h2><p class="muted">${esc([p ? T.TY[p.type] || T.SP[sp] : 'ungeplant', p && p.key ? 'Schlüsseleinheit' : '', p && sp === 'ride' ? (p.in === 0 ? 'draußen' : 'indoor') : '', p && p.was ? 'verschoben vom ' + D.day(p.was) : '', has ? `${main.start} Uhr` + (p && main.name && main.name !== p.title ? `, aufgezeichnet als „${main.name}“` : '') : ''].filter(Boolean).join(' · '))}</p></div>${v ? `<span class="st ${v.k === 'ok' ? 'ok' : 'warn'}">${ic(v.k === 'ok' ? 'check' : 'warn')}${esc(v.t)}</span>` : T.badge(st)}</div>
+  ${p && p.why && st === 'skipped' ? `<p class="muted" style="margin-top:10px">${esc(p.why)}</p>` : ''}${p && p.cond && !has ? `<p class="cond">${ic('warn')}<span>${esc(p.cond)}</span></p>` : ''}
+  ${sp !== 'gym' ? `<div class="plot" data-plot="${i}"></div>${has ? `<div data-pb="${i}"></div>` : ''}` : ''}
+  <div style="margin-top:14px;max-width:560px">${T.table(
+    ['', ...(p ? [has ? 'Soll' : 'Plan'] : []), ...(has ? ['Ist'] : [])],
+    rows.filter(r => (p && r[1]) || (has && r[2])).map(r => [r[0], ...(p ? [r[1] || '–'] : []), ...(has ? [r[2] || '–'] : [])])
+  )}</div>
+  ${sp === 'ride' ? T.ivTable(p, has ? main : null) : ''}
+  ${
+    main && main.ex
+      ? `<div style="margin-top:16px">${T.table(
+          ['Übung', 'Bester Satz', 'Alle Sätze (kg × Wdh.)'],
+          main.ex.map((e, k) => [e[0], `${nf(e[2], e[2] % 1 ? 1 : 0)} kg × ${e[3]}`, (main.k || [])[k] || ''])
+        )}</div>`
+      : ''
+  }
+  ${main && main.txt ? `<p class="muted" style="margin-top:12px">Notiz zur Aufzeichnung: ${esc(main.txt)}</p>` : ''}
+  ${f.length ? `<dl class="facts">${f.map(([a, b]) => `<div><dt>${a}</dt><dd>${T.br(b)}</dd></div>`).join('')}</dl>` : ''}
+  ${p && p.code ? `<details style="margin-top:12px"><summary>Workout-Text für Intervals.icu</summary><pre class="code">${esc(p.code)}</pre><div class="row" style="margin-top:10px"><button type="button" class="btn q" data-a="copy" data-id="${esc(p.id)}">${ic('copy', 's')}Kopieren</button></div></details>` : ''}
+  ${p && p.alt ? p.alt.map((x, k) => `<details><summary>${esc(x.t)}</summary><pre class="code">${esc(x.code)}</pre><div class="row" style="margin-top:10px"><button type="button" class="btn q" data-a="copy" data-id="${esc(p.id)}" data-n="${k}">${ic('copy', 's')}Kopieren</button>${st === 'planned' && is ? `<button type="button" class="btn q" data-a="usealt" data-id="${esc(p.id)}" data-n="${k}">Stattdessen planen</button>` : ''}</div></details>`).join('') : ''}
+  ${p && is ? `<div class="row" style="margin-top:16px">${!has ? `<button type="button" class="btn q" data-a="edit" data-id="${esc(p.id)}">${ic('edit', 's')}Bearbeiten</button><button type="button" class="btn q" data-a="move" data-id="${esc(p.id)}">${ic('move', 's')}Verschieben</button><button type="button" class="btn q" data-a="skip" data-id="${esc(p.id)}">${st === 'skipped' ? 'Doch machen' : 'Fällt aus'}</button>` : `<button type="button" class="btn q" data-a="edit" data-id="${esc(p.id)}">${ic('edit', 's')}Plan bearbeiten</button>`}${!has && p.date <= t && p.status !== 'done' ? `<button type="button" class="btn q" data-a="log" data-id="${esc(p.id)}">${ic('check', 's')}Gemacht, eintragen</button>` : ''}</div>${st === 'planned' && T.ziele ? T.ziele(p) : ''}` : ''}${main && main.src === 'ich' && is ? `<div class="row" style="margin-top:12px"><button type="button" class="btn q" data-a="log" data-act="${esc(main.id)}">${ic('edit', 's')}Eintrag ändern</button></div>` : ''}</article>`;
+  };
+  // Letzte vergleichbare Einheit und Ampel vor Schlüsseleinheiten
+  T.lastLike = function (p) {
+    const k = x => (String(x.title).match(/(Ober|Unter)körper \d/) || [''])[0],
+      l = T.plans().filter(
+        x => x.id !== p.id && x.sport === p.sport && x.type === p.type && x.date < p.date && (p.sport !== 'gym' || k(x) === k(p))
+      );
+    for (let i = l.length - 1; i >= 0; i--) {
+      const r = T.dayOf(l[i].date).rows.find(y => y.p.id === l[i].id);
+      if (r && r.acts.length) return { p: l[i], a: r.acts.slice().sort((x, y) => y.sec - x.sec)[0], c: T.days().get(l[i].date) || {} };
+    }
+    return null;
+  };
+  const FELT = { '-1': 'deutlich leichter als geplant', 0: 'wie geplant', 1: 'deutlich schwerer als geplant' };
+  const side = function (p, acts) {
+    const x = T.lastLike(p),
+      rule = !acts.length && p.key && (S.cfg.regeln || []).find(r => /^Ampel/.test(r));
+    let h = rule
+      ? `<div class="panel"><h3 style="margin-bottom:8px">Vor dem Start</h3><p>${esc(rule.replace(/^[^:]*:\s*/, ''))}</p></div>`
+      : '';
+    if (!x) return h;
+    const a = x.a,
+      i = a.iv && a.iv[a.iv.length - 1],
+      R = [
+        ['Dauer', hm(a.sec)],
+        a.np && ['NP', nf(a.np) + ' W'],
+        a.tss && a.sport !== 'gym' && ['Belastung', nf(a.tss) + ' TSS'],
+        i && ['Letzter Block', `${nf(i[2])} W über ${T.ms(i[1])}`],
+        i && i[5] && ['Kadenz darin', `${i[5]} → ${i[6]} rpm`],
+        i && i[3] && ['Puls darin', i[3] + ' bpm'],
+        a.dec != null && ['Entkopplung', nf(a.dec, 1) + ' %'],
+        x.c.legs != null && ['Beine', nf(x.c.legs)],
+        x.c.gh && ['Verpflegung', nf(x.c.gh) + ' g KH/h'],
+        x.c.felt != null && ['Gefühl', FELT[x.c.felt]],
+        x.c.note && ['Notiz', x.c.note]
+      ].filter(Boolean);
+    return (
+      h +
+      `<div class="panel ${p.sport}"><h3>Letztes Mal: <button type="button" class="lnk" data-a="day" data-d="${x.p.date}">${esc(D.day(x.p.date))}</button></h3><p class="muted" style="margin:2px 0 8px">${esc(x.p.title)}</p>${
+        a.ex
+          ? T.table(
+              ['Übung', 'Bester Satz'],
+              a.ex.map(e => [e[0], `${nf(e[2], e[2] % 1 ? 1 : 0)} kg × ${e[3]}`])
+            )
+          : T.table(['', ''], R).replace(/<thead>.*?<\/thead>/, '')
+      }</div>`
+    );
+  };
+  T.viewDay = function (el) {
+    const d = T.ui.date,
+      x = T.dayOf(d),
+      wk = T.weekOf(T.blocks(), d),
+      l = T.loadAt(d),
+      units = [...x.rows.map(r => [r.p, r.acts]), ...x.extra.filter(a => !a.cm).map(a => [null, [a]])],
+      cm = x.extra.filter(a => a.cm),
+      c = T.days().get(d) || {};
+    const ev = T.events().filter(e => e.date <= d && (e.to || e.date) >= d);
+    el.innerHTML = `<section class="band"><div class="wrap">${T.calBar(D.long(d), [wk ? `${wk.b.name}, Woche ${wk.i + 1} von ${wk.n}` : '', l ? `Fitness ${nf(l.c)}, Form ${nf(T.formPct(l))} %${l.fut ? ' (Prognose)' : ''}` : ''].filter(Boolean).join(' · '))}<div class="two"><div>${ev.map(e => `<div class="cond" style="margin:0 0 18px;background:var(--sky)">${ic('flag')}<span>${esc(e.name)}${e.dist ? ': ' + esc(e.dist) : ''}. ${esc(e.goal || e.res || e.info || '')}</span></div>`).join('')}${units.map((u, i) => unit(u[0], u[1], i)).join('') || `<div class="empty"><h2>Frei</h2><p class="muted" style="margin-top:6px">An diesem Tag ist nichts geplant${d <= D.today() ? ' und es wurde keine Einheit aufgezeichnet' : ''}.</p></div>`}${d <= D.today() ? `<div class="row" style="margin-top:26px"><button type="button" class="btn q" data-a="log" data-d="${d}">${ic('plus', 's')}Einheit nachtragen</button></div>` : ''}${cm.length ? `<p class="muted" style="margin-top:20px">Alltagsfahrten: ${cm.map(a => `${hm(a.sec)}${a.km ? ', ' + nf(a.km, 1) + ' km' : ''}`).join(' · ')}</p>` : ''}</div>
+  <div class="list" style="gap:20px">${d <= D.today() ? `<div class="panel"><div class="head"><h3>Tages-Check</h3><span class="muted sm" data-saved="${d}">${c.at ? 'Gespeichert' : ''}</span></div>${T.checkForm(d)}${c.rpe || c.reserve ? `<p class="muted sm" style="margin-top:12px">Aus dem alten Logbuch: ${esc([c.rpe ? 'RPE ' + c.rpe : '', c.reserve ? 'Reserve ' + c.reserve : ''].filter(Boolean).join(', '))}</p>` : ''}</div>` : ''}${units
+    .filter(u => u[0])
+    .map(u => side(u[0], u[1]))
+    .join('')}</div></div></div></section>`;
+    units.forEach(async ([p, acts], i) => {
+      const box = T.$(`[data-plot="${i}"]`, el);
+      if (!box) return;
+      const a = acts.slice().sort((m, n) => n.sec - m.sec)[0];
+      if (p) T.ridePlot(box, p, null, null);
+      if (a) {
+        const tr = await T.trace(a.id);
+        if (!box.isConnected && !el.contains(box)) return;
+        const pb = T.$(`[data-pb="${i}"]`, el);
+        if (tr) {
+          if (!box.isConnected) return;
+          T.ridePlot(box, p, a, tr);
+          if (pb) T.pulsBox(pb, a, tr);
+        } else if (!p) box.remove();
+      }
+    });
+    if (T.ui.focus) {
+      const u = T.$('#u-' + CSS.escape(T.ui.focus), el);
+      T.ui.focus = null;
+      if (u && units.length > 1) u.scrollIntoView({ block: 'start' });
+    }
+  };
+
+  /* ---------- Regeln beim Verschieben ---------- */
+  T.clash = (p, d) => T.konflikte(p, d, T.plansBy());
+
+  /* ---------- Dialoge ---------- */
+  T.dlg = (title, body) => {
+    const d = T.$('#dlg');
+    d.innerHTML = `<div class="in"><div class="head" style="margin:0"><h2 id="dlgt">${esc(title)}</h2><button type="button" class="ib" data-a="close" aria-label="Schließen">${ic('x')}</button></div>${body}</div>`;
+    if (!d.open) d.showModal();
+    return d;
+  };
+  T.moveDlg = function (id) {
+    const p = S.plan.get(id);
+    T.dlg(
+      'Verschieben',
+      `<form class="form" id="f-move" data-id="${esc(id)}"><p>${esc(p.title)}, bisher ${esc(D.day(p.date))}</p><label class="fld">Neuer Tag<input type="date" id="mv-date" value="${D.add(p.date, 1)}" required></label><div id="mv-warn"></div><div class="row"><button class="btn pri">Verschieben</button></div></form>`
+    );
+    T.moveWarn();
+  };
+  T.moveWarn = () => {
+    const f = T.$('#f-move'),
+      p = S.plan.get(f.dataset.id),
+      d = T.$('#mv-date').value,
+      c = D.ok(d) ? T.clash(p, d) : [];
+    T.$('#mv-warn').innerHTML = c.length ? `<p class="cond" style="margin:0">${ic('warn')}<span>${c.map(esc).join(' ')}</span></p>` : '';
+  };
+  T.moveTo = function (id, d) {
+    const p = S.plan.get(id);
+    if (!p || !D.ok(d) || d === p.date) return;
+    const c = T.clash(p, d),
+      old = Object.assign({}, p);
+    T.put('plan', id, Object.assign({}, p, { date: d, was: p.was || p.date, upd: new Date().toISOString() })).catch(() => {});
+    T.toast(`Verschoben auf ${D.day(d)}${c.length ? ' Achtung: ' + c[0] : ''}`, () => {
+      T.restore(id, old);
+      T.host.later();
+      T.refresh();
+    });
+    T.host.later();
+    T.refresh();
+  };
+  const parseDur = s => {
+    s = String(s).trim().replace(',', '.');
+    let m;
+    if ((m = s.match(/^(\d+):(\d\d)$/))) return +m[1] * 3600 + +m[2] * 60;
+    if ((m = s.match(/^(\d+)\s*(min|m)?$/))) return +m[1] * 60;
+    if ((m = s.match(/^(\d+(?:\.\d+)?)\s*h$/))) return Math.round(+m[1] * 3600);
+    return 0;
+  };
+  const TYPES = {
+    ride: ['ga', 'lang', 'sst', 'dur', 'vo2', 'test', 'rekom', 'race', 'frei'],
+    gym: ['ok', 'uk', 'kraft'],
+    run: ['lauf', 'ga', 'lang', 'test', 'race'],
+    swim: ['schwimm', 'test', 'race']
+  };
+  T.editDlg = function (id, date) {
+    const p = id ? S.plan.get(id) : { date: date || D.today(), sport: 'ride', type: 'ga', in: 1 };
+    const sp = p.sport;
+    T.dlg(
+      id ? 'Einheit bearbeiten' : 'Neue Einheit',
+      `<form class="form" id="f-edit" data-id="${esc(id || '')}"><label class="fld">Titel<input id="e-title" value="${esc(p.title || '')}" required maxlength="120"></label>
+  <div class="f2"><label class="fld">Tag<input type="date" id="e-date" value="${esc(p.date)}" required></label><label class="fld">Sportart<select id="e-sport">${['ride', 'run', 'swim', 'gym'].map(s => `<option value="${s}"${s === sp ? ' selected' : ''}>${T.SP[s]}</option>`).join('')}</select></label><label class="fld">Art<select id="e-type"></select></label><label class="fld">Dauer (h:mm)<input id="e-dur" value="${p.dur ? Math.floor(p.dur / 3600) + ':' + String(Math.round(p.dur / 60) % 60).padStart(2, '0') : ''}" placeholder="1:15" inputmode="text"></label></div>
+  <div class="row" style="gap:6px 24px"><label class="sw" id="e-inw"><input type="checkbox" id="e-in"${p.in !== 0 ? ' checked' : ''}>Indoor</label><label class="sw"><input type="checkbox" id="e-key"${p.key ? ' checked' : ''}>Schlüsseleinheit</label></div>
+  <label class="fld" id="e-codew">Workout-Text <small>Format von Intervals.icu, z. B. „- 20m 90% 85-90rpm“. Dauer und Belastung rechne ich daraus.</small><textarea class="mono" id="e-code" spellcheck="false">${esc(p.code || '')}</textarea></label><div id="e-prev" class="${sp}"></div>
+  <label class="fld">Ablauf<textarea id="e-struct">${esc(p.struct || '')}</textarea></label><div class="f2"><label class="fld">Verpflegung<textarea id="e-fuel">${esc(p.fuel || '')}</textarea></label><label class="fld">Bedingung<textarea id="e-cond">${esc(p.cond || '')}</textarea></label></div>
+  <div class="row" style="justify-content:space-between"><button class="btn pri">Speichern</button>${id ? `<button type="button" class="btn dan" data-a="del" data-id="${esc(id)}">${ic('trash', 's')}Löschen</button>` : ''}</div></form>`
+    );
+    const typ = () => {
+      const s = T.$('#e-sport').value,
+        cur = T.$('#e-type').value || p.type;
+      T.$('#e-type').innerHTML = TYPES[s].map(k => `<option value="${k}"${k === cur ? ' selected' : ''}>${T.TY[k]}</option>`).join('');
+      T.$('#e-inw').hidden = s !== 'ride';
+      T.$('#e-codew').hidden = s === 'gym';
+      T.$('#e-prev').className = s;
+      prev();
+    };
+    const prev = () => {
+      const s = T.$('#e-sport').value,
+        code = T.$('#e-code').value,
+        box = T.$('#e-prev');
+      if (s === 'gym' || !code.trim()) {
+        box.innerHTML = '';
+        return;
+      }
+      const x = { date: T.$('#e-date').value || D.today(), sport: s, in: T.$('#e-in').checked ? 1 : 0, code },
+        q = T.planOf(x);
+      if (!q) {
+        box.innerHTML = '<p class="muted sm">Noch kein lesbarer Schritt. Jede Zeile beginnt mit „- “ und enthält Dauer und Ziel.</p>';
+        return;
+      }
+      box.innerHTML = `${T.mini(x, 160, 40).replace('class="mini"', 'class="mini" style="height:60px"')}<p class="sm muted" style="margin-top:6px">${hm(q.sec)} · ${nf(q.tss)} TSS · NP ${nf(q.np)} W</p>`;
+      T.$('#e-dur').value = Math.floor(q.sec / 3600) + ':' + String(Math.round(q.sec / 60) % 60).padStart(2, '0');
+    };
+    T.$('#e-sport').onchange = typ;
+    for (const k of ['#e-code', '#e-date']) T.$(k).oninput = prev;
+    T.$('#e-in').onchange = prev;
+    typ();
+  };
+  T.saveEdit = async function (f) {
+    const id = f.dataset.id,
+      old = id ? S.plan.get(id) : null,
+      g = k => T.$('#e-' + k).value.trim(),
+      sport = g('sport'),
+      date = g('date');
+    if (!D.ok(date) || !g('title')) return;
+    const o = Object.assign({}, old || { src: 'ich' }, { date, sport, type: g('type'), title: g('title'), upd: new Date().toISOString() });
+    for (const k of ['struct', 'fuel', 'cond'])
+      if (g(k)) o[k] = g(k);
+      else delete o[k];
+    if (sport === 'ride') o.in = T.$('#e-in').checked ? 1 : 0;
+    else delete o.in;
+    if (T.$('#e-key').checked) o.key = 1;
+    else delete o.key;
+    if (g('code') && sport !== 'gym') o.code = g('code');
+    else delete o.code;
+    const q = T.planOf(o);
+    if (q) {
+      o.dur = q.sec;
+      o.tss = q.tss;
+    } else {
+      o.dur = parseDur(g('dur'));
+      o.tss = sport === 'gym' ? undefined : Math.round((o.dur / 3600) * ({ ride: 50, run: 70, swim: 55 }[sport] || 50));
+      if (o.tss == null) delete o.tss;
+    }
+    if (old && old.date !== date) o.was = old.was || old.date;
+    const b = T.weekOf(T.blocks(), date);
+    if (b) o.blk = b.b.id;
+    const nid = id || `${date}-${sport}-${Math.random().toString(36).slice(2, 6)}`;
+    o.id = nid;
+    T.$('#dlg').close();
+    await T.put('plan', nid, o).catch(() => {});
+    T.toast(id ? 'Gespeichert' : 'Einheit angelegt', () => {
+      T.restore(nid, id ? old : null);
+      T.host.later();
+      T.refresh();
+    });
+    T.host.later();
+    T.refresh();
+  };
+})();

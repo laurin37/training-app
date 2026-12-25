@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>Trainingszentrale</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.github.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#fbfbf2" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0d1c24" media="(prefers-color-scheme: dark)" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon-180.png" />
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <header class="kopf">
+      <div class="brand"><img src="icon.svg" alt="" width="34" height="34" /><span>Trainingszentrale</span></div>
+      <nav class="nav" aria-label="Bereiche"></nav>
+      <button type="button" class="chip" id="syncchip" data-a="sync" aria-live="polite" hidden></button>
+    </header>
+    <main id="main" tabindex="-1"
+      ><section class="band"><h1>Lade dein Training …</h1></section></main
+    >
+    <nav class="tabs" aria-label="Bereiche"></nav>
+    <dialog id="dlg" aria-labelledby="dlgt"></dialog>
+    <div id="tip" hidden></div>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <script src="js/metrics.js"></script>
+    <script src="js/model.js"></script>
+    <script src="js/befunde.js"></script>
+    <script src="js/util.js"></script>
+    <script src="js/gh.js"></script>
+    <script src="js/store.js"></script>
+    <script src="js/host.js"></script>
+    <script src="js/season.js"></script>
+    <script src="js/views.js"></script>
+    <script src="js/day.js"></script>
+    <script src="js/puls.js"></script>
+    <script src="js/eintragen.js"></script>
+    <script src="js/progress.js"></script>
+    <script src="js/analyse.js"></script>
+    <script src="js/daten.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>

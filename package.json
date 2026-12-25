@@ -1,0 +1,18 @@
+{
+  "name": "training-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Trainingszentrale: Kalender, Dashboard und Auswertung für Rad, Laufen, Schwimmen und Kraft. Daten liegen in einem privaten GitHub-Repository.",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node scripts/dev.mjs",
+    "test": "node --test",
+    "format": "npx --yes prettier@3 --write .",
+    "abgleich": "node scripts/abgleich.mjs ../training-daten",
+    "pruefen": "node scripts/pruefen.mjs ../training-daten",
+    "befunde": "node scripts/befunde.mjs ../training-daten"
+  }
+}

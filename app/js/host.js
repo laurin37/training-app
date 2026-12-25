@@ -1,0 +1,441 @@
+/* Anbindung an GitHub: Daten aus dem privaten Daten-Repository, Automatik über GitHub Actions.
+   Alles, was die übrige App von außen braucht, steht in T.host. */
+(function () {
+  'use strict';
+  const T = window.T,
+    D = T.D,
+    S = T.S,
+    esc = T.esc,
+    ic = T.ic;
+  const LOKAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname),
+    AUTOMATIK = 'abgleich.yml',
+    KEY = 'training.zugang';
+  let daten = null; // Speicher aus gh.js
+  Object.assign(S, { sync: { st: 'idle', msg: '' }, lauf: null, laufMsg: '', login: '' });
+
+  /* ---------- Zugang auf diesem Gerät ---------- */
+  const zugang = {
+    lesen() {
+      if (LOKAL) return { repo: 'lokal/daten', token: 'lokal', api: '/github' };
+      try {
+        return JSON.parse(localStorage.getItem(KEY));
+      } catch (e) {
+        return null;
+      }
+    },
+    merken(z) {
+      try {
+        localStorage.setItem(KEY, JSON.stringify(z));
+        return true;
+      } catch (e) {
+        return false;
+      }
+    },
+    weg() {
+      try {
+        localStorage.removeItem(KEY);
+      } catch (e) {
+        /* nichts gespeichert */
+      }
+    }
+  };
+  const besitzer = () => (location.hostname.match(/^([a-z0-9-]+)\.github\.io$/i) || [])[1] || '';
+  const web = p => `https://github.com/${(daten || zugang.lesen() || {}).repo || `${besitzer()}/training-daten`}${p || ''}`;
+  const tokenUrl =
+    'https://github.com/settings/personal-access-tokens/new?' +
+    new URLSearchParams({
+      name: 'Trainingszentrale',
+      description: 'Trainings-App auf diesem Gerät',
+      expires_in: '366',
+      contents: 'write',
+      actions: 'write'
+    });
+
+  /* ---------- Zwischenspeicher im Browser ---------- */
+  const speicher = name => {
+    const auf = new Promise((gut, schlecht) => {
+      const r = indexedDB.open(name, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onsuccess = () => gut(r.result);
+      r.onerror = () => schlecht(r.error);
+    });
+    const tun = async (art, f) => {
+      const db = await auf;
+      return new Promise((gut, schlecht) => {
+        const t = db.transaction('kv', art),
+          r = f(t.objectStore('kv'));
+        t.oncomplete = () => gut(r && r.result);
+        t.onerror = t.onabort = () => schlecht(t.error);
+      });
+    };
+    return {
+      alle: async () => {
+        const db = await auf;
+        return new Promise((gut, schlecht) => {
+          const m = new Map(),
+            r = db.transaction('kv').objectStore('kv').openCursor();
+          r.onsuccess = () => {
+            const c = r.result;
+            if (!c) return gut(m);
+            m.set(c.key, c.value);
+            c.continue();
+          };
+          r.onerror = () => schlecht(r.error);
+        });
+      },
+      set: (k, v) => tun('readwrite', s => s.put(v, k)),
+      del: k => tun('readwrite', s => s.delete(k)),
+      leeren: () => tun('readwrite', s => s.clear())
+    };
+  };
+
+  /* ---------- Datenbank im Format, das store.js erwartet ---------- */
+  const abos = new Map();
+  const bild = (c, frisch) => ({ docs: [...daten.ordner(c)].map(([id, o]) => ({ id, data: () => o })), metadata: { fromCache: !frisch } });
+  const melden = (c, frisch) => (abos.get(c) || []).forEach(f => f(bild(c, frisch)));
+  const db = {
+    collection: c => ({
+      onSnapshot(f) {
+        abos.set(c, (abos.get(c) || []).concat(f));
+        f(bild(c, daten.bereit));
+        return () =>
+          abos.set(
+            c,
+            abos.get(c).filter(x => x !== f)
+          );
+      }
+    }),
+    doc: p => ({
+      get: async () => {
+        const o = await daten.lesen(p + '.json');
+        return { exists: !!o, data: () => o };
+      },
+      set: o => daten.schreiben(p + '.json', o),
+      delete: () => daten.schreiben(p + '.json', null)
+    })
+  };
+
+  /* ---------- Öffnen ---------- */
+  async function oeffnen() {
+    const z = zugang.lesen();
+    if (!z || !z.token) {
+      S.state = 'login';
+      return null;
+    }
+    let cache;
+    try {
+      cache = speicher('training:' + z.repo);
+      await cache.alle();
+    } catch (e) {
+      cache = undefined;
+    } // z. B. im privaten Fenster
+    const abgelehnt = code => ['token', 'fehlt', 'leer'].includes(code); // ohne neuen Schlüssel geht es nicht weiter
+    daten = new GH.Daten(
+      Object.assign(
+        {
+          onChange: c => {
+            for (const x of c) {
+              if (x === 'trace') S.trace.clear();
+              melden(x, daten.bereit);
+            }
+          },
+          onState: s => {
+            S.sync = s;
+            if (abgelehnt(s.code)) Object.assign(S, { state: 'login', login: s.msg });
+            T.chips();
+            if (s.st === 'err') T.refresh();
+          }
+        },
+        z,
+        cache ? { cache } : {}
+      )
+    );
+    const da = await daten.start(),
+      erst = daten.abgleich().then(() => {
+        daten.bereit = true;
+        for (const c of abos.keys()) melden(c, true);
+      });
+    if (!da) await erst;
+    else erst.catch(() => {}); // mit Zwischenspeicher sofort anzeigen
+    return db;
+  }
+  async function anmelden(form) {
+    const repo = T.$('#l-repo')
+        .value.trim()
+        .replace(/^https:\/\/github\.com\//, '')
+        .replace(/\/+$|\.git$/g, ''),
+      token = T.$('#l-token').value.trim(),
+      out = T.$('#l-out');
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !token) {
+      out.textContent = 'Trag das Repository als name/repository und den Schlüssel ein.';
+      return;
+    }
+    out.textContent = 'Prüfe den Zugang …';
+    const probe = new GH.Daten({ repo, token });
+    T.$('button[type=submit]', form).disabled = true;
+    try {
+      await probe.ruf('GET', '/branches/main');
+    } catch (e) {
+      out.textContent = probe.meldung(e);
+      T.$('button[type=submit]', form).disabled = false;
+      return;
+    }
+    if (!zugang.merken({ repo, token })) {
+      out.textContent = 'Dieser Browser speichert nichts. Öffne die App nicht im privaten Fenster.';
+      return;
+    }
+    location.reload();
+  }
+
+  /* ---------- Automatik: GitHub Actions im Daten-Repository ---------- */
+  const schlaf = ms => new Promise(r => setTimeout(r, ms)),
+    lief = (r, min) => r && Date.now() - Date.parse(r.start) < min * 6e4;
+  let holt = false;
+  async function automatik(vonHand) {
+    if (!daten || holt || LOKAL) {
+      if (vonHand && LOKAL) T.toast('Im lokalen Modus läuft keine Automatik. Starte „npm run abgleich“.');
+      return;
+    }
+    holt = true;
+    try {
+      let r = await daten.letzterLauf(AUTOMATIK).catch(e => {
+        if (e.code === 'fehlt' || e.code === 'recht') return null;
+        throw e;
+      });
+      S.lauf = r;
+      T.refresh();
+      if (!vonHand && lief(r, 20)) return;
+      if (!(r && r.st !== 'completed')) {
+        await daten.anstossen(AUTOMATIK, { voll: vonHand ? 'ja' : 'nein' });
+        if (vonHand) T.toast('Der Abgleich läuft, das dauert etwa eine Minute.');
+      }
+      S.laufMsg = 'Der Abgleich läuft …';
+      T.chips();
+      T.refresh();
+      const alt = r && r.st === 'completed' ? r.id : null;
+      for (let i = 0; i < 40; i++) {
+        await schlaf(i < 3 ? 6000 : 5000);
+        r = await daten.letzterLauf(AUTOMATIK);
+        if (r && r.id !== alt && r.st === 'completed') break;
+      }
+      S.lauf = r;
+      await daten.abgleich();
+      if (vonHand) T.toast(r && r.erg === 'success' ? 'Abgeglichen' : 'Der Abgleich ist nicht durchgelaufen. Mehr dazu unter „Daten“.');
+    } catch (e) {
+      S.laufFehler =
+        e.code === 'recht'
+          ? 'Dem Zugangsschlüssel fehlt das Recht „Actions: Read and write“. Der Abgleich läuft trotzdem jede Stunde.'
+          : e.code === 'fehlt'
+            ? 'Im Daten-Repository fehlt die Automatik (.github/workflows/abgleich.yml).'
+            : daten.meldung(e);
+      if (vonHand) T.toast(S.laufFehler);
+    } finally {
+      holt = false;
+      S.laufMsg = '';
+      T.chips();
+      T.refresh();
+    }
+  }
+
+  T.host = {
+    name: 'github',
+    eintragen: true,
+    db: oeffnen,
+    owner: async () => true,
+    err: () => '',
+    later() {},
+    auto() {
+      if (T.host.an || S.state !== 'ok') return;
+      T.host.an = true;
+      automatik(false);
+      setInterval(() => {
+        if (!document.hidden) daten.abgleich().catch(() => {});
+      }, 6e4);
+      document.addEventListener('visibilitychange', () => {
+        daten.abgleich().catch(() => {});
+        if (!document.hidden) automatik(false);
+      });
+      addEventListener('online', () => daten.abgleich().catch(() => {}));
+    },
+    save: async (name, text) => {
+      const a = document.createElement('a'),
+        u = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      a.href = u;
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(u), 1e4);
+    }
+  };
+
+  /* ---------- Stand der Übertragung an Intervals.icu (schreibt die Automatik nach meta/status) ---------- */
+  const status = () => S.meta.get('status') || null,
+    dran = p => p.date >= D.today() && p.type !== 'ruhe' && p.status !== 'skipped';
+  T.icuWant = p => dran(p) && !!(S.cfg.icu || {})[p.sport] && !!T.icuText(p);
+  T.icuState = p => {
+    if (p.status === 'done' || !T.icuWant(p)) return 'none';
+    const s = status();
+    if (!s || !s.verbunden) return 'aus';
+    const e = (s.einheiten || {})[p.id];
+    if (!e || e.hash !== T.rowHash(T.row(p))) return p.date > D.add(D.today(), 28) ? 'spaeter' : 'wartet';
+    return e.stand !== 'übertragen' ? 'halt' : e.hinweis && /^\S+: /.test(e.hinweis) ? 'warn' : 'ok';
+  };
+  T.icuNote = p => (((status() || {}).einheiten || {})[p.id] || {}).hinweis || '';
+  T.ziele = p => {
+    const x = {
+      ok: ['check', 'Steht in Intervals.icu. MyWhoosh, Wahoo und dein Kalender bekommen sie von dort.', 'ok'],
+      wartet: ['sync', 'Geht in ein bis zwei Minuten an Intervals.icu.', ''],
+      spaeter: ['sync', 'Geht 28 Tage vorher an Intervals.icu.', ''],
+      halt: ['warn', T.icuNote(p) || 'Intervals.icu hat die Einheit nicht übernommen.', 'w'],
+      warn: ['warn', T.icuNote(p), 'w'],
+      aus: ['sync', 'Kommt noch nicht von selbst in MyWhoosh und auf den Wahoo.', '']
+    }[T.icuState(p)];
+    return x
+      ? `<ul class="ziele"><li class="${x[2]}">${ic(x[0], 's')}<span>${esc(x[1])}${T.icuState(p) === 'aus' ? ' <button type="button" data-a="go" data-v="daten">Einrichten</button>' : ''}</span></li></ul>`
+      : '';
+  };
+  T.host.hints = () => {
+    const o = [],
+      s = status(),
+      t = D.today(),
+      fi = T.ftpAt(S.cfg, t, true),
+      fo = T.ftpAt(S.cfg, t, false),
+      los = (text, b) => o.push({ t: text, a: 'go', v: 'daten', b: b || 'Ansehen' });
+    if (S.sync.st === 'err') los(S.sync.msg);
+    if (!s || !s.verbunden) {
+      if (T.plans().some(p => p.date > t && T.icuWant(p)))
+        los('Deine Einheiten kommen noch nicht von selbst in MyWhoosh und auf den Wahoo.', 'Einrichten');
+      return o;
+    }
+    if (s.ftp && (s.ftp[0] !== fi || s.ftp[1] !== fo))
+      los(`Intervals.icu rechnet mit ${s.ftp[0]} W am Trainer und ${s.ftp[1]} W draußen, dein Plan mit ${fi} W und ${fo} W.`);
+    const st = (s.nurStrava || []).filter(d => T.dayOf(d).rows.some(x => x.p.sport !== 'gym' && x.p.type !== 'ruhe' && !x.acts.length));
+    if (st.length)
+      los(`Am ${st.map(D.day).join(', ')} kam deine Einheit nur über Strava in Intervals.icu an. Verbinde MyWhoosh und Wahoo dort direkt.`);
+    const h = T.plans().filter(p => p.date <= D.add(t, 7) && ['halt', 'warn'].includes(T.icuState(p)));
+    if (h.length)
+      los(
+        `${h.length === 1 ? 'Eine Einheit' : h.length + ' Einheiten'} der nächsten 7 Tage ${h.length === 1 ? 'ist' : 'sind'} nicht in MyWhoosh und Wahoo angekommen.`
+      );
+    return o;
+  };
+  // Knopf oben rechts: Speicherstand, Klick stößt den Abgleich an
+  T.host.chip = () => {
+    const s = S.sync;
+    return S.laufMsg && s.st !== 'err'
+      ? { st: 'busy', kurz: 'Holt Einheiten', msg: S.laufMsg }
+      : {
+          st: s.st === 'off' ? 'off' : s.st,
+          kurz: { busy: 'Speichert', ok: 'Aktuell', err: 'Prüfen', off: 'Offline', idle: 'Lädt' }[s.st],
+          msg: s.msg
+        };
+  };
+
+  /* ---------- Anmeldung ---------- */
+  T.host.login = () => {
+    const z = zugang.lesen() || {},
+      iphone = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
+    return `<section class="band"><div class="two"><div><h1>Mit deinen Daten verbinden</h1><p style="margin-top:12px;max-width:60ch">Deine Trainingsdaten liegen in einem privaten GitHub-Repository. Damit dieses Gerät sie lesen und ändern darf, braucht es einmal einen Zugangsschlüssel.</p>${iphone ? '<p class="note" style="margin-top:16px;max-width:60ch">Leg die App am iPhone zuerst auf den Home-Bildschirm (Teilen, „Zum Home-Bildschirm“) und verbinde sie dort. Safari und Home-Bildschirm merken sich den Schlüssel getrennt.</p>' : ''}
+  <ol class="steps" style="margin-top:22px"><li><span>Öffne GitHub. Name, Laufzeit und Rechte sind schon ausgefüllt.<br><a class="btn" href="${esc(tokenUrl)}" target="_blank" rel="noopener">Schlüssel erstellen</a></span></li><li><span>Wähle bei „Repository access“ den Punkt „Only select repositories“ und dort nur dein Daten-Repository. Klicke unten auf „Generate token“ und kopiere den Schlüssel.</span></li><li><span>Füge ihn hier ein.</span></li></ol></div>
+  <div class="panel"><form class="form" id="f-login"><label class="fld">Daten-Repository<input id="l-repo" value="${esc(z.repo || (besitzer() ? besitzer() + '/training-daten' : ''))}" placeholder="name/training-daten" autocomplete="off" autocapitalize="off" spellcheck="false" required></label><label class="fld">Zugangsschlüssel<input id="l-token" type="password" autocomplete="off" placeholder="github_pat_…" required></label><button type="submit" class="btn pri">Verbinden</button><p id="l-out" class="b" role="status">${esc(S.login)}</p></form><p class="muted sm" style="margin-top:12px">Der Schlüssel bleibt in diesem Browser und gilt nur für dieses eine Repository. Du kannst ihn auf GitHub jederzeit löschen.</p></div></div></section>`;
+  };
+  document.addEventListener('submit', e => {
+    if (e.target.id === 'f-login') {
+      e.preventDefault();
+      anmelden(e.target);
+    }
+  });
+
+  /* ---------- Bereich „Daten“ ---------- */
+  const seit = iso => {
+    if (!iso) return 'noch nie';
+    const m = Math.round((Date.now() - new Date(iso)) / 6e4);
+    return m < 2
+      ? 'gerade eben'
+      : m < 60
+        ? `vor ${m} Minuten`
+        : m < 1440
+          ? `vor ${Math.round(m / 60)} Stunden`
+          : D.mid(D.iso(new Date(iso)));
+  };
+  const zeilen = l =>
+    `<dl class="facts" style="margin-top:12px">${l
+      .filter(x => x[1])
+      .map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${b.html || esc(b)}</dd></div>`)
+      .join('')}</dl>`;
+  T.host.html = function () {
+    const s = status(),
+      an = !!(s && s.verbunden),
+      t = D.today(),
+      fi = T.ftpAt(S.cfg, t, true),
+      fo = T.ftpAt(S.cfg, t, false),
+      i = S.cfg.icu || {},
+      r = S.lauf,
+      bad = an ? T.plans().filter(p => ['halt', 'warn'].includes(T.icuState(p))) : [],
+      acts = T.acts();
+    const knopf = `<div class="row" style="margin-top:14px"><button type="button" class="btn" data-a="abgleich"${holt ? ' disabled' : ''}>${ic('sync', 's')}Jetzt abgleichen</button>${r ? `<a class="btn q" href="${esc(r.url)}" target="_blank" rel="noopener">Protokoll ansehen</a>` : ''}</div>`,
+      fehler =
+        S.laufFehler ||
+        (r && r.erg && r.erg !== 'success' && r.st === 'completed'
+          ? 'Der letzte Abgleich ist abgebrochen. Im Protokoll steht, warum.'
+          : '');
+    return `<div class="panel" id="automatik"><div class="head"><h2>Intervals.icu, MyWhoosh und Wahoo</h2>${an ? `<span class="st ok">${ic('check')}verbunden</span>` : ''}</div>
+    ${
+      an
+        ? `<p>Dein Plan geht von selbst an Intervals.icu und von dort an MyWhoosh und Wahoo. Fertige Einheiten kommen auf demselben Weg zurück. Das passiert bei jeder Planänderung, beim Öffnen der App und jede Stunde.</p>
+    ${zeilen([
+      ['Zuletzt', r ? seit(r.ende) : ''],
+      ['Plan', s.meldung],
+      ['Fertige Einheiten', s.einheitenMsg],
+      ['Angeschlossen', s.geraete],
+      ['FTP in Intervals.icu', s.ftp ? `${s.ftp[0]} W am Trainer, ${s.ftp[1]} W draußen` : '']
+    ])}
+    ${s.ftp && (s.ftp[0] !== fi || s.ftp[1] !== fo) ? `<p class="cond">${ic('warn')}<span>Dein Plan rechnet mit ${fi} W am Trainer und ${fo} W draußen. Trag in Intervals.icu dieselben Werte ein, sonst stimmen die Watt in MyWhoosh nicht.</span></p>` : ''}
+    ${bad.length ? `<ul class="ziele" style="margin-top:12px">${bad.map(p => `<li class="w">${ic('warn', 's')}<span><b>${esc(D.day(p.date))}, ${esc(p.title)}:</b> ${esc(T.icuNote(p) || 'nicht übernommen')}</span></li>`).join('')}</ul>` : ''}`
+        : `<p>Damit dein Plan in MyWhoosh und auf den Wahoo kommt und fertige Einheiten hier erscheinen, braucht die Automatik einmal deinen API-Schlüssel von Intervals.icu.</p>
+    <ol class="steps" style="margin-top:16px"><li><span>Kopiere den Schlüssel aus den <a href="https://intervals.icu/settings" target="_blank" rel="noopener">Einstellungen von Intervals.icu</a>, ganz unten bei „Developer Settings“.</span></li><li><span>Lege ihn auf GitHub als Secret mit dem Namen <b>INTERVALS_KEY</b> ab. Danach kann ihn niemand mehr auslesen, auch die App und Claude nicht.<br><a class="btn" href="${esc(web('/settings/secrets/actions/new'))}" target="_blank" rel="noopener">Secret anlegen</a></span></li><li><span>Starte den ersten Abgleich.</span></li></ol>${s && s.meldung ? `<p class="cond">${ic('warn')}<span>${esc(s.meldung)}</span></p>` : ''}`
+    }
+    ${fehler ? `<p class="cond">${ic('warn')}<span>${esc(fehler)}</span></p>` : ''}${S.laufMsg ? `<p class="muted" style="margin-top:12px">${esc(S.laufMsg)}</p>` : ''}${knopf}
+    <details style="margin-top:14px"><summary>Was übertragen wird</summary><div class="row" style="gap:0 22px">${['ride', 'run', 'swim', 'gym'].map(x => `<label class="sw"><input type="checkbox" data-icu="${x}"${i[x] ? ' checked' : ''}>${T.SP[x]}</label>`).join('')}</div><p class="muted">Kraft geht nur in den Kalender, nicht an MyWhoosh oder Wahoo. Was du selbst in Intervals.icu anlegst, bleibt unberührt.</p></details></div>
+    <div class="panel"><h2>Kalender</h2><p style="margin-top:4px">Dein Google Kalender kann den Plan direkt bei Intervals.icu abonnieren. Das richtest du einmal ein:</p><ol class="steps" style="margin-top:14px"><li><span>Öffne den <a href="https://intervals.icu/" target="_blank" rel="noopener">Kalender in Intervals.icu</a>, klicke dort auf „Options“, dann „Export Calendar“ und kopiere die Adresse.</span></li><li><span>Füge sie im Google Kalender am Computer ein: „Weitere Kalender“, Plus, „Per URL“.</span></li></ol><p class="muted sm" style="margin-top:12px">Google holt Änderungen nur alle paar Stunden. In der App, in MyWhoosh und auf dem Wahoo sind sie früher da.</p></div>
+    <div class="panel"><h2>Speicher</h2>${zeilen([
+      ['Repository', LOKAL ? 'lokaler Ordner' : { html: `<a href="${esc(web())}" target="_blank" rel="noopener">${esc(daten.repo)}</a>` }],
+      ['Stand', S.sync.msg || 'wird geladen'],
+      ['Einheiten', `${T.nf(acts.length)} seit ${acts[0] ? D.mid(acts[0].date) : '–'}`]
+    ])}<p class="muted sm" style="margin-top:12px">Jede Änderung ist auf GitHub ein Eintrag im Verlauf. Dort lässt sich jeder frühere Stand zurückholen.</p>${LOKAL ? '' : '<div class="row" style="margin-top:12px"><button type="button" class="btn q" data-a="abmelden">Auf diesem Gerät abmelden</button></div>'}</div>`;
+  };
+  const SATZ = 'Lies zuerst CLAUDE.md in meinem Repository training-daten und plane dann direkt dort hinein: ';
+  T.host.claude = () =>
+    `<div class="panel"><h2>Mit Claude planen</h2><p style="margin:4px 0 10px">Öffne dein Daten-Repository in Claude Code und sag, was du willst, zum Beispiel „Plane die nächste Woche“. Claude legt die Einheiten als Dateien an, danach erscheinen sie hier. Im Projekt-Chat geht es auch, dort mit diesem Satz am Anfang:</p><pre class="code">${esc(SATZ)}</pre><button type="button" class="btn" data-a="cpclaude" style="margin-top:12px">${ic('copy', 's')}Satz kopieren</button></div>`;
+
+  Object.assign(T.ACT, {
+    sync: () => {
+      daten.abgleich().catch(() => {});
+      automatik(true);
+    },
+    abgleich: () => {
+      S.laufFehler = '';
+      automatik(true);
+    },
+    cpclaude: () => T.copy(SATZ, 'Satz kopiert'),
+    abmelden: async () => {
+      if (daten.offen.size && !confirm('Es gibt Änderungen, die noch nicht auf GitHub sind. Trotzdem abmelden?')) return;
+      zugang.weg();
+      try {
+        await daten.cache.leeren();
+      } catch (e) {
+        /* nichts gespeichert */
+      }
+      location.reload();
+    }
+  });
+  document.addEventListener('change', e => {
+    const x = e.target;
+    if (x.dataset.icu)
+      T.put('config', 'main', Object.assign({}, S.cfg, { icu: Object.assign({}, S.cfg.icu, { [x.dataset.icu]: x.checked }) })).catch(
+        () => {}
+      );
+  });
+
+  // Ohne Netz öffnen und auf dem Startbildschirm ablegen
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();

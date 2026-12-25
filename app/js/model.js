@@ -1,0 +1,405 @@
+/* Datenmodell: Datum, Sportarten, Belastung, Soll/Ist-Zuordnung. Läuft in der Seite und in Node. */
+(function (g) {
+  'use strict';
+  const T = g.T || (g.T = {});
+  const pad = n => String(n).padStart(2, '0');
+
+  /* ---------- Datum (YYYY-MM-DD, lokal) ---------- */
+  const D = (T.D = {
+    WD: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'],
+    WL: ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'],
+    MO: ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'],
+    ML: ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'],
+    iso: d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+    today: () => T.fakeToday || D.iso(new Date()),
+    utc: s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)),
+    add: (s, n) => new Date(D.utc(s) + n * 864e5).toISOString().slice(0, 10),
+    diff: (a, b) => Math.round((D.utc(b) - D.utc(a)) / 864e5),
+    dow: s => (new Date(D.utc(s)).getUTCDay() + 6) % 7,
+    mon: s => D.add(s, -D.dow(s)),
+    first: s => s.slice(0, 8) + '01',
+    addM: (s, n) => {
+      const y = +s.slice(0, 4),
+        m = +s.slice(5, 7) - 1 + n,
+        d = new Date(Date.UTC(y, m, 1));
+      return d.toISOString().slice(0, 10);
+    },
+    short: s => `${+s.slice(8, 10)}.${+s.slice(5, 7)}.`,
+    day: s => `${D.WD[D.dow(s)]} ${D.short(s)}`,
+    long: s => `${D.WL[D.dow(s)]}, ${+s.slice(8, 10)}. ${D.ML[+s.slice(5, 7) - 1]} ${s.slice(0, 4)}`,
+    mid: s => `${+s.slice(8, 10)}.\u00a0${D.MO[+s.slice(5, 7) - 1]}\u00a0${s.slice(0, 4)}`,
+    ok: s => /^\d{4}-\d\d-\d\d$/.test(s || '') && (new Date(s + 'T12:00:00Z').toJSON() || '').slice(0, 10) === s
+  });
+
+  /* ---------- Zahlen ---------- */
+  T.nf = (x, d = 0) => {
+    if (x == null || !isFinite(x)) return '–';
+    const s = Number(x).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+    return /[1-9]/.test(s) ? s.replace('-', '−') : s.replace('-', '');
+  };
+  T.hm = sec => {
+    if (sec == null) return '–';
+    const m = Math.round(sec / 60);
+    return m < 60 ? m + ' min' : Math.floor(m / 60) + ':' + pad(m % 60) + ' h';
+  };
+  T.hh = sec => {
+    const m = Math.round((sec || 0) / 60);
+    return Math.floor(m / 60) + ':' + pad(m % 60) + ' h';
+  };
+  T.ms = sec => {
+    sec = Math.round(sec);
+    const h = Math.floor(sec / 3600),
+      m = Math.floor(sec / 60) % 60,
+      s = sec % 60;
+    return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+  };
+
+  /* ---------- Sportarten & Einheitstypen ---------- */
+  T.SP = { ride: 'Rad', gym: 'Kraft', run: 'Laufen', swim: 'Schwimmen', other: 'Sonstiges' };
+  T.TY = {
+    ga: 'Grundlage',
+    lang: 'Lange Fahrt',
+    sst: 'Sweet Spot',
+    dur: 'Durability',
+    vo2: 'VO2max',
+    test: 'Test',
+    rekom: 'Locker',
+    race: 'Rennen',
+    frei: 'Frei',
+    ok: 'Oberkörper',
+    uk: 'Unterkörper',
+    kraft: 'Kraft',
+    lauf: 'Lauf',
+    schwimm: 'Schwimmen',
+    ruhe: 'Ruhetag'
+  };
+  T.sportOf = function (a) {
+    const s = a.sport_type || '',
+      n = (a.name || '') + ' ' + (a.description || '');
+    if (/Ride$/.test(s) || s === 'Velomobile') return 'ride';
+    if (/Run$/.test(s)) return 'run';
+    if (/Swim/.test(s)) return 'swim';
+    if (/Weight|Crossfit|HighIntensity/.test(s)) return 'gym';
+    if (s === 'Workout') return /\d+\s?W\b/.test(n) ? 'ride' : /kraft|gym|körper|core/i.test(n) ? 'gym' : 'other';
+    return 'other';
+  };
+  T.isIndoor = a =>
+    a.sport_type === 'VirtualRide' || a.is_trainer === true || (T.sportOf(a) === 'ride' && !(a.summary && a.summary.distance > 0));
+
+  T.ftpAt = function (cfg, date, indoor) {
+    let r = null;
+    for (const f of (cfg && cfg.ftpHist) || []) if (f.from <= date) r = f;
+    r = r || { in: 220, out: 220 };
+    return indoor ? r.in : r.out || r.in;
+  };
+  T.ref = cfg => ({ w: 150, hr: 125, k: 0.42, max: (cfg && cfg.hfMax) || 193 });
+
+  /* ---------- Belastung schätzen, wenn keine Leistung vorliegt ---------- */
+  T.estTss = function (a, sport, cfg) {
+    const s = a.summary,
+      h = s.moving_time / 3600,
+      n = (a.name || '') + ' ' + (a.description || ''),
+      date = a.start_local.slice(0, 10);
+    if (sport === 'ride') {
+      const f = T.ftpAt(cfg, date, true),
+        np = n.match(/NP:\s*(\d+)/);
+      if (np) return h * (np[1] / f) ** 2 * 100;
+      const w = (n.match(/\d{2,3}(?=\s?W\b)/g) || []).map(Number).filter(x => x > 80 && x < 420),
+        hard = /interval|sweet|\dx\d|test/i.test(n);
+      if (hard) return h * 68;
+      if (w.length && !(s.distance > 0)) return h * (w.reduce((x, y) => x + y, 0) / w.length / f) ** 2 * 100;
+      if (T.commute(a)) return h * 28;
+      const re = s.relative_effort;
+      if (re) {
+        const x = re / h;
+        return h * (x > 90 ? 78 : x > 60 ? 64 : x > 30 ? 55 : 45);
+      }
+      return h * 52;
+    }
+    if (sport === 'run') return h * 70;
+    if (sport === 'swim') return h * 55;
+    if (sport === 'other') return h * 25;
+    return 0;
+  };
+  T.commute = a =>
+    a.sport_type === 'Ride' &&
+    a.summary.distance > 0 &&
+    a.summary.distance < 8000 &&
+    a.summary.moving_time < 1800 &&
+    a.summary.elevation_gain < 60;
+
+  // Grunddokument aus einem Eintrag der Aktivitätenliste
+  T.actBase = function (a, cfg) {
+    const s = a.summary || {},
+      sport = T.sportOf(a),
+      o = {
+        id: String(a.id),
+        date: a.start_local.slice(0, 10),
+        start: a.start_local.slice(11, 16),
+        sport,
+        type: a.sport_type,
+        name: a.name || '',
+        sec: s.moving_time || 0
+      };
+    if (s.elapsed_time && s.elapsed_time !== s.moving_time) o.el = s.elapsed_time;
+    if (s.distance > 0) o.km = +(s.distance / 1000).toFixed(2);
+    if (s.elevation_gain > 0 && !/Virtual/.test(a.sport_type)) o.hm = Math.round(s.elevation_gain);
+    if (s.total_calories) o.kcal = Math.round(s.total_calories);
+    if (s.avg_cadence) o.cad = Math.round(s.avg_cadence);
+    if (sport === 'ride') {
+      if (T.isIndoor(a)) o.in = 1;
+      if (T.commute(a)) o.cm = 1;
+    }
+    const d = String(a.description || '')
+      .split('\n')
+      .map(l => l.trim())
+      .filter(Boolean)
+      .join(' ');
+    if (d) o.txt = d.slice(0, 240);
+    if (a.weather && a.weather.temperature != null && !o.in) o.temp = Math.round(a.weather.temperature);
+    const t = T.estTss(a, sport, cfg);
+    if (t > 0) {
+      o.tss = Math.round(t);
+      o.est = 1;
+    }
+    return o;
+  };
+  // Messwerte aus Streams ergänzen. alt: bisheriges Dokument, damit eine Prüfung der Pulsdaten von Hand erhalten bleibt
+  const HRK = (T.HRK = ['hr', 'hrMax', 'hrq', 'hr150', 'dec', 'decMin', 'st', 'h90', 'ivq']);
+  T.actFull = function (o, stream, cfg, alt) {
+    const M = g.TM,
+      keep = alt && alt.hrBy && alt.hrOk,
+      r = M.analyse(stream, { ftp: T.ftpAt(cfg, o.date, !!o.in), indoor: !!o.in, ref: T.ref(cfg), hrOk: keep || null }),
+      tr = r.trace;
+    for (const k of ['w', 'np', 'if', 'tss', 'kj', 'ftp', 'z', 'lmh', 'best', 'iv', 'hrOk', ...HRK]) if (r[k] != null) o[k] = r[k];
+    if (keep) {
+      o.hrBy = 1;
+      if (alt.hrAuto) o.hrAuto = alt.hrAuto;
+    }
+    if (r.cad) o.cad = r.cad;
+    if (r.tss != null) delete o.est;
+    return { act: o, trace: Object.assign({ id: o.id }, tr) };
+  };
+  // Pulswerte nach einer neuen Markierung neu rechnen
+  T.actPuls = function (a, tr, ranges, cfg, by) {
+    const o = Object.assign({}, a),
+      r = g.TM.hrStats(tr, ranges, { ftp: a.ftp, iv: a.iv, ref: T.ref(cfg) });
+    if (!r) return o;
+    for (const k of HRK) delete o[k];
+    Object.assign(o, r, { hrOk: ranges });
+    if (by) {
+      if (!a.hrBy && a.hrOk) o.hrAuto = a.hrOk;
+      o.hrBy = 1;
+    } else delete o.hrBy;
+    return o;
+  };
+  T.actGym = function (o, sets) {
+    const G = g.TM.gym(sets);
+    if (!G.sets) return o;
+    o.sets = G.sets;
+    o.vol = G.vol;
+    o.ex = G.ex.map(e => [e.n, e.sets, e.kg, e.reps, e.rm]);
+    o.mus = G.mus;
+    o.k = G.ex.map(e => e.k.map(x => x.join('×')).join(' '));
+    return o;
+  };
+
+  // „60×8 60×8 55×10“ oder „3×60×8“ (drei Sätze) in [[kg, Wdh.], …]
+  T.leseSaetze = text =>
+    String(text)
+      .trim()
+      .split(/[\s;]+/)
+      .flatMap(x => {
+        const n = x
+          .replace(/kg/gi, '')
+          .split(/[x×*]/i)
+          .map(v => parseFloat(v.replace(',', '.')));
+        if (n.some(v => !isFinite(v) || v < 0)) return [];
+        if (n.length === 2) return [[n[0], n[1]]];
+        return n.length === 3 && n[0] <= 20 ? Array.from({ length: n[0] }, () => [n[1], n[2]]) : [];
+      });
+
+  /* ---------- Soll/Ist-Zuordnung ---------- */
+  T.matchDay = function (plans, acts) {
+    const res = plans.map(p => ({ p, acts: [] })),
+      used = new Set();
+    for (const r of res)
+      for (const id of r.p.pin || []) {
+        const a = acts.find(x => x.id === id);
+        if (a) {
+          r.acts.push(a);
+          used.add(id);
+        }
+      }
+    const cand = acts.filter(a => !used.has(a.id) && !a.cm).sort((a, b) => b.sec - a.sec);
+    for (const a of cand) {
+      let best = null,
+        bs = 1e9;
+      for (const r of res) {
+        if (r.p.sport !== a.sport || r.p.type === 'ruhe' || r.p.status === 'skipped') continue;
+        if (r.acts.length && !(r.acts.reduce((s, x) => s + x.sec, 0) < 0.75 * r.p.dur && a.sec < 1.3 * r.p.dur)) continue;
+        let sc = Math.abs((r.p.dur || a.sec) - a.sec) / 60 + (r.acts.length ? 40 : 0);
+        if (a.sport === 'gym') {
+          const k = x => (/unter|uk\d/i.test(x) ? 'u' : /ober|ok\d/i.test(x) ? 'o' : '');
+          const x = k(r.p.title),
+            y = k(a.name);
+          if (x && y && x !== y) sc += 200;
+        }
+        if (sc < bs) {
+          bs = sc;
+          best = r;
+        }
+      }
+      if (best && bs < 200) {
+        best.acts.push(a);
+        used.add(a.id);
+      }
+    }
+    for (const r of res) r.acts.sort((a, b) => (a.start < b.start ? -1 : 1));
+    return { rows: res, extra: acts.filter(a => !used.has(a.id)).sort((a, b) => (a.start < b.start ? -1 : 1)) };
+  };
+  T.stateOf = function (p, acts, today) {
+    if (acts && acts.length) return 'done';
+    if (p.status === 'skipped') return 'skipped';
+    if (p.status === 'done') return 'done';
+    return p.date < today ? 'missed' : 'planned';
+  };
+  T.sum = (a, f) => a.reduce((s, x) => s + (f(x) || 0), 0);
+  // Soll/Ist-Urteil in Worten
+  T.verdict = function (p, acts) {
+    if (!acts.length) return null;
+    const sec = T.sum(acts, a => a.sec),
+      r = p.dur ? sec / p.dur : 1,
+      ts = T.sum(acts, a => a.tss),
+      tr = p.tss && ts ? ts / p.tss : null;
+    if (p.sport === 'gym') return { k: 'ok', t: 'erledigt' };
+    if (tr && tr > 1.35 && ts - p.tss > 25) return { k: 'hard', t: `deutlich härter (${T.nf(ts)} statt ${T.nf(p.tss)} TSS)` };
+    if (r < 0.75) return { k: 'short', t: `kürzer (${T.nf(r * 100)} % der Dauer)` };
+    if (r > 1.25) return { k: 'long', t: `länger (${T.nf(r * 100)} % der Dauer)` };
+    return { k: 'ok', t: 'wie geplant' };
+  };
+
+  /* ---------- Fitness / Ermüdung / Form ---------- */
+  // Istwerte bis heute, danach Plan; ohne Tagesplan das Wochenziel des Blocks (52 TSS je Stunde)
+  T.load = function (acts, plans, blocks, today, end) {
+    if (!acts.length) return [];
+    const day = {},
+      start = acts.reduce((m, a) => (a.date < m ? a.date : m), acts[0].date),
+      out = [];
+    for (const a of acts) if (a.sport !== 'gym') day[a.date] = (day[a.date] || 0) + (a.tss || 0);
+    const pl = {},
+      has = {};
+    for (const p of plans) {
+      has[D.mon(p.date)] = 1;
+      if (p.sport !== 'gym' && p.status !== 'skipped') pl[p.date] = (pl[p.date] || 0) + (p.tss || 0);
+    }
+    const wk = {};
+    for (const b of blocks) for (const w of b.weeks || []) wk[w.from] = w;
+    const SH = [0, 0.15, 0.16, 0.13, 0, 0.32, 0.24];
+    let c = 0,
+      f = 0;
+    for (let d = start; d <= end; d = D.add(d, 1)) {
+      let l;
+      if (d < today || (d === today && day[d])) l = day[d] || 0;
+      else {
+        const m = D.mon(d);
+        l = has[m] ? pl[d] || 0 : wk[m] ? wk[m].h * 52 * SH[D.dow(d)] : 0;
+      }
+      c += (l - c) * (1 - Math.exp(-1 / 42));
+      f += (l - f) * (1 - Math.exp(-1 / 7));
+      out.push({ d, l, c, f, fut: d > today });
+    }
+    return out;
+  };
+  T.formPct = x => (x && x.c > 5 ? ((x.c - x.f) / x.c) * 100 : 0);
+  T.formText = p => (p > 20 ? 'sehr frisch' : p > 5 ? 'frisch' : p > -10 ? 'neutral' : p > -30 ? 'im Aufbau' : 'hohe Ermüdung');
+
+  T.weekOf = function (blocks, date) {
+    for (const b of blocks)
+      if (b.from <= date && date <= b.to) {
+        const m = D.mon(date),
+          i = (b.weeks || []).findIndex(w => w.from === m);
+        return { b, w: b.weeks && b.weeks[i], i, n: (b.weeks || []).length };
+      }
+    return null;
+  };
+
+  /* ---------- Trainingsregeln: Was spricht gegen Einheit p am Tag d? ---------- */
+  const HART = ['vo2', 'sst', 'test', 'dur', 'race'];
+  T.konflikte = function (p, d, by) {
+    const am = x => (by.get(x) || []).filter(q => q.id !== p.id && q.status !== 'skipped' && q.type !== 'ruhe'),
+      hart = q => q.sport === 'ride' && HART.includes(q.type),
+      vor = am(D.add(d, -1)),
+      nach = am(D.add(d, 1)),
+      o = [];
+    if (am(d).some(q => q.sport === p.sport)) o.push(`Am ${D.day(d)} steht schon eine Einheit ${T.SP[p.sport]}.`);
+    if (hart(p)) {
+      if (vor.some(hart)) o.push('Am Vortag liegt schon eine harte Einheit.');
+      if (nach.some(hart)) o.push('Am Tag danach folgt eine harte Einheit.');
+      if (['vo2', 'test'].includes(p.type) && vor.some(q => q.sport === 'gym' && q.type === 'uk')) o.push('Am Vortag ist Beintraining.');
+    }
+    if (p.type === 'uk' && nach.some(q => hart(q) && ['vo2', 'test'].includes(q.type)))
+      o.push('Am Tag danach steht VO2max oder ein Test an.');
+    return o;
+  };
+
+  /* ---------- Übergabe an Intervals.icu ---------- */
+  T.hash = s => {
+    let h = 5381;
+    for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+    return h.toString(36);
+  };
+  T.icuText = p => (p.sport === 'gym' ? [p.struct, p.goal].filter(Boolean).join('\n') : p.code || p.struct || '');
+  // Was übertragen wird. Die Prüfsumme zeigt App und Automatik, ob der Stand in Intervals.icu noch passt.
+  T.row = p =>
+    [
+      p.id,
+      p.date,
+      p.sport,
+      p.sport !== 'ride' ? '' : p.in === 0 ? 'draußen' : 'indoor',
+      p.title,
+      p.dur ? String(Math.round(p.dur / 60)) : '',
+      p.tss && p.sport !== 'gym' ? String(p.tss) : '',
+      T.icuText(p)
+    ].map(x =>
+      String(x == null ? '' : x)
+        .replace(/\r/g, '')
+        .trim()
+    );
+  T.rowHash = r => T.hash(r.join('|'));
+
+  /* ---------- Plan ergänzen: Dauer und Belastung kommen aus dem Workout-Text ---------- */
+  T.planFull = (p, cfg) => {
+    const o = Object.assign({ sport: 'ride', type: 'ga', title: 'Einheit' }, p),
+      q = p.code && cfg ? g.TM.plan(p.code, T.ftpAt(cfg, p.date, p.in !== 0), p.sport || 'ride') : null;
+    if (q) {
+      o.dur = q.sec;
+      o.tss = q.tss;
+    }
+    return o;
+  };
+  // Erledigte Einheiten festhalten: liefert die Pläne, bei denen sich die Zuordnung geändert hat
+  T.settleList = (plans, acts, today) => {
+    const by = l => {
+        const m = new Map();
+        for (const x of l) {
+          if (!m.has(x.date)) m.set(x.date, []);
+          m.get(x.date).push(x);
+        }
+        return m;
+      },
+      P = by(plans),
+      A = by(acts),
+      o = [];
+    for (const [d, l] of P) {
+      if (d > today || !A.has(d)) continue;
+      for (const r of T.matchDay(l, A.get(d)).rows) {
+        const ids = r.acts.map(a => a.id);
+        if (r.p.type !== 'ruhe' && ids.length && (r.p.status !== 'done' || String(r.p.act) !== String(ids))) o.push([r.p, ids]);
+      }
+    }
+    return o;
+  };
+
+  if (typeof module !== 'undefined') module.exports = T;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
