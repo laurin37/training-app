@@ -656,6 +656,14 @@ svg text {
 }
 
 /* Woche und Monat */
+[data-drop] {
+  cursor: pointer;
+}
+@media (hover: hover) {
+  [data-drop]:hover {
+    box-shadow: inset 0 0 0 1.5px var(--ink2);
+  }
+}
 .wk {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
