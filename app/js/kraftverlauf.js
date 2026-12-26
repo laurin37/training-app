@@ -30,20 +30,26 @@
       best = K.spitze(l, m),
       satz = x => K.satz(...K.top(x, m), x.n),
       t = K.trend(l),
-      ende = l[l.length - 1];
+      ende = l[l.length - 1],
+      punkt = x => K.top(x, m)[m === 'wdh' ? 1 : 0],
+      werte = l.flatMap(x => (m === 'kg' ? [punkt(x), K.wert(x, m)] : [punkt(x)])),
+      tief = Math.min(...werte),
+      hoch = Math.max(...werte),
+      luft = 5 - (hoch - tief) / 2; // Mindestens 10 kg hoch, sonst sähe ein Kilo mehr oder weniger riesig aus
     jobs.push(() =>
       T.timeChart(T.$('#c-ex'), {
         h: 250,
         left: 46,
         unit: einheit,
         fmt: v => K.zahl(v),
+        ...(luft > 0 ? { y0: Math.max(0, tief - luft), y1: hoch + luft } : {}),
         label: `${r.n}: ${name} je Training`,
         series: [
           ...(m === 'kg' ? [{ n: 'geschätztes Maximum', c: mix(70), pts: l.map(x => [x.d, Math.round(K.wert(x, m))]), dash: 1 }] : []),
           {
             n: name,
             c: 'var(--gym)',
-            pts: l.map(x => [x.d, K.top(x, m)[m === 'wdh' ? 1 : 0], K.saetze(x.s, x.n)]),
+            pts: l.map(x => [x.d, punkt(x), K.saetze(x.s, x.n)]),
             dots: 1,
             lab: [0, l.length - 1]
           }

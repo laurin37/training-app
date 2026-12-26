@@ -264,7 +264,7 @@
       n = l.filter(x => x.ok).length,
       fertig = l.length > 0 && n === l.length;
     el.innerHTML = `<div class="tr gym"><header class="trk"><button type="button" class="ib" data-a="go" data-v="kraft" aria-label="Zurück. Das Training läuft weiter">${ic('left')}</button><div><h1>${esc(L.name)}</h1><p class="muted sm num">${L.leicht ? 'leicht · ' : ''}<span data-uhr></span> · ${n} von ${l.length}${L.leicht ? '' : ' Sätzen'}</p></div><button type="button" class="btn${fertig ? ' pri' : ''}" data-a="tende">Beenden</button><div class="fortschritt" role="progressbar" aria-label="Fortschritt" aria-valuemin="0" aria-valuemax="${l.length}" aria-valuenow="${n}"><i style="width:${l.length ? (n / l.length) * 100 : 0}%"></i></div></header>
-    <div class="tri"><div class="row trs"><div id="wach">${WACH()}</div><button type="button" class="btn q" data-a="tton" aria-pressed="${ton}">${ic(ton ? 'ton' : 'stumm', 's')}${ton ? 'Ton an' : 'Ton aus'}</button></div>
+    <div class="tri"><div class="row trs"><div id="wach">${WACH()}</div><button type="button" class="btn q" data-a="tton" aria-pressed="${ton}">${ic(ton ? 'ton' : 'stumm', 's')}${ton ? 'Ton an' : 'Ton aus'}</button></div>${T.gymNotiz(S.plan.get(L.p))}
     ${L.ex.map(karte).join('') || '<p class="muted">Noch keine Übung. Such dir die erste aus.</p>'}
     <div class="row"><button type="button" class="btn${L.ex.length ? ' q' : ' pri'}" data-a="ttausch">${ic('plus', 's')}Übung</button></div>
     ${fertig ? `<div class="panel fertig" id="fertig"><h2>Alle Sätze geschafft</h2><button type="button" class="btn pri" data-a="tende">${ic('check', 's')}Training beenden</button></div>` : ''}</div></div>`;

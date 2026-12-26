@@ -29,6 +29,9 @@
       'Satz',
       'Sätze'
     )} · etwa\u00a0${T.hm(Math.round(K.dauer(t) / 300) * 300).replace(' ', '\u00a0')}`;
+  // Was im Kalender zur Einheit p steht, etwa „Langsam ablassen“. Beim Training muss es zu sehen sein
+  T.gymNotiz = p =>
+    `${p && p.cond ? `<p class="cond">${ic('warn')}<span>${esc(p.cond)}</span></p>` : ''}${p && p.struct ? `<p class="hinweis">Im Kalender: ${T.br(p.struct)}</p>` : ''}`;
   // Training des aktiven Plans, das zu einer geplanten Einheit gehört, leichter, wenn es so geplant ist
   T.trainingZu = p => {
     const a = p.sport === 'gym' && T.gymAktiv(),
@@ -84,7 +87,7 @@
       ),
       warnung = t.ex.length ? T.clash({ id: p && p.id, sport: 'gym', type: t.type }, heute) : [];
     return `<details class="tag gym"${dran ? ' open' : ''}><summary><span class="tile">${ic('gym')}</span><span class="t">${esc(t.name)}${dran ? '<span class="dran">als Nächstes</span>' : ''}</span><span class="d">${T.umfang(t)}${wann.length ? '<br>' + esc(wann.join(', ').replace(/ (?=\d)/g, '\u00a0')) : ''}</span></summary>
-    ${t.info ? `<p>${T.br(t.info)}</p>` : ''}${t.ex.length ? T.uebungen(t) : '<p class="muted">Noch keine Übung.</p>'}
+    ${t.info ? `<p>${T.br(t.info)}</p>` : ''}${T.gymNotiz(p)}${t.ex.length ? T.uebungen(t) : '<p class="muted">Noch keine Übung.</p>'}
     ${warnung.map(w => `<p class="cond">${ic('warn')}<span>${esc(w)}</span></p>`).join('')}
     <div class="row">${t.ex.length ? T.startKnopf(t) : ''}${t.ex.length && !T.laeuft() ? `<button type="button" class="btn q" data-a="gstart" data-p="${esc(t.plan)}" data-t="${esc(t.id)}" data-leicht="${leicht ? 0 : 1}">${leicht ? 'Normal starten' : 'Leicht starten'}</button>` : ''}${dran ? `<button type="button" class="btn q" data-a="gskip" data-p="${esc(t.plan)}" data-t="${esc(t.id)}">${ic('skip', 's')}Überspringen</button>` : ''}</div></details>`;
   };

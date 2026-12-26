@@ -37,7 +37,7 @@
   // Kurzform für den Kalender: „OK 1“
   K.kurz = n =>
     String(n)
-      .split(',')[0]
+      .replace(/^(.+?)[,(].*$/, '$1')
       .replace(/oberkörper/i, 'OK')
       .replace(/unterkörper/i, 'UK')
       .replace(/ganzkörper/i, 'GK')
@@ -63,19 +63,24 @@
   // [Muster, Hauptmuskeln, Hilfsmuskeln, Schwere von 1 leicht bis 3 schwer]. Die erste passende Zeile gilt
   const REGELN = [
     [/rumän|romanian|\brdl\b|stiff|straight.?leg/, 'ham', 'po ruecken', 2],
-    [/hip.?(thrust|ext)|glute|hüft(heb|streck)|beckenheb|swing/, 'po', 'ham', 2],
-    [/kreuzheb|deadlift/, 'ham po', 'ruecken quad', 3],
+    [/hip.?(thrust|ext)|glute|hüft(heb|streck)|beckenheb|swing|pull.?through/, 'po', 'ham', 2],
+    [/kreuzheb|deadlift|rack.?pull/, 'ham po', 'ruecken quad', 3],
     [/waden|calf|calves/, 'waden', '', 1],
     [/bulgar|split.?(squat|kniebeug)|lunge|ausfallschritt|step.?up/, 'quad po', 'ham', 2],
     [/hack|kniebeug|squat|beinpress|leg.?press/, 'quad', 'po ham', 3],
     [/beinstreck|(leg|knee).?ext/, 'quad', '', 1],
     [/beinbeug|leg.?curl|hamstring|nordic/, 'ham', '', 1],
-    [/adduk|abduk|\b(ad|ab)duct/, 'po', '', 1],
-    [/face.?pull|reverse.?(fl|butterfl|pec)|rear.?delt|hintere schulter|vorgebeugt\S* seith/, 'schulter', 'ruecken', 1],
+    [/adduk|abduk|\b(ad|ab)duct|hip.?stab|cable.?kickback/, 'po', '', 1],
+    [/face.?pull|reverse.?(fl|butterfl|pec)|butterfly.?reverse|rear.?delt|hintere schulter|vorgebeugt\S* seith/, 'schulter', 'ruecken', 1],
     [/seith|frontheb|(lateral|side|front).?raise/, 'schulter', '', 1],
     [/shrug|schulterheb|nackenheb/, 'ruecken', '', 1],
     [/aufrecht\S* ruder|upright.?row/, 'schulter', 'bizeps', 2],
-    [/schulter(drück|press)|(overhead|shoulder|military|arnold|push).?press|\bohp\b|überkopfdrück/, 'schulter', 'trizeps', 3],
+    [
+      /schulter(drück|press)|(overhead|shoulder|military|arnold|push|landmine|(seated|standing)( barbell| dumbbell)?).?press|\bohp\b|überkopfdrück/,
+      'schulter',
+      'trizeps',
+      3
+    ],
     [
       /crunch|sit.?up|plank|unterarmstütz|bauch|\babs?\b|beinheb|(leg|knee).?raise|twist|rumpf|\bcore\b|pallof|dead.?bug|wood.?chop|roll.?out/,
       'rumpf',
@@ -88,7 +93,7 @@
     [/\bdips?\b|beugestütz/, 'brust trizeps', 'schulter', 2],
     [/fliegend|\bfl(y|ies|ye)|butterfl|pec.?deck|cross.?over/, 'brust', '', 1],
     [/schräg|incline|brustpress|chest.?press|liegestütz|push.?up/, 'brust', 'trizeps schulter', 2],
-    [/bankdrück|bench/, 'brust', 'trizeps schulter', 3],
+    [/bankdrück|bench|floor.?press/, 'brust', 'trizeps schulter', 3],
     [/überz(ug|üg)|pullover|straight.?arm/, 'ruecken', '', 1],
     [/klimmz|(chin|pull).?up/, 'ruecken', 'bizeps', 3],
     [/lat.?(zug|zieh|pull)|pull.?down/, 'ruecken', 'bizeps', 2],
@@ -235,8 +240,8 @@
   K.passt = (p, t) => p.sport === 'gym' && (p.gt ? p.gt === t.id : ` ${K.key(p.title)} `.includes(` ${K.key(t.name)} `));
   // Bewusst leichter, etwa in der Entlastungswoche. Geplant ist es so, wenn das neben dem Namen im Titel steht
   K.sollLeicht = (p, t) => /\b(leicht|locker|entlast|deload)/.test(K.key(p.title).replace(K.key(t.name), ''));
-  // Dasselbe Training mit einem Satz weniger je Übung. Leichtere Gewichte dafür nimmt K.vorschlag
-  K.leicht = t => ({ ...t, leicht: 1, ex: t.ex.map(e => ({ ...e, s: Math.max(1, e.s - 1) })) });
+  // Dasselbe Training mit einem Satz weniger je Übung, voll: so viele sind es sonst. Leichtere Gewichte dafür nimmt K.vorschlag
+  K.leicht = t => ({ ...t, leicht: 1, ex: t.ex.map(e => ({ ...e, s: Math.max(1, e.s - 1), voll: e.s })) });
   // Ein Verlauf ohne die leichten Trainings: An ihnen misst sich nichts. Gibt es nur solche, dann eben die
   const normale = l => {
     const o = l.filter(x => !x.a.leicht);
@@ -288,24 +293,29 @@
   const median = l => l.slice().sort((a, b) => a - b)[(l.length - 1) >> 1],
     rund = x => +x.toFixed(2);
   K.rm = (kg, r) => kg * (1 + r / 30); // geschätztes Maximum für eine Wiederholung nach Epley
-  // Um wie viel es zuletzt schwerer wurde: der häufigste Abstand zwischen den Gewichten, sonst ein üblicher Schritt
+  // Um wie viel es schwerer wird: der häufigste Abstand zwischen den bisherigen Trainings. Wurde es noch nie schwerer, ein üblicher
+  // Schritt, der zu allen Gewichten passt: Wo es 30, 35 und 45 kg gibt, gibt es keine 46
   K.schritt = (n, l = []) => {
-    const g = [
-        ...new Set(
-          normale(l)
-            .slice(-30)
-            .map(x => Math.max(...x.s.map(y => y[0])))
-        )
-      ]
-        .filter(x => x > 0)
-        .sort((a, b) => a - b),
+    const sorten = w => [...new Set(w)].filter(x => x > 0).sort((a, b) => a - b),
+      je = normale(l)
+        .slice(-30)
+        .map(x => x.s.map(y => y[0])),
+      oben = je.map(w => Math.max(...w)),
+      g = sorten(oben),
       z = new Map();
     g.slice(1).forEach((x, i) => {
       const d = rund(x - g[i]);
       if (d >= 0.5 && d <= 5) z.set(d, (z.get(d) || 0) + 1);
     });
     const [h] = [...z].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
-    return h ? h[0] : K.uebung(n).schwer === 3 && K.unten(n) ? 5 : K.uebung(n).schwer === 1 ? 1 : 2.5;
+    if (h) return h[0];
+    const { schwer } = K.uebung(n),
+      st = schwer === 3 && K.unten(n) ? 5 : schwer === 1 ? 1 : 2.5,
+      alle = sorten(je.flat()),
+      passt = s => alle.every(x => Number.isInteger(rund(x / s)));
+    if (!passt(st)) return [5, 2.5, 2, 1.25, 1].find(passt) || st;
+    // Größer als üblich nur, wenn vieles dafür spricht und es höchstens ein Siebtel mehr ist
+    return ((schwer === 1 || alle.length > 2) && [5, 2.5, 2].find(s => s > st && 7 * s <= oben[oben.length - 1] && passt(s))) || st;
   };
   // Zuerst wachsen die Wiederholungen bis zur oberen Grenze, dann das Gewicht. wochen: so lange ist die Übung her
   const steigern = function (e, l, t, heute, wochen) {
@@ -366,7 +376,11 @@
       return {
         x,
         art: 'mehr',
-        s: je(i => [Math.max(0, rund(wie(i)[0] + mehr * st)), von]),
+        // Ein Satz ganz ohne Gewicht oder ohne Hilfe wird nicht schwerer, dort kommt eine Wiederholung dazu
+        s: je(i => {
+          const [kg, r] = wie(i);
+          return kg ? [Math.max(0, rund(kg + mehr * st)), von] : [0, r + eins];
+        }),
         t: `Letztes Mal ${locker ? 'war noch viel Luft' : voll}: ${K.zahl(st)} kg ${mehr > 0 ? 'mehr' : 'weniger Hilfe'}.`
       };
     }
@@ -389,13 +403,19 @@
       x,
       art: 'wdh',
       s: neu,
-      t: plus ? `${eins > 1 ? '5 Sekunden' : 'Eine Wiederholung'} mehr als letztes Mal.` : `Diesmal alle ${e.s} Sätze mit ${bis}.`
+      t: !plus
+        ? `Diesmal alle ${e.s} Sätze mit ${bis}.`
+        : s.some(q => q[1] > bis)
+          ? `Höchstens ${bis} je Satz, dafür in einem anderen ${eins > 1 ? '5 Sekunden' : 'eine'} mehr.`
+          : `${eins > 1 ? '5 Sekunden' : 'Eine Wiederholung'} mehr als letztes Mal.`
     };
   };
   // e Übung im Plan, l ihr Verlauf, t das Training. Liefert s [[kg, Wdh.]], t den Grund als Text, x die Einheit, auf die sich der
   // Vorschlag bezieht, und art: mehr, wdh, weniger, start, neu, leicht
   K.vorschlag = function (e, l, t, heute) {
-    const v = steigern(e, normale(l), t, heute, l.length ? Math.round(D.diff(l[l.length - 1].d, heute) / 7) : 0);
+    // Auch vor einem leichten zählt, was in einem normalen Training dran wäre, mit allen Sätzen
+    const v = steigern({ ...e, s: e.voll || e.s }, normale(l), t, heute, l.length ? Math.round(D.diff(l[l.length - 1].d, heute) / 7) : 0);
+    v.s = v.s.slice(0, e.s);
     if (!t || !t.leicht || v.art === 'neu' || v.art === 'weniger') return v;
     const st = e.st || K.schritt(e.n, l),
       eins = K.zeit(e.n) ? 5 : 1,
@@ -712,14 +732,20 @@
   ].map(v => ({ ...v, tage: v.tage.map(([name, type, ex], i) => ({ id: 't' + (i + 1), name, type, ex: ex.split(',').map(lies) })) }));
   // prettier-ignore
   const BEREICHE = [[1, 3], [3, 5], [4, 6], [6, 8], [8, 10], [10, 12], [12, 15], [15, 20], [20, 30]];
-  // Eine Übung für den Plan, wie sie zuletzt war. Es gilt der Bereich, in dem die meisten Sätze der letzten sechs Male liegen
+  // Eine Übung für den Plan, wie sie zuletzt war. Es gilt der Bereich, in dem die meisten Sätze der letzten sechs Male liegen. Lag der
+  // erste Satz vom letzten Mal klar darüber, gilt der höhere, sonst wäre der nächste Vorschlag ein Rückschritt. Ein Ausreißer zählt nicht
   K.wieZuletzt = l => {
     const x = l[l.length - 1],
       r = l.slice(-6).flatMap(y => y.s.map(z => z[1])),
       drin = ([a, b]) => r.filter(z => z >= a && z <= b).length,
-      w = BEREICHE.reduce((m, b) => (drin(b) > drin(m) ? b : m));
+      voll = l => l.reduce((m, b) => (drin(b) > drin(m) ? b : m), [0, 0]),
+      alle = voll(BEREICHE),
+      hoch = voll(BEREICHE.filter(b => b[1] >= x.s[0][1] - 1)),
+      w = 2 * drin(hoch) >= drin(alle) ? hoch : alle;
     return { n: x.n, s: x.s.length, w: drin(w) ? w : [Math.min(...r), Math.max(...r)], p: K.PAUSE[K.uebung(x.n).schwer] };
   };
+  const UK = /unterkörper|\buk ?\d?\b|\bbeine?\b|\blower\b|\blegs?\b/,
+    OK = /oberkörper|\bok ?\d?\b|\barme?\b|\bupper\b|\bpush\b|\bpull\b/;
   // Die eigenen Trainings der letzten zwölf Wochen als Vorlage: jedes mit den Übungen und Sätzen vom letzten Mal.
   // Das erste ist das, das am frühesten in der Woche lag, danach folgt immer das, das bisher am häufigsten danach kam.
   // n: wie oft es in der Zeit vorkam
@@ -738,8 +764,11 @@
           const a = l[l.length - 1],
             v = K.verlauf(l),
             ex = [...K.verlauf([a]).values()].map(([x]) => K.wieZuletzt(v.get(K.key(x.n)))),
-            oben = ex.filter(e => K.oben(e.n)).length,
-            unten = ex.filter(e => K.unten(e.n)).length;
+            // Sagt der Name nicht, was trainiert wird, entscheiden die Übungen
+            [oben, unten] =
+              OK.test(K.key(a.name)) !== UK.test(K.key(a.name))
+                ? [OK, UK].map(x => +x.test(K.key(a.name)))
+                : [K.oben, K.unten].map(f => ex.filter(e => f(e.n)).length);
           return {
             name: a.name || 'Training',
             d: a.date,

@@ -144,6 +144,24 @@ test('Im Kalender leicht geplant: Es startet leicht, auf Wunsch doch normal', as
   assert.match(a.text('.unit.gym'), /^Unterkörper 1, leicht\s?Unterkörper · verschoben vom Fr 12\.3\. · \d\d:\d\d Uhr\s?erledigt/);
 });
 
+test('Was im Kalender zum Training steht, ist während des Trainings zu sehen, auch bei einem freien', async () => {
+  const w = welt();
+  w.lege(KAL, { ...w.lies(KAL), struct: 'Langsam ablassen', cond: 'Nur mit frischen Beinen' });
+  const a = await starte(w);
+  assert.match(a.text(), /Nur mit frischen Beinen\s?Im Kalender: Langsam ablassen\s?Kniebeuge/);
+  a.klick('[data-a="tende"]');
+  a.klick('[data-a="tweg"]');
+  // Ohne Einheit im Kalender steht dort nichts
+  a.klick('.list > .row [data-a="gstart"]');
+  assert.doesNotMatch(a.text(), /Im Kalender|frischen Beinen/);
+  a.klick('[data-a="tende"]');
+  a.klick('[data-a="tweg"]');
+  w.lege('plan/' + HEUTE + '-gym', { date: HEUTE, sport: 'gym', type: 'kraft', title: 'Zirkel', dur: 1800, struct: '3 Runden' });
+  const b = await w.oeffne();
+  b.klick('[data-a="gstart"]');
+  assert.match(b.text(), /Zirkel.*Im Kalender: 3 Runden/);
+});
+
 test('Pausentimer: läuft je Übung, lässt sich verstellen, piept am Ende und zählt danach weiter', async () => {
   const a = await starte(welt()),
     rest = () => a.text('#laeuft [data-rest]');

@@ -45,6 +45,13 @@ test('Übungen: Muskeln und Pause aus deutschen und englischen Namen', () => {
     Schulterdrücken: ['schulter', 180],
     'Overhead Press': ['schulter', 180],
     'Reverse Butterfly': ['schulter', 120],
+    'Butterfly Reverse': ['schulter', 120],
+    'Seated Barbell Press': ['schulter', 180],
+    'Seated Leg Press': ['quad', 180],
+    'Seated Chest Press': ['brust', 150],
+    'Hip Stability': ['po', 120],
+    'Cable Kickback': ['po', 120],
+    'Triceps Kickback': ['trizeps', 120],
     'Triceps Pushdown': ['trizeps', 120],
     'Overhead Triceps Extension': ['trizeps', 120],
     'Hanging Leg Raise': ['rumpf', 120],
@@ -65,7 +72,13 @@ test('Texte: Gewichte mit so vielen Nachkommastellen wie nötig, gleiche Sätze 
   assert.equal(K.saetze([[0, 12], [0, 10]]), '12, 10 Wdh.'); // prettier-ignore
   assert.equal(K.saetze([[0, 45]], 'Unterarmstütz'), '45 s');
   assert.deepEqual([90, 120, 150].map(K.pause), ['1:30', '2:00', '2:30']);
-  assert.deepEqual(['Oberkörper 1', 'Unterkörper 2, leicht', 'Ganzkörper A', 'Drücken'].map(K.kurz), ['OK 1', 'UK 2', 'GK A', 'Drücke']);
+  assert.deepEqual(['Oberkörper 1', 'Unterkörper 2, leicht', 'Unterkörper 2 (leicht)', 'Ganzkörper A', 'Drücken'].map(K.kurz), [
+    'OK 1',
+    'UK 2',
+    'UK 2',
+    'GK A',
+    'Drücke'
+  ]);
 });
 
 /* ---------- Trainingsplan lesen ---------- */
@@ -123,6 +136,29 @@ test('Vorschlag: die Steigerung kommt aus den bisherigen Gewichten', () => {
   assert.equal(K.schritt('Bankdrücken'), 2.5);
   assert.equal(K.schritt('Seitheben'), 1);
 });
+test('Vorschlag: Wurde es noch nie schwerer, passt die Steigerung zu den Gewichten, die es dort gibt', () => {
+  const schritt = (n, ...l) => K.schritt(n, reihe(n, ...l));
+  assert.equal(schritt('Seitheben an der Maschine', '50×12 45×12 40×12', '50×12 45×11 40×12'), 5);
+  assert.equal(schritt('Beinstrecker', '80×10 80×9'), 5, '81 kg gibt es an der Maschine nicht');
+  assert.equal(schritt('Rudern an der Maschine', '40×12 35×12 30×12'), 5);
+  assert.equal(schritt('Bizepscurls', '14×8 12×8'), 2);
+  assert.equal(schritt('Bizepscurls', '15×11 12.5×11'), 2.5);
+  assert.equal(schritt('Schulterdrücken mit Kurzhanteln', '22×8 22×7'), 2, 'gerade Kurzhanteln');
+  assert.equal(schritt('Seitheben', '10×12 10×11'), 1, '5 kg wären bei kleinen Gewichten zu viel');
+  assert.equal(schritt('Bankdrücken', '60×8 60×8'), 2.5, 'ein einziges Gewicht sagt an der Langhantel nichts');
+  assert.equal(schritt('Klimmzüge', '0×8 0×7'), 2.5);
+  // Einmal viel schwerer war etwas anderes, es zählt das Gewicht vom letzten Mal
+  assert.equal(schritt('Klimmzüge', '70×12', '12.5×4 7.5×7'), 2.5);
+  // Auch leichter geht es nur auf ein Gewicht, das es gibt: 90 % von 80 kg wären 72
+  const t = K.leicht(plan([{ id: 't1', name: 'A', ex: [{ n: 'Beinstrecker', s: 3, w: [8, 10] }] }]).tage[0]),
+    l = K.verlauf([einheit('2027-03-03', 'A', { Beinstrecker: '80×10 80×10 80×9' })]).get('beinstrecker');
+  assert.deepEqual(K.vorschlag(t.ex[0], l, t, HEUTE).s, [[70, 8], [70, 8]]); // prettier-ignore
+});
+test('Vorschlag: Ging der erste Satz über das Ziel hinaus, steht da, warum es heute weniger sind', () => {
+  const v = vorschlag({}, [['2027-03-03', '60×9 60×7 60×6']]);
+  assert.deepEqual([v.s, v.t], [[[60, 8], [60, 8], [60, 6]], 'Höchstens 8 je Satz, dafür in einem anderen eine mehr.']); // prettier-ignore
+  assert.equal(vorschlag({}, [['2027-03-03', '60×10 60×8 60×8']]).art, 'mehr');
+});
 test('Vorschlag: zum ersten Mal, Startgewicht und ein neues Gewicht im Plan', () => {
   const neu = vorschlag({}, []);
   assert.deepEqual([neu.art, neu.s], ['neu', [[null, 6], [null, 6], [null, 6]]]); // prettier-ignore
@@ -155,6 +191,9 @@ test('Vorschlag: bei Unterstützung ist weniger Gewicht mehr, ohne Gewicht zähl
   const hilfe = vorschlag({ st: 5 }, [['2027-03-03', '20×8 20×8 20×8']], 'Assisted Chin-Up');
   assert.deepEqual([hilfe.s[0], hilfe.t], [[15, 6], 'Letztes Mal alle Sätze mit 8: 5 kg weniger Hilfe.']);
   assert.deepEqual(vorschlag({ st: 5 }, [['2027-03-03', '3×8 3×8 3×8']], 'Assisted Chin-Up').s[0], [0, 6]);
+  // Ein Satz geht schon ohne Hilfe oder ohne Zusatzgewicht: Dort zählen die Wiederholungen weiter
+  assert.deepEqual(vorschlag({ st: 5 }, [['2027-03-03', '0×8 10×8 10×8']], 'Assisted Chin-Up').s, [[0, 9], [5, 6], [5, 6]]); // prettier-ignore
+  assert.deepEqual(vorschlag({ st: 2.5 }, [['2027-03-03', '0×8 5×8 0×8']], 'Klimmzüge').s, [[0, 9], [7.5, 6], [0, 9]]); // prettier-ignore
   const frei = vorschlag({}, [['2027-03-03', '0×8 0×8 0×8']], 'Klimmzüge');
   assert.deepEqual(frei.s, [[0, 9], [0, 8], [0, 8]]); // prettier-ignore
   assert.match(frei.t, /Zusatzgewicht/);
@@ -480,6 +519,15 @@ test('Plan aus dem Verlauf: Reihenfolge bei zwei Trainings pro Woche, nach ausge
   assert.equal(folge(...vier), 'OK1 UK1 OK2 UK2');
   assert.equal(folge(['2027-01-04', 'Arme'], ...vier.slice(0, 8)), 'OK1 UK1 OK2 UK2 Arme');
 });
+test('Plan aus dem Verlauf: Die Art steht im Namen, sonst entscheiden die Übungen', () => {
+  const art = (name, ...l) => K.ausVerlauf([einheit('2027-03-08', name, Object.fromEntries(l.map(n => [n, '20×8'])))])[0].type;
+  assert.equal(art('Unterkörper 1', 'Bizepscurls', 'Trizepsdrücken', 'Beinstrecker'), 'uk');
+  assert.equal(art('UK2', 'Bizepscurls', 'Beinstrecker'), 'uk');
+  assert.equal(art('Upper A', 'Crunches', 'Beinstrecker'), 'ok');
+  assert.equal(art('Arme und Beine', 'Bizepscurls', 'Beinstrecker'), 'kraft', 'beides im Namen');
+  assert.equal(art('Dienstag', 'Beinstrecker', 'Beinpresse'), 'uk');
+  assert.equal(art('Dienstag', 'Bankdrücken', 'Rudern'), 'ok');
+});
 test('Plan aus dem Verlauf: Bereich, in dem die meisten Sätze liegen', () => {
   const w = (n, ...l) => K.wieZuletzt(reihe(n, ...l)).w;
   assert.deepEqual(w('Kniebeuge', '80×8 80×8 80×8', '85×6 85×5 85×5', '85×7 85×6 85×6'), [6, 8]);
@@ -488,6 +536,10 @@ test('Plan aus dem Verlauf: Bereich, in dem die meisten Sätze liegen', () => {
   assert.deepEqual(w('Rudern', '50×8 50×8 50×8'), [6, 8]);
   assert.deepEqual(w('Rudern', '100×3', ...Array(6).fill('50×10 50×9')), [8, 10], 'nur die letzten sechs Male');
   assert.deepEqual(w('Unterarmstütz', '0×40 0×45', '0×60 0×50'), [40, 60]);
+  // Der erste Satz vom letzten Mal gehört dazu, sonst wäre der nächste Vorschlag ein Rückschritt
+  assert.deepEqual(w('Seitheben', '10×10 10×9 10×8', '10×10 10×9 10×8', '10×12 10×10 10×8'), [10, 12]);
+  assert.deepEqual(w('Rudern', '50×11 50×11', '50×13 50×11'), [10, 12], 'eine mehr ist noch kein anderer Bereich');
+  assert.deepEqual(w('Rudern', '50×8 50×8 50×8', '50×8 50×8 50×7', '50×14 50×8 50×7'), [6, 8], 'ein Ausreißer auch nicht');
 });
 test('Wie oft: nur volle Wochen, höchstens seit dem ersten Training', () => {
   const l = ['2027-02-16', '2027-02-23', '2027-02-25', '2027-03-07', '2027-03-09'].map(d => einheit(d, 'A', { Rudern: '50×8' }));

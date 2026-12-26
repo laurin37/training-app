@@ -42,6 +42,18 @@ const ohnePlan = (einheiten = []) => {
   return w;
 };
 
+test('Rückblick: Bleibt das Gewicht fast gleich, sieht es im Diagramm auch so aus', async () => {
+  const a = await ohnePlan(
+    [0, 7, 14, 21].map(i => einheit(T.D.add('2027-02-10', i), 'A', { Klimmzüge: i > 14 ? '26×3' : '25×3' }))
+  ).oeffne();
+  a.T.go({ view: 'fortschritt', sport: 'gym' });
+  await warte(50);
+  const achse = texte(a, '#c-ex .ax')
+    .filter(x => /^[0-9,]+$/.test(x)) // ohne die Monate
+    .map(x => +x.replace(',', '.'));
+  assert.ok(Math.min(...achse) <= 22 && Math.max(...achse) >= 28, 'Achse: ' + achse.join(' '));
+});
+
 /* ---------- Übersicht Kraft ---------- */
 test('Das nächste Training steht oben, mit Gewicht für heute, danach die anderen der Reihe nach', async () => {
   const a = await kraft(welt());
@@ -51,6 +63,14 @@ test('Das nächste Training steht oben, mit Gewicht für heute, danach die ander
   assert.equal(a.$$('.tag')[0].open, true);
   assert.equal(a.$$('.tag')[1].open, false);
   assert.match(texte(a, '.plaene li')[0], /^Zweier-Split.*aktiv$/);
+});
+
+test('Was im Kalender zum Training steht, ist auch unter „Kraft“ zu sehen', async () => {
+  const w = welt();
+  w.lege(KAL, { ...w.lies(KAL), struct: 'Langsam ablassen,\nletzter Satz leichter', cond: 'Nur mit frischen Beinen' });
+  const a = await kraft(w);
+  assert.match(texte(a, '.tag')[0], /Nur mit frischen Beinen\s?Im Kalender: Langsam ablassen, ?letzter Satz leichter\s?Kniebeuge/);
+  assert.doesNotMatch(texte(a, '.tag')[1], /Im Kalender/);
 });
 
 test('Überspringen: Das nächste ist dran, im Kalender steht es auch, Rückgängig stellt beides wieder her', async () => {
