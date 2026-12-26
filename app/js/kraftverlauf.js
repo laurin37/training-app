@@ -1,10 +1,11 @@
-/* Rückblick auf das Krafttraining (Fortschritt, Kraft): Gewichte je Übung, Sätze pro Woche und Muskel, Bestwerte */
+/* Rückblick auf das Krafttraining (Fortschritt, Kraft): Kalender, Gewichte je Übung, Sätze pro Woche und Muskel, Bestwerte */
 (function () {
   'use strict';
   const T = window.T,
     D = T.D,
     K = T.K,
     esc = T.esc,
+    ic = T.ic,
     nf = T.nf,
     viele = (n, eins, mehr) => `${nf(n)} ${n === 1 ? eins : mehr}`;
   // Drei Stufen der Kraft-Farbe: Oberkörper, Unterkörper, Rumpf. Auf Unterscheidbarkeit geprüft, hell und dunkel
@@ -93,11 +94,38 @@
     return { l, ganz, w: ganz.length || 1, von: l[0].x, bis: ganz.length ? D.add(l[l.length - 1].x, -1) : heute };
   }
 
+  // Monat mit gemachten und geplanten Trainings
+  const monat = function (f) {
+    const heute = D.today(),
+      von = D.mon(f),
+      ende = D.add(D.addM(f, 1), -1),
+      l = T.gymActs().filter(a => a.date >= f && a.date <= ende),
+      { w, n } = K.haeufig(T.acts(), heute);
+    let h = D.WD.map(x => `<div class="wh">${x}</div>`).join('');
+    for (let d = von; d <= ende || D.dow(d); d = D.add(d, 1)) {
+      if (d < f || d > ende) {
+        h += '<div></div>';
+        continue;
+      }
+      const x = T.dayOf(d),
+        gemacht = l.filter(a => a.date === d),
+        geplant = x.rows.filter(r => r.p.sport === 'gym' && T.stateOf(r.p, r.acts, heute) === 'planned').map(r => r.p.title),
+        namen = gemacht.length ? gemacht.map(a => a.name) : geplant;
+      h += namen.length
+        ? `<button type="button" class="kt ${gemacht.length ? 'ja' : 'soll'}${d === heute ? ' heute' : ''}" data-a="day" data-d="${d}" aria-label="${esc(`${D.long(d)}: ${namen.join(', ')}, ${gemacht.length ? 'gemacht' : 'geplant'}`)}">${+d.slice(8)}<span>${esc(K.kurz(namen[0]))}</span></button>`
+        : `<div class="kt${d === heute ? ' heute' : ''}">${+d.slice(8)}</div>`;
+    }
+    const saetze = T.sum(l, a => a.sets);
+    return `<figure class="fig gym"><div class="head eng"><h3>${D.ML[+f.slice(5, 7) - 1]} ${f.slice(0, 4)}</h3><div class="row"><button type="button" class="ib" data-a="gmonat" data-n="-1" aria-label="Monat zurück">${ic('left')}</button><button type="button" class="ib" data-a="gmonat" data-n="1" aria-label="Monat weiter">${ic('right')}</button></div></div>
+    <div class="kmo gym">${h}</div><p style="margin-top:12px">${viele(l.length, 'Training', 'Trainings')} in diesem Monat${saetze ? `, ${viele(saetze, 'Satz', 'Sätze')}` : ''}.${w > 1 ? ` Im Schnitt ${nf(n / w, 1)} pro Woche in den letzten ${w} Wochen.` : ''}</p><p class="muted sm">Gefüllt: gemacht. Umrandet: geplant.</p></figure>`;
+  };
+
+  T.keinKraft = (wann = '') =>
+    `<div class="empty"><h2>Noch kein Krafttraining ${wann}</h2><p style="margin-top:8px">Starte ein Training unter „Kraft“ oder trag ein altes nach. Danach stehen hier Gewichte, Sätze und Bestwerte.</p><div class="row" style="margin-top:16px"><button type="button" class="btn" data-a="go" data-v="kraft">${T.ic('gym', 's')}Zum Krafttraining</button></div></div>`;
   T.progKraft = function (von, jobs) {
     const heute = D.today(),
       A = T.gymActs().filter(a => a.date >= von && a.date <= heute && Array.isArray(a.ex) && a.ex.length);
-    if (!A.length)
-      return `<div class="empty"><h2>Noch kein Krafttraining in diesem Zeitraum</h2><p style="margin-top:8px">Starte ein Training unter „Kraft“ oder trag ein altes nach. Danach stehen hier Gewichte, Sätze und Bestwerte.</p><div class="row" style="margin-top:16px"><button type="button" class="btn" data-a="go" data-v="kraft">${T.ic('gym', 's')}Zum Krafttraining</button></div></div>`;
+    if (!A.length) return T.keinKraft('in diesem Zeitraum');
     const namen = K.namen(T.gymPlans()),
       reihen = K.reihen(K.verlauf(A, namen)),
       ohne = A.some(a => a.leicht) ? ' Bewusst leichte Trainings sind nicht dabei.' : '',
@@ -135,6 +163,7 @@
       <div><dt>Neue Bestwerte</dt><dd>${nf(rekorde.length)}<small>${rekorde.length ? `zuletzt am ${D.short(rekorde[0].d)}` : 'in diesem Zeitraum'}</small></dd></div>
     </dl>
     <div class="figs">${verlauf(gewaehlt, reihen, jobs)}
+      ${monat(T.ui.gm || D.first(heute))}
       ${T.fig('c-sets', `${nf(je(saetze))} Sätze pro Woche im Schnitt`, '', {
         info: 'Arbeitssätze je Woche. Weniger Beinsätze vor harten Radwochen sind Absicht.',
         legend: T.legend(bereiche.map((n, i) => [FARBEN[i], n])),
@@ -179,6 +208,7 @@
           : ''
       }</div>`;
   };
+  T.ACT.gmonat = b => T.go({ gm: D.addM(T.ui.gm || D.first(D.today()), +b.dataset.n) }, true);
   // Antippen in der Liste zeigt den Verlauf der Übung im Diagramm darüber
   T.ACT.guebung = b => {
     T.go({ ex: b.dataset.n }, true);

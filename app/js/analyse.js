@@ -1,4 +1,5 @@
-/* Analyse: zeigt, was befunde.js aus den Daten rechnet */
+/* Analyse: zeigt, was befunde.js aus den Daten rechnet. Hier das Rad und die gemeinsamen Bausteine,
+   alle Sportarten zusammen, Kraft, Laufen und Schwimmen stehen in analysesport.js */
 (function () {
   'use strict';
   const T = window.T,
@@ -50,13 +51,17 @@
   const wert = (w, v) => (v == null ? '–' : `${nf(v, w.d)}${w.u ? '\u00a0' + w.u : ''}`);
   const seg = (name, l) =>
     `<div class="seg" role="group" aria-label="${name}">${l.map(([a, n, an, t]) => `<button type="button" data-a="${a}" data-n="${n}" aria-pressed="${an}">${t}</button>`).join('')}</div>`;
-  // Zeitraum nur dort, wo er etwas ändert
-  const kopf = (teil, R) =>
-    `<section class="band"><h1>Analyse</h1><div class="row ana" style="margin-top:16px">${seg(
-      'Bereich',
-      TEILE.map(([k, t]) => ['anateil', k, k === teil, t])
-    )}${
-      teil === 'ueber' || teil === 'puls'
+  // Zeitraum nur dort, wo er etwas ändert. Rad ist noch einmal unterteilt
+  const kopf = (sp, teil, R) =>
+    `<section class="band"><h1>Analyse</h1><div class="row ana" style="margin-top:16px">${T.sportWahl()}${
+      sp === 'ride'
+        ? seg(
+            'Bereich',
+            TEILE.map(([k, t]) => ['anateil', k, k === teil, t])
+          )
+        : ''
+    }${
+      sp !== 'ride' || teil === 'ueber' || teil === 'puls'
         ? seg(
             'Zeitraum',
             WEEKS.map(w => ['wochen', w, w === R.w, w + ' Wochen'])
@@ -68,8 +73,9 @@
       [DAVOR, `${R.w} Wochen davor`, k],
       [JETZT, `letzte ${R.w} Wochen`, k]
     ]);
-  function ueberblick(E, R) {
-    const C = B.changes(E, R.jetzt, R.davor),
+  // Was sich in den Werten dieser Sportart verändert hat
+  function kacheln(E, R, sp) {
+    const C = B.changes(E, R.jetzt, R.davor).filter(c => c.w.sp === sp),
       tage = R.w > 6 ? 14 : 7,
       kachel = c => {
         plot('a-w-' + c.w.k, el =>
@@ -80,13 +86,18 @@
       da = C.filter(c => c.u !== 'duenn'),
       rang = c => ['besser', 'schlechter'].indexOf(c.u) + 1 || 3,
       form = da.filter(c => c.w.dir).sort((a, b) => rang(a) - rang(b)),
-      umfang = da.filter(c => !c.w.dir),
-      hi = T.hints();
-    return `<section class="band" style="background:var(--soft)"><div class="wrap"><div><h2>Was sich verändert hat</h2>${zeiten(R)}
-  ${form.length ? `<ul class="kacheln">${form.map(kachel).join('')}</ul>` : '<p class="muted">Dafür gibt es noch zu wenig Daten.</p>'}</div>
-  ${umfang.length ? `<div><h2>Wie viel du trainierst</h2><ul class="kacheln">${umfang.map(kachel).join('')}</ul></div>` : ''}
+      umfang = da.filter(c => !c.w.dir);
+    if (!da.length)
+      return `<section class="band" style="background:var(--soft)"><h2>Was sich verändert hat</h2><p class="muted" style="margin-top:8px">Dafür gibt es in diesen ${2 * R.w} Wochen noch zu wenig Daten.</p></section>`;
+    return `<section class="band" style="background:var(--soft)"><div class="wrap">${[
+      [form, 'Was sich verändert hat'],
+      [umfang, 'Wie viel du trainierst']
+    ]
+      .filter(x => x[0].length)
+      .map(([l, t], i) => `<div><h2>${t}</h2>${i ? '' : zeiten(R)}<ul class="kacheln">${l.map(kachel).join('')}</ul></div>`)
+      .join('')}
   ${T.mehr(
-    `„Eher“ heißt: Der Unterschied könnte noch Zufall sein. „Noch unklar“: Die Werte streuen zu stark. Bestwerte draußen sind auf den Trainer umgerechnet. Ein Punkt in der Kurve oder eine Säule steht für ${tage === 7 ? 'eine Woche' : 'zwei Wochen'}.`,
+    `„Eher“ heißt: Der Unterschied könnte noch Zufall sein. „Noch unklar“: Die Werte streuen zu stark.${sp === 'ride' ? ' Bestwerte draußen sind auf den Trainer umgerechnet.' : ''} Ein Punkt in der Kurve oder eine Säule steht für ${tage === 7 ? 'eine Woche' : 'zwei Wochen'}.`,
     T.table(
       ['Wert', 'Davor → jetzt', 'Urteil', 'Messungen'],
       C.map(c => [
@@ -97,8 +108,13 @@
       ]),
       'chg3'
     )
-  )}</div></section>
-  ${hi.length ? `<section class="band"><h2 style="margin-bottom:12px">Das fällt auf</h2><ul class="hints">${hi.map(h => `<li>${ic('warn')}<div>${esc(h.t)} ${h.a ? `<button type="button" data-a="${h.a}"${h.d ? ` data-d="${h.d}"` : ''}${h.v ? ` data-v="${h.v}"` : ''}>${esc(h.b)}</button>` : ''}</div></li>`).join('')}</ul></section>` : ''}${claude()}`;
+  )}</div></section>`;
+  }
+  function hinweise() {
+    const hi = T.hints();
+    return hi.length
+      ? `<section class="band"><h2 style="margin-bottom:12px">Das fällt auf</h2><ul class="hints">${hi.map(h => `<li>${ic('warn')}<div>${esc(h.t)} ${h.a ? `<button type="button" data-a="${h.a}"${h.d ? ` data-d="${h.d}"` : ''}${h.v ? ` data-v="${h.v}"` : ''}>${esc(h.b)}</button>` : ''}</div></li>`).join('')}</ul></section>`
+      : '';
   }
 
   /* ---------- Pulsdaten ---------- */
@@ -409,17 +425,18 @@
   }
 
   /* ---------- Zusammenhänge ---------- */
-  const xLab = (k, v) =>
-      B.X[k].bin
+  const xLab = ({ X }, k, v) =>
+      X[k].bin
         ? v
           ? 'ja'
           : 'nein'
         : k === 'start'
           ? `${Math.floor(v)}:${String(Math.round((v % 1) * 60)).padStart(2, '0')} Uhr`
-          : `${nf(v, B.X[k].d || 0)}${B.X[k].u ? ' ' + B.X[k].u : ''}`,
-    yLab = (k, v) => `${nf(v, B.Y[k].d || 0)}${B.Y[k].u ? ' ' + B.Y[k].u : ''}`;
+          : `${nf(v, X[k].d || 0)}${X[k].u ? ' ' + X[k].u : ''}`,
+    yLab = ({ Y }, k, v) => `${nf(v, Y[k].d || 0)}${Y[k].u ? ' ' + Y[k].u : ''}`;
   function scatter(el, q) {
-    const X = B.X[q.xk],
+    const X = q.art.X[q.xk],
+      Y = q.art.Y[q.yk],
       xs = q.pts.map(p => p.x),
       ys = q.pts.map(p => p.y),
       x0 = Math.min(...xs),
@@ -439,9 +456,9 @@
       xf: X.bin ? v => (v ? 'ja' : 'nein') : null,
       yt: q.yk === 'legs' || q.yk === 'legs1' ? [1, 2, 3, 4, 5].filter(v => v >= y0 - 1 && v <= y1 + 1) : null,
       xn: `${X.n}${X.u && !X.bin ? ` (${X.u})` : ''}`,
-      yn: B.Y[q.yk].achse || `${B.Y[q.yk].n}${B.Y[q.yk].u ? ` (${B.Y[q.yk].u})` : ''}`,
+      yn: Y.achse || `${Y.n}${Y.u ? ` (${Y.u})` : ''}`,
       c: JETZT,
-      label: `${B.Y[q.yk].n} gegen ${X.n}`,
+      label: `${Y.n} gegen ${X.n}`,
       lines: q.line && !X.bin ? [{ x0, y0: q.line.a + q.line.b * x0, x1, y1: q.line.a + q.line.b * x1, c: 'var(--ink2)', dash: 1 }] : [],
       pts: q.pts.map(p => {
         const k = p.x.toFixed(1) + '|' + p.y,
@@ -449,10 +466,10 @@
         return {
           x: X.bin ? p.x + (n - 1) * 0.07 : p.x,
           y: p.y,
-          t: `${D.day(p.a.date)} ${p.a.name}`,
+          t: `${D.day(p.a.date)} ${p.a.name}`.trim(),
           rows: [
-            ['', yLab(q.yk, p.y), B.Y[q.yk].n],
-            ['', xLab(q.xk, p.x), X.n]
+            ['', yLab(q.art, q.yk, p.y), Y.n],
+            ['', xLab(q.art, q.xk, p.x), X.n]
           ]
         };
       })
@@ -472,17 +489,17 @@
           ? `Kein erkennbarer Zusammenhang in ${nf(q.n)} Tagen.`
           : `${B.stark(q.r).replace(/^./, c => c.toUpperCase())} in ${nf(q.n)} Tagen. ${sicher(q.p, q.n)}`;
   // Farbtafel: jede Zeile ein Umstand, jede Spalte ein Ergebnis. Antippen zeigt die einzelnen Tage
-  function bezug(E) {
-    const P = B.pairs(E),
+  function bezug(E, art = B.FAHRT) {
+    const P = B.pairs(E, null, art),
       name = x => x.kurz || x.n,
       kenn = q => q.xk + '|' + q.yk,
       alle = new Map(P.l.map(q => [kenn(q), q])),
       auf = new Set(P.top.map(kenn)),
       erstes = P.top[0] || P.l[0] || { xk: 'form', yk: 'legs' },
-      xk = B.X[T.ui.xk] ? T.ui.xk : erstes.xk,
-      yk = B.Y[T.ui.yk] ? T.ui.yk : erstes.yk,
-      q = B.pair(E, xk, yk),
-      Y = Object.keys(B.Y);
+      xk = art.X[T.ui.xk] ? T.ui.xk : erstes.xk,
+      yk = art.Y[T.ui.yk] ? T.ui.yk : erstes.yk,
+      q = B.pair(E, xk, yk, null, art),
+      Y = Object.keys(art.Y);
     if (!P.all)
       return '<section class="band"><h2>Was hängt womit zusammen?</h2><p class="muted" style="margin-top:8px">Dafür braucht es mindestens 8 Tage mit Tages-Check.</p></section>';
     if (q && q.n > 2) plot('a-zz', el => scatter(el, q));
@@ -491,71 +508,72 @@
       const z = alle.get(x + '|' + y),
         an = x === xk && y === yk,
         r = z ? z.r : 0;
-      return `<button type="button" data-a="paar" data-x="${x}" data-y="${y}" aria-pressed="${an}"${auf.has(x + '|' + y) ? ' class="auf"' : ''} style="--f:${r > 0 ? JETZT : DAVOR};--p:${Math.round(Math.abs(r) * 60)}%" aria-label="${esc(`${B.X[x].n} und ${B.Y[y].n}: ${z ? T.sign(r, 1) : 'zu wenig Daten'}`)}">${z ? (Math.abs(r) < 0.05 ? '0' : T.sign(r, 1)) : '·'}</button>`;
+      return `<button type="button" data-a="paar" data-x="${x}" data-y="${y}" aria-pressed="${an}"${auf.has(x + '|' + y) ? ' class="auf"' : ''} style="--f:${r > 0 ? JETZT : DAVOR};--p:${Math.round(Math.abs(r) * 60)}%" aria-label="${esc(`${art.X[x].n} und ${art.Y[y].n}: ${z ? T.sign(r, 1) : 'zu wenig Daten'}`)}">${z ? (Math.abs(r) < 0.05 ? '0' : T.sign(r, 1)) : '·'}</button>`;
     };
     return `<section class="band"><div class="figs"><figure class="fig"><h3>Was hängt womit zusammen?</h3><p class="muted sm">${nf(P.top.length)} von ${nf(P.all)} Paaren fallen auf, etwa ${nf(P.zufall)} davon wären Zufall.</p>
-  <div class="heat" style="--n:${Y.length}"><span></span>${Y.map(y => `<span class="k">${esc(name(B.Y[y]))}</span>`).join('')}${Object.keys(
-    B.X
+  <div class="heat" style="--n:${Y.length}"><span></span>${Y.map(y => `<span class="k">${esc(name(art.Y[y]))}</span>`).join('')}${Object.keys(
+    art.X
   )
-    .map(x => `<span class="z">${esc(name(B.X[x]))}</span>${Y.map(y => zelle(x, y)).join('')}`)
+    .map(x => `<span class="z">${esc(name(art.X[x]))}</span>${Y.map(y => zelle(x, y)).join('')}`)
     .join('')}</div>${T.legend([
     [JETZT, 'steigt mit'],
     [DAVOR, 'sinkt mit'],
     ['var(--ink)', 'fällt auf', 'ring']
-  ])}${T.mehr('Links steht der Umstand, oben das Ergebnis. ±1 wäre ein vollkommener Zusammenhang, 0 gar keiner. Ein Punkt heißt: zu wenig Daten. Bei Beinen und Gefühl heißt ein höherer Wert schwerer, bei der Kadenz heißt er weniger Verlust. Ein Zusammenhang ist noch keine Ursache.')}</figure>
-  <figure class="fig" id="a-paar"><h3>${esc(q && q.r != null && Math.abs(q.r) >= 0.3 ? B.say(q) : `${B.X[xk].n} und ${B.Y[yk].n}`)}</h3><p class="muted sm">${esc(satz(q))}</p>${q && q.n > 2 ? '<div class="plot" id="a-zz"></div>' : ''}</figure></div></section>`;
+  ])}${T.mehr(`${art === B.TAG ? 'Jeder Tag mit Tages-Check zählt einmal, egal in welcher Sportart. ' : ''}Links steht der Umstand, oben das Ergebnis. ±1 wäre ein vollkommener Zusammenhang, 0 gar keiner. Ein Punkt heißt: zu wenig Daten. Bei Beinen und Gefühl heißt ein höherer Wert schwerer, bei der Kadenz heißt er weniger Verlust. Ein Zusammenhang ist noch keine Ursache.`)}</figure>
+  <figure class="fig" id="a-paar"><h3>${esc(q && q.r != null && Math.abs(q.r) >= 0.3 ? B.say(q) : `${art.X[xk].n} und ${art.Y[yk].n}`)}</h3><p class="muted sm">${esc(satz(q))}</p>${q && q.n > 2 ? '<div class="plot" id="a-zz"></div>' : ''}</figure></div></section>`;
   }
 
   /* ---------- Verpflegung und Plantreue ---------- */
-  function rest(E) {
-    const o = [],
-      gh = [...E.days.values()].filter(c => c.gh && c.stomach != null),
+  const balken = l => `<ul class="muskeln breit">${l.join('')}</ul>`,
+    zeile = (n, a, b, max, t, sp = 'ride') =>
+      `<li><span>${esc(n)}</span><span class="spur soll" style="--c:var(--${sp})" aria-hidden="true"><em style="width:${(b / max) * 100}%"></em><i style="width:${(a / max) * 100}%"></i></span><strong class="num">${t}</strong></li>`;
+  function verpflegung(E) {
+    const gh = [...E.days.values()].filter(c => c.gh && c.stomach != null),
       ok = gh.filter(c => c.stomach === 0),
       top = ok.reduce((m, c) => Math.max(m, c.gh), 0);
-    const balken = l => `<ul class="muskeln breit">${l.join('')}</ul>`,
-      zeile = (n, a, b, max, t) =>
-        `<li><span>${esc(n)}</span><span class="spur soll" aria-hidden="true"><em style="width:${(b / max) * 100}%"></em><i style="width:${(a / max) * 100}%"></i></span><strong class="num">${t}</strong></li>`;
-    if (gh.length >= 4) {
-      const G = [
-          [0, 50],
-          [50, 70],
-          [70, 80],
-          [80, 90],
-          [90, 200]
-        ]
-          .map(([a, b]) => {
-            const l = gh.filter(c => c.gh >= a && c.gh < b);
-            return {
-              t: b > 150 ? `ab ${a} g` : `${a}–${b - 1} g`,
-              n: l.length,
-              ok: l.filter(c => c.stomach === 0).length,
-              m: Math.max(...l.map(c => c.stomach))
-            };
-          })
-          .filter(g => g.n),
-        max = Math.max(...G.map(g => g.n));
-      o.push(
-        fig(
-          '',
-          top ? `Bis ${nf(top)} g Kohlenhydrate pro Stunde ohne Beschwerden` : 'Verpflegung',
-          `${gh.length} Einheiten. Gefüllt: ohne Beschwerden.`,
-          {
-            plot: false,
-            body: balken(G.map(g => zeile(g.t, g.ok, g.n, max, `${g.ok} von ${g.n}`))),
-            info: 'Magenwert: 0 nichts, 3 abgebrochen.',
-            tab: T.table(
-              ['KH pro Stunde', 'Einheiten', 'ohne Beschwerden', 'höchster Magenwert'],
-              G.map(g => [g.t, g.n, g.ok, g.m])
-            )
-          }
+    if (gh.length < 4) return '';
+    const G = [
+        [0, 50],
+        [50, 70],
+        [70, 80],
+        [80, 90],
+        [90, 200]
+      ]
+        .map(([a, b]) => {
+          const l = gh.filter(c => c.gh >= a && c.gh < b);
+          return {
+            t: b > 150 ? `ab ${a} g` : `${a}–${b - 1} g`,
+            n: l.length,
+            ok: l.filter(c => c.stomach === 0).length,
+            m: Math.max(...l.map(c => c.stomach))
+          };
+        })
+        .filter(g => g.n),
+      max = Math.max(...G.map(g => g.n));
+    return fig(
+      '',
+      top ? `Bis ${nf(top)} g Kohlenhydrate pro Stunde ohne Beschwerden` : 'Verpflegung',
+      `${gh.length} Einheiten. Gefüllt: ohne Beschwerden.`,
+      {
+        plot: false,
+        body: balken(G.map(g => zeile(g.t, g.ok, g.n, max, `${g.ok} von ${g.n}`))),
+        info: 'Magenwert: 0 nichts, 3 abgebrochen.',
+        tab: T.table(
+          ['KH pro Stunde', 'Einheiten', 'ohne Beschwerden', 'höchster Magenwert'],
+          G.map(g => [g.t, g.n, g.ok, g.m])
         )
-      );
-    }
+      }
+    );
+  }
+  // Geplant und gemacht: ohne Sportart je Sportart, sonst je Art der Einheit
+  function planTreue(E, sport) {
     const by = {},
-      n = E.rows.length,
-      d = E.rows.filter(r => r.st === 'done').length;
-    for (const r of E.rows) {
-      const x = (by[r.p.type] = by[r.p.type] || { n: 0, d: 0, s: 0, i: 0, h: 0 });
+      name = k => (sport ? T.TY[k] : T.SP[k]) || k,
+      R = E.rows.filter(r => !sport || r.p.sport === sport),
+      n = R.length,
+      d = R.filter(r => r.st === 'done').length;
+    for (const r of R) {
+      const x = (by[r.p[sport ? 'type' : 'sport']] = by[r.p[sport ? 'type' : 'sport']] || { n: 0, d: 0, s: 0, i: 0, h: 0 });
       x.n++;
       if (r.st === 'done') {
         x.d++;
@@ -567,22 +585,18 @@
         }
       }
     }
-    if (n) {
-      const A = Object.keys(by).sort((a, b) => by[b].n - by[a].n),
-        max = by[A[0]].n;
-      o.push(
-        fig('', `${nf((d / n) * 100)} % der geplanten Einheiten gemacht`, `${nf(d)} von ${nf(n)} seit Beginn des Plans`, {
-          plot: false,
-          body: balken(A.map(k => zeile(T.TY[k] || k, by[k].d, by[k].n, max, `${by[k].d} von ${by[k].n}`))),
-          info: 'Die Dauer vergleicht nur erledigte Einheiten.',
-          tab: T.table(
-            ['Art', 'Gemacht', 'Geplant', 'Dauer Ist / Soll', 'Deutlich härter'],
-            A.map(k => [T.TY[k] || k, by[k].d, by[k].n, by[k].s ? nf((by[k].i / by[k].s) * 100) + ' %' : '–', by[k].h || '–'])
-          )
-        })
-      );
-    }
-    return o;
+    if (!n) return '';
+    const A = Object.keys(by).sort((a, b) => by[b].n - by[a].n),
+      max = by[A[0]].n;
+    return fig('', `${nf((d / n) * 100)} % der geplanten Einheiten gemacht`, `${nf(d)} von ${nf(n)} seit Beginn des Plans`, {
+      plot: false,
+      body: balken(A.map(k => zeile(name(k), by[k].d, by[k].n, max, `${by[k].d} von ${by[k].n}`, sport || k))),
+      info: 'Die Dauer vergleicht nur erledigte Einheiten.',
+      tab: T.table(
+        [sport ? 'Art' : 'Sportart', 'Gemacht', 'Geplant', 'Dauer Ist / Soll', 'Deutlich härter'],
+        A.map(k => [name(k), by[k].d, by[k].n, by[k].s ? nf((by[k].i / by[k].s) * 100) + ' %' : '–', by[k].h || '–'])
+      )
+    });
   }
 
   /* ---------- Blockrückblick ---------- */
@@ -646,12 +660,15 @@
     }${rb.map(b => `<details><summary>Rückblick ${esc(b.name)}</summary><p style="max-width:76ch;margin:8px 0 14px">${T.br(b.sum)}</p></details>`).join('')}${sv.map(x => `<details><summary>${esc(D.short(x.date))} ${esc(x.titel)}</summary><p class="ans">${esc(x.text)}</p><button type="button" class="btn q" data-a="unkeep" data-id="${esc(x.id)}" style="margin:10px 0">Löschen</button></details>`).join('')}</section>`;
   }
 
+  // Bausteine für die anderen Sportarten, siehe analysesport.js
+  T.ANA = { kacheln, hinweise, claude, bezug, planTreue, scatter, satz, sicher, zeiten, plot, dayBtn, JETZT, DAVOR };
+
   /* ---------- Seite ---------- */
   function einheiten(E) {
     const t = D.today(),
       bs = T.blocks().filter(b => b.from <= t),
       cur = bs.find(b => b.id === T.ui.blk) || bs[bs.length - 1],
-      l = [schluessel(E), ...rest(E)].filter(Boolean);
+      l = [schluessel(E), verpflegung(E), planTreue(E, 'ride')].filter(Boolean);
     return `<section class="band">${l.length ? `<div class="figs">${l.join('')}</div>` : '<p class="muted">Dafür gibt es noch zu wenig Daten.</p>'}</section>
   ${cur ? `<section class="band" style="background:var(--soft)"><div class="head"><h2>Rückblick: ${esc(cur.name)}</h2><div class="seg" role="group" aria-label="Block">${bs.map(b => `<button type="button" data-a="blk" data-id="${esc(b.id)}" aria-pressed="${b === cur}">${esc(b.name)}</button>`).join('')}</div></div>${T.blockView(cur)}</section>` : ''}`;
   }
@@ -662,8 +679,11 @@
   T.viewAna = function (el) {
     jobs = [];
     const R = range(),
-      teil = TEILE.some(x => x[0] === T.ui.ana) ? T.ui.ana : 'ueber';
-    el.innerHTML = kopf(teil, R) + { ueber: ueberblick, puls: pulsteil, einheiten, einfluss: bezug }[teil](T.env(), R);
+      E = T.env(),
+      sp = T.sport(),
+      teil = TEILE.some(x => x[0] === T.ui.ana) ? T.ui.ana : 'ueber',
+      rad = { ueber: (E, R) => kacheln(E, R, 'ride'), puls: pulsteil, einheiten, einfluss: E => bezug(E) };
+    el.innerHTML = kopf(sp, teil, R) + (sp === 'ride' ? rad[teil] : T.ANA[sp])(E, R);
     for (const j of jobs) j(el);
     jobs = [];
   };

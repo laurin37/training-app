@@ -175,9 +175,17 @@ test('Übersicht: Kennzahl führt zum Diagramm, die Woche zum Tag', async () => 
   assert.equal(a.$$('.wbar button').length, 7);
   assert.match(a.$('.wbar .heut').getAttribute('aria-label'), /^Mi 10\.3\.: .*geplant$/);
   assert.equal(a.$$('.kz svg').length, 4);
-  a.klick('.kz[data-z="c-fit"]');
-  assert.deepEqual([a.T.ui.view, a.T.ui.sport], ['fortschritt', 'ride']);
-  assert.ok(a.$('#c-fit'));
+  for (const [z, sport] of [
+    ['c-fit', 'alle'],
+    ['c-form', 'alle'],
+    ['c-ftp', 'ride'],
+    ['c-vol', 'ride']
+  ]) {
+    a.T.go({ view: 'start' });
+    a.klick(`.kz[data-z="${z}"]`);
+    assert.deepEqual([a.T.ui.view, a.T.ui.sport], ['fortschritt', sport]);
+    assert.ok(a.$('#' + z), z);
+  }
 });
 
 test('Kalender: ein Klick irgendwo auf den Tag öffnet ihn, die Einheit darin sich selbst', async () => {
@@ -213,9 +221,65 @@ test('Kalender: ein Klick irgendwo auf den Tag öffnet ihn, die Einheit darin si
   }
 });
 
-test('Analyse: vier Bereiche, Diagramme gezeichnet, Farbtafel zeigt das gewählte Paar', async () => {
-  const a = await welt().oeffne();
+test('Fortschritt und Analyse: zuerst alle Sportarten, dann jede für sich, beide merken sich die Auswahl', async () => {
+  const w = welt();
+  for (const [i, txt] of [
+    'ohne Schmerzen',
+    'tut weh',
+    'schmerzfrei',
+    'Schmerzen',
+    'ohne Schmerzen',
+    'mit Schmerzen',
+    'schmerzfrei'
+  ].entries()) {
+    const date = `2027-0${i < 3 ? 2 : 3}-0${i + 1}`;
+    w.lege('act/lauf' + i, { ...LAUF, date, km: 4 + i / 2, txt });
+    w.lege('act/schw' + i, { ...LAUF, date, sport: 'swim', type: 'Swim', name: 'Bahnen', km: 1 + i / 5 });
+  }
+  const a = await w.oeffne(),
+    gewaehlt = () => a.$('[data-a="sport"][aria-pressed="true"]').textContent,
+    sport = s => a.klick(`[data-a="sport"][data-s="${s}"]`);
+  a.T.go({ view: 'fortschritt' });
+  assert.equal(gewaehlt(), 'Alle');
+  for (const id of ['c-fit', 'c-form', 'c-std', 'c-tage', 'c-beine', 'c-schlaf']) assert.ok(a.$(`#${id} svg`), id);
+  assert.match(a.text(), /Rad \d+\s%, Kraft \d+\s%.*Trainingstage pro Woche/);
+  sport('ride');
+  assert.ok(a.$('#c-vol svg') && a.$('#c-ftp svg'));
+  assert.equal(a.$('#c-fit'), null, 'Fitness gilt für alle Sportarten und steht nur dort');
   a.T.go({ view: 'analyse' });
+  assert.equal(gewaehlt(), 'Rad');
+  sport('alle');
+  assert.match(a.text(), /Trainingstage pro Woche.*geplanten Einheiten gemacht.*Was hängt womit zusammen\?/);
+  assert.equal(a.$('[data-a="anateil"]'), null);
+  assert.ok(a.$('#a-zz svg'));
+  sport('gym');
+  assert.match(a.text(), /Bewegtes Gewicht pro Woche.*Übungen stärker geworden.*Am meisten Sätze.*Wiederholungen/);
+  a.klick('[data-a="uebzeigen"]');
+  assert.deepEqual([a.T.ui.view, a.T.ui.sport], ['fortschritt', 'gym']);
+  assert.ok(a.$('.fig.wide h3').textContent.startsWith(a.T.ui.ex));
+  a.T.go({ view: 'analyse' });
+  sport('run');
+  assert.ok(a.$('#a-lw svg') && a.$('#a-lp svg'));
+  assert.match(a.text(), /Läufe ohne Schmerzen nach \d+ Tagen Pause, mit Schmerzen nach \d+.*Sicherheit/);
+  sport('swim');
+  assert.ok(a.$('#a-st svg'));
+});
+
+test('Analyse und Fortschritt ohne Daten: jede Sportart sagt, was fehlt', async () => {
+  const w = welt();
+  for (const p of Object.keys(w.inhalt())) if (/^(act|plan|trace|day)\//.test(p)) w.weg(p);
+  const a = await w.oeffne();
+  for (const view of ['fortschritt', 'analyse'])
+    for (const sport of ['alle', 'ride', 'gym', 'run', 'swim']) {
+      a.T.go({ view, sport });
+      assert.ok(a.text().length > 60, `${view} ${sport}`);
+      assert.doesNotMatch(a.text(), /undefined|NaN|Infinity|null/, `${view} ${sport}`);
+    }
+});
+
+test('Analyse Rad: vier Bereiche, Diagramme gezeichnet, Farbtafel zeigt das gewählte Paar', async () => {
+  const a = await welt().oeffne();
+  a.T.go({ view: 'analyse', sport: 'ride' });
   assert.ok(a.$$('.kacheln li').length > 6);
   for (const k of a.$$('.kacheln li')) assert.ok(a.T.$('div svg', k), k.textContent);
   for (const [teil, sel] of [

@@ -56,9 +56,14 @@ if (q.ok)
   );
 
 kopf('Auffällige Zusammenhänge (keine Ursachen)');
-const P = B.pairs(E);
-zeile(`${P.all} Paare geprüft, etwa ${P.zufall} Zufallstreffer zu erwarten.`);
-for (const x of P.top) zeile(`- ${B.say(x)} (r ${nf(x.r, 2)}, p ${nf(x.p, 3)}, ${x.n} Tage)`);
+for (const [n, art] of [
+  ['Je Fahrt', B.FAHRT],
+  ['Je Tag, alle Sportarten', B.TAG]
+]) {
+  const P = B.pairs(E, null, art);
+  zeile(`${n}: ${P.all} Paare geprüft, etwa ${P.zufall} Zufallstreffer zu erwarten.`);
+  for (const x of P.top) zeile(`- ${B.say(x)} (r ${nf(x.r, 2)}, p ${nf(x.p, 3)}, ${x.n} Tage)`);
+}
 
 kopf('Letzte Schlüsseleinheiten');
 for (const k of B.key(E).slice(-10))

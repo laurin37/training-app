@@ -92,8 +92,10 @@ test('Überspringen: Das nächste ist dran, im Kalender steht es auch, Rückgän
 });
 
 test('Monat: gemacht und geplant, blättern, ein Tag führt in den Kalender', async () => {
-  const a = await kraft(welt()),
-    tage = art => texte(a, `.kt.${art}`);
+  const a = await kraft(welt());
+  assert.equal(a.$('.kmo'), null, 'die Kraft-Seite ist nur zum Planen und Trainieren da');
+  a.T.go({ view: 'fortschritt', sport: 'gym' });
+  const tage = art => texte(a, `.kt.${art}`);
   assert.match(a.text('.kmo'), /^MoDiMi/);
   assert.deepEqual(tage('ja'), ['1OK 2', '5UK 2', '8OK 1']);
   assert.deepEqual(tage('soll'), ['12UK 1', '15OK 2', '19UK 2', '22OK 1']);
@@ -438,8 +440,8 @@ test('Eintrag nachträglich ändern: Zuordnung zum Plan bleibt, die Reserve nur 
 /* ---------- Rückblick ---------- */
 test('Rückblick: Übung wählen, antippen, Sätze je Muskel, Bestwerte', async () => {
   const a = await kraft(welt());
-  a.klick('[data-a="gauswertung"]');
-  assert.deepEqual([a.T.ui.view, a.T.ui.sport], ['fortschritt', 'gym']);
+  a.T.go({ view: 'fortschritt' });
+  a.klick('[data-a="sport"][data-s="gym"]');
   assert.match(a.text('.kpi'), /Trainings pro Woche2,0.*Geplant pro Woche2,0.*Sätze pro Woche28/);
   const titel = () => a.$('.fig.wide h3').textContent;
   assert.match(titel(), /^Kreuzheben: zuletzt 95 kg × 6$/, 'zuerst eine schwere Übung');

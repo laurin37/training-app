@@ -38,6 +38,7 @@ Gewöhnliche Skripte in fester Reihenfolge (siehe `app/index.html`), jedes in ei
 | `app/js/store.js` | Zustand `T.S`, `T.put`, `T.del`, abgeleitete Listen (`T.acts()`, `T.plans()`, `T.env()`) |
 | `app/js/host.js` | Alles, was mit GitHub zu tun hat: Anmeldung, Automatik, Stand der Übertragung |
 | `season.js`, `views.js`, `day.js`, `puls.js`, `eintragen.js`, `progress.js`, `analyse.js`, `daten.js` | die Ansichten |
+| `analysesport.js` | Analyse für alle Sportarten zusammen, Kraft, Laufen und Schwimmen. Rad und gemeinsame Bausteine (`T.ANA`) stehen in `analyse.js` |
 | `kraftplan.js`, `kraftverlauf.js` | Bereich „Kraft“ mit Plan-Editor, Rückblick unter „Fortschritt“ |
 | `training.js` | laufendes Krafttraining: Sätze abhaken, Pausentimer, wacher Bildschirm, Abschluss |
 | `app/js/app.js` | Navigation, Klicks (`data-a="…"` ruft `T.ACT[…]`), Zeichnen |
@@ -62,9 +63,9 @@ Die Felder der Daten beschreibt `vorlage/CLAUDE.md`. Ändert sich dort etwas, be
 
 ## Häufige Aufgaben
 
-**Neuer Wert in der Tabelle „Was sich verändert hat“:** Eintrag in `B.WERTE` (`app/js/befunde.js`): `k` Kürzel, `n` Name, `u` Einheit, `d` Nachkommastellen, `dir` (1 mehr ist besser, −1 weniger ist besser, 0 neutral), `eq` Unterschied, der noch als gleich gilt, `f` Mittelwert oder Median, `v` Einzelwerte je Fahrt, `puls: 1`, wenn er Puls braucht. `saeule: 1` für Summen je Woche. App (als Kachel mit Verlauf) und `scripts/befunde.mjs` zeigen ihn dann von selbst.
+**Neuer Wert in der Tabelle „Was sich verändert hat“:** Eintrag in `B.WERTE` (`app/js/befunde.js`): `k` Kürzel, `sp` Sportart, unter der er steht (`alle` für jede), `n` Name, `u` Einheit, `d` Nachkommastellen, `dir` (1 mehr ist besser, −1 weniger ist besser, 0 neutral), `eq` Unterschied, der noch als gleich gilt, `f` Mittelwert oder Median, `v` Einzelwerte je Fahrt, `puls: 1`, wenn er Puls braucht. `saeule: 1` für Summen je Woche. App (als Kachel mit Verlauf) und `scripts/befunde.mjs` zeigen ihn dann von selbst.
 
-**Neuer Zusammenhang:** Wert je Fahrt in `B.rides` berechnen (`x` Einfluss, `y` Ergebnis) und in `B.X` oder `B.Y` benennen, mit den Satzteilen für den Klartext und `kurz` für die Farbtafel.
+**Neuer Zusammenhang:** Wert je Fahrt in `B.rides` berechnen (`x` Einfluss, `y` Ergebnis) und in `B.X` oder `B.Y` benennen, je Tag über alle Sportarten in `B.tage` und `B.TAG`, mit den Satzteilen für den Klartext und `kurz` für die Farbtafel.
 
 **Neue Kennzahl je Einheit:** in `TM.analyse` rechnen, in `T.actFull` übernehmen. Bestehende Einheiten haben sie erst nach einem neuen Import. Kommt sie aus dem Puls, gehört sie in `T.HRK`, damit sie nur aus gültigen Abschnitten entsteht.
 
@@ -86,6 +87,7 @@ Die Felder der Daten beschreibt `vorlage/CLAUDE.md`. Ändert sich dort etwas, be
 - Deutsch, per Du, kurze Sätze, keine Fachwörter aus der Programmierung. Zahlen mit `T.nf` (Komma), Dauer mit `T.hm` und `T.hh`.
 - Schrift ab 13 px, Bedienelemente ab 44 px Höhe, kein seitliches Scrollen ab 360 px Breite.
 - Farben nur über die Variablen in `app.css`, sie gelten für hell und dunkel. Jede Sportart hat ihre feste Farbe. Nie Farbe allein: immer Symbol oder Text dazu.
+- **Erst alle Sportarten, dann jede für sich.** „Fortschritt“ und „Analyse“ beginnen mit „Alle“ und zeigen dort, was für jede Sportart wichtig ist. Tieferes steht bei der Sportart. Der Bereich „Kraft“ ist nur zum Planen und Trainieren da, ohne Auswertung.
 - **Bild vor Text.** Der Befund steht in der Überschrift, darunter höchstens eine Zeile mit der Zahl der Messungen, dann das Diagramm. Erklärung und Tabelle kommen zugeklappt unter „Details“ (`T.fig` mit `info` und `tab`).
 - Diagramme haben eine Achse je Bild, einen Hinweis beim Antippen und eine Tabelle unter „Details“.
 - Text aus Daten immer durch `T.esc`.
