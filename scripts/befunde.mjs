@@ -168,7 +168,7 @@ for (let i = 13; i >= 0; i--) {
       l
         .map(
           y =>
-            `${y.name} ${T.hm(y.sec)}${y.np ? ` NP ${y.np} W` : ''}${y.tss ? ` ${y.tss} TSS` : ''}${y.hr ? ` Puls ${y.hr} (${y.hrq} % gewertet)` : ''}${y.sport === 'gym' && y.sets ? ` ${y.sets} Sätze${y.leicht ? ', leicht' : ''}${y.rpe ? `, Anstrengung ${y.rpe}/10` : ''}` : ''}${y.sport === 'gym' && y.txt ? ` „${y.txt.replace(/\s+/g, ' ')}“` : ''}`
+            `${y.name} ${T.hm(y.sec)}${y.np ? ` NP ${y.np} W` : ''}${y.tss ? ` ${y.tss} TSS` : ''}${y.hr ? ` Puls ${y.hr} (${y.hrq} % gewertet)` : ''}${y.dec != null ? ` Entkopplung ${nf(y.dec, 1)} %` : ''}${y.sport === 'gym' && y.sets ? ` ${y.sets} Sätze${y.leicht ? ', leicht' : ''}${y.rpe ? `, Anstrengung ${y.rpe}/10` : ''}` : ''}${y.sport === 'gym' && y.txt ? ` „${y.txt.replace(/\s+/g, ' ')}“` : ''}`
         )
         .join(' + '),
     l = [];

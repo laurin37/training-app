@@ -282,7 +282,8 @@
     return { t: `${h.label ? h.label + ' ' : ''}${hm2(h.dur)} @ ${pc(h)}`, r: h.rpm };
   };
   // Blöcke aus Plan und Fahrt nebeneinander
-  T.ivTable = function (p, a) {
+  // mehr: weitere Spalten je Block [[Kopf, Werte]]. Ohne Überschrift, wenn sie schon darüber steht
+  T.ivTable = function (p, a, mehr) {
     const q0 = p && T.planOf(p),
       pi = q0 ? q0.iv : [],
       q = pi.length ? q0 : null,
@@ -306,12 +307,13 @@
               y ? T.ms(y[1]) : '–',
               y && y[4] ? { html: `${nf(y[5])} → ${nf(y[6])}${drop <= -10 ? ' <b style="color:var(--warn)">fällt</b>' : ''}` } : '–',
               y && y[3] ? nf(y[3]) : '–',
-              y && y[7] != null ? nf(y[7]) + ' kJ' : '–'
+              y && y[7] != null ? nf(y[7]) + ' kJ' : '–',
+              ...(mehr || []).map(m => m[1][i] || '–')
             ]
           : [nm && nm.r ? nm.r : '–'])
       ]);
     }
-    return `<div style="margin-top:16px"><h4 style="margin:0 0 4px;font-size:16px">Belastungsblöcke</h4>${T.table(['', ...(q ? ['Vorgabe', 'Ø Soll'] : []), ...(a ? ['Ø Ist', 'Dauer', 'Kadenz', 'Puls', 'Arbeit davor'] : ['Kadenz'])], rows, 'nw')}${a && q && !same ? `<p class="muted sm" style="margin-top:6px">Geplant waren ${pi.length} Blöcke, gefahren ${ai.length}.</p>` : ''}${a && ai.some(x => x[5]) ? '<p class="muted sm" style="margin-top:6px">Kadenz: erstes Viertel → letztes Viertel des Blocks.</p>' : ''}</div>`;
+    return `<div${mehr ? '' : ' style="margin-top:16px"'}>${mehr ? '' : '<h4 style="margin:0 0 4px;font-size:16px">Belastungsblöcke</h4>'}${T.table(['', ...(q ? ['Vorgabe', 'Ø Soll'] : []), ...(a ? ['Ø Ist', 'Dauer', 'Kadenz', 'Puls', 'Arbeit davor', ...(mehr || []).map(m => m[0])] : ['Kadenz'])], rows, 'nw')}${a && q && !same ? `<p class="muted sm" style="margin-top:6px">Geplant waren ${pi.length} Blöcke, gefahren ${ai.length}.</p>` : ''}${a && ai.some(x => x[5]) ? '<p class="muted sm" style="margin-top:6px">Kadenz: erstes Viertel → letztes Viertel des Blocks.</p>' : ''}</div>`;
   };
 
   /* ---------- Tag ---------- */
@@ -380,7 +382,7 @@
     ['', ...(p ? [has ? 'Soll' : 'Plan'] : []), ...(has ? ['Ist'] : [])],
     rows.filter(r => (p && r[1]) || (has && r[2])).map(r => [r[0], ...(p ? [r[1] || '–'] : []), ...(has ? [r[2] || '–'] : [])])
   )}</div>
-  ${sp === 'ride' ? T.ivTable(p, has ? main : null) : ''}
+  ${has ? (sp === 'gym' ? '' : `<div class="einzel" data-einzel="${i}"></div>`) : sp === 'ride' ? T.ivTable(p, null) : ''}
   ${main && main.ex ? `<div style="margin-top:16px">${T.gymSaetze(main, true)}</div>` : ''}${sp === 'gym' && st === 'planned' ? T.gymGeplant(p) : ''}
   ${main && main.txt ? `<p class="muted" style="margin-top:12px">Notiz zur Aufzeichnung: ${T.br(main.txt)}</p>` : ''}
   ${acts
@@ -464,6 +466,8 @@
           T.ridePlot(box, p, a, tr);
           if (pb) T.pulsBox(pb, a, tr);
         } else if (!p) box.remove();
+        const ez = T.$(`[data-einzel="${i}"]`, el);
+        if (ez) T.einzelBox(ez, p, a, tr);
       }
     });
     if (T.ui.focus) {

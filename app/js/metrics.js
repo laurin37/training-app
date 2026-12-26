@@ -247,17 +247,24 @@
   /* Pulswerte nur aus gültigen Abschnitten. Rechnet auf dem gespeicherten Verlauf (trace.h: Rohpuls alle 5 s),
    damit eine Markierung ohne neuen Import wirkt. */
   M.HD = 5;
-  M.hrStats = function (tr, ranges, o) {
+  // Verlauf im Raster des Pulses: h Rohpuls, ok gültige Stellen, dazu Leistung, Kadenz und Tempo (null, wenn nicht gemessen)
+  M.spur = function (tr, ranges, ref) {
     const h = tr && tr.h,
-      S = M.HD,
-      ref = Object.assign({}, M.REF, o.ref || {});
+      S = M.HD;
     if (!h || !h.length) return null;
     const n = h.length,
       ok = new Uint8Array(n),
-      w = tr.w ? h.map((_, i) => tr.w[Math.min(tr.w.length - 1, Math.floor(((i + 0.5) * S) / tr.dt))] || 0) : null,
-      cad = tr.cad ? h.map((_, i) => tr.cad[Math.min(tr.cad.length - 1, Math.floor(((i + 0.5) * S) / tr.dt))] || 0) : null;
+      reihe = a => (a ? h.map((_, i) => a[Math.min(a.length - 1, Math.floor(((i + 0.5) * S) / tr.dt))] || 0) : null);
     for (const [a, b] of ranges || [])
       for (let i = Math.round(a / S); i < Math.min(n, Math.ceil(b / S)); i++) if (h[i] >= 45 && h[i] <= ref.max + 8) ok[i] = 1;
+    return { n, h, ok, w: reihe(tr.w), cad: reihe(tr.cad), v: reihe(tr.v) };
+  };
+  M.hrStats = function (tr, ranges, o) {
+    const S = M.HD,
+      ref = Object.assign({}, M.REF, o.ref || {}),
+      sp = M.spur(tr, ranges, ref);
+    if (!sp) return null;
+    const { n, h, ok, w, cad } = sp;
     const r = {};
     let v = 0,
       s = 0,
@@ -321,21 +328,27 @@
   };
   // Entkopplung: Watt je Schlag, erste gegen zweite Hälfte des gleichmäßigen Grundlagenteils
   M.decouple = function (w, h, ok, p, ftp, S) {
+    const r = M.entkopplung(w, h, ok, p, { lo: 0.5 * ftp, hi: 0.8 * ftp, hart: 0.84 * ftp }, S);
+    return r.dec != null && !r.grob ? { dec: r.dec, min: r.min } : null;
+  };
+  // Dasselbe mit Zwischenwerten und Begründung. w: Leistung oder Tempo, g: lo und hi Grenzen für gleichmäßig, hart: ab hier endet der
+  // Grundlagenteil. grob: zu kurz oder zu wenig Puls für die Statistik, als Anhaltspunkt aber brauchbar. grund: warum es nicht geht
+  M.entkopplung = function (w, h, ok, p, g, S) {
     let end = w.length - 300 / S;
-    for (let i = 900 / S, k = 0; i < end; i++) {
-      k = p[i] > 0.84 * ftp ? k + 1 : 0;
+    for (let i = 900 / S, k = 0; g.hart && i < end; i++) {
+      k = p[i] > g.hart ? k + 1 : 0;
       if (k > 90 / S) {
         end = i - Math.round(150 / S);
         break;
       }
     }
     const st = 600 / S;
-    if ((end - st) * S < 3300) return null;
+    if ((end - st) * S < 1800) return { grund: 'kurz' };
     const idx = [];
-    for (let i = st; i < end; i++) if (p[i] > 0.5 * ftp && p[i] < 0.8 * ftp) idx.push(i);
-    if (idx.length < 0.8 * (end - st)) return null;
+    for (let i = st; i < end; i++) if (p[i] > g.lo && p[i] < g.hi) idx.push(i);
+    if (idx.length < 0.8 * (end - st)) return { grund: 'ungleich' };
     const half = idx.length >> 1,
-      ef = (a, b) => {
+      teil = (a, b) => {
         let x = 0,
           y = 0,
           k = 0;
@@ -347,11 +360,21 @@
             k++;
           }
         }
-        return k >= 0.8 * (b - a) ? x / y : null;
+        return { ef: x / y, w: x / k, hr: y / k, q: k / (b - a) };
       },
-      a = ef(0, half),
-      b = ef(half, idx.length);
-    return a && b ? { dec: +(((a - b) / a) * 100).toFixed(1), min: Math.round(((end - st) * S) / 60) } : null;
+      a = teil(0, half),
+      b = teil(half, idx.length),
+      q = Math.min(a.q, b.q);
+    if (q < 0.5) return { grund: 'puls' };
+    return {
+      dec: +(((a.ef - b.ef) / a.ef) * 100).toFixed(1),
+      min: Math.round(((end - st) * S) / 60),
+      grob: q < 0.8 ? 'puls' : (end - st) * S < 3300 ? 'kurz' : '',
+      a,
+      b,
+      idx,
+      half
+    };
   };
   // Gleichmäßige 5-Minuten-Stücke mit gültigem Puls: [Minute, W, Puls, Kadenz]. Grundlage für „Puls zu Leistung“.
   // Lockere Stücke in den 10 Minuten nach harten Teilen fehlen, weil der Puls dort noch oben ist.

@@ -9,6 +9,7 @@ export const TM = globalThis.TM;
 export const T = require('../../app/js/model.js');
 require('../../app/js/kraft.js');
 require('../../app/js/befunde.js');
+require('../../app/js/einzel.js');
 export const GH = require('../../app/js/gh.js');
 export const D = T.D;
 export const K = T.K;

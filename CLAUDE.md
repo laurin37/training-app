@@ -21,7 +21,7 @@ npm run format    Prettier, Einstellungen in .prettierrc.json
 
 Der lokale Server ahmt die GitHub-Schnittstelle nach (`scripts/lib/ghlokal.mjs`) und schreibt in den gewählten Ordner. Mit `node scripts/dev.mjs <ordner>` nimmt er einen anderen, zum Ausprobieren am besten eine Kopie.
 
-Ein Push auf `main` testet und stellt die App bereit (`.github/workflows/seite.yml`). Pull Requests laufen durch dieselben Tests, online geht die App erst nach dem Zusammenführen. Änderungen an `scripts/` und `app/js/{metrics,model,kraft,befunde}.js` wirken sofort auch auf den Abgleich, weil der Workflow im Daten-Repository dieses Repository auscheckt.
+Ein Push auf `main` testet und stellt die App bereit (`.github/workflows/seite.yml`). Pull Requests laufen durch dieselben Tests, online geht die App erst nach dem Zusammenführen. Änderungen an `scripts/` und `app/js/{metrics,model,kraft,befunde,einzel}.js` wirken sofort auch auf den Abgleich, weil der Workflow im Daten-Repository dieses Repository auscheckt.
 
 ## Aufbau
 
@@ -33,6 +33,7 @@ Gewöhnliche Skripte in fester Reihenfolge (siehe `app/index.html`), jedes in ei
 | `app/js/model.js` (`T`) | Datenmodell: Einheit aus Rohdaten (`actFull`, `actPuls`), Zuordnung Plan zu Einheit, Fitness und Form, Text für Intervals.icu |
 | `app/js/kraft.js` (`T.K`) | Krafttraining ohne Oberfläche: Übungen und Muskeln, Trainingspläne lesen, Verlauf, Vorschlag fürs nächste Mal, Bestwerte, Vorlagen |
 | `app/js/befunde.js` (`T.B`) | Statistik für die Analyse, ohne Oberfläche |
+| `app/js/einzel.js` (`T.Z`) | Analyse einer einzelnen Einheit ohne Oberfläche: Entkopplung mit Begründung, Blöcke, Runden, ähnliche Einheiten. Gezeichnet wird sie in `einzelbild.js` unter der Einheit |
 | `app/js/util.js` | Text, Symbole, Diagramme (`timeChart`, `weekBars`, `dotChart`, `spark`) und ihr Rahmen (`fig`, `mehr`), Tabellen, Hinweise, Zahlenfelder (`zahlFeld`, `feldZahl`) |
 | `app/js/gh.js` (`GH`) | Speicher über die GitHub-Schnittstelle: lesen, zusammenführen, Zwischenspeicher, ein Commit je Schub (10 s nach der letzten Änderung, spätestens nach 60 s, beim Verlassen der App sofort) |
 | `app/js/store.js` | Zustand `T.S`, `T.put`, `T.del`, abgeleitete Listen (`T.acts()`, `T.plans()`, `T.env()`) |
