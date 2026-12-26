@@ -1792,6 +1792,20 @@ dialog .in {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.einzel {
+  display: grid;
+  gap: 30px;
+  margin-top: 30px;
+}
+.einzel:empty {
+  display: none;
+}
+.einzel .seg {
+  margin: 6px 0;
+}
+.einzel .seg button {
+  min-height: 44px;
+}
 .lnk {
   border: 0;
   background: none;
@@ -2888,11 +2902,13 @@ body:has(#laeuft:not([hidden], .pause)) main {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
-  .ana .seg {
+  .ana .seg,
+  .einzel .seg {
     display: flex;
     width: 100%;
   }
-  .ana .seg button {
+  .ana .seg button,
+  .einzel .seg button {
     flex: 1 1 auto;
     padding: 0 6px;
     min-height: 44px;
