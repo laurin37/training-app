@@ -76,10 +76,11 @@
     analyse: () => T.viewAna(main),
     daten: () => T.viewData(main)
   };
+  // Beim Tippen nicht neu zeichnen. Ein Klick im Tages-Check ist dagegen schon gespeichert und hält nichts auf
   const busy = () => {
     if (T.hold) return true;
     const a = document.activeElement;
-    return a && main.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+    return a && main.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !(a.type === 'radio' && a.closest('[data-check]'));
   };
   let raf = 0,
     late = false,
@@ -104,7 +105,9 @@
       fk =
         foc && foc.dataset && foc.dataset.a
           ? `[data-a="${foc.dataset.a}"]${foc.dataset.id ? `[data-id="${CSS.escape(foc.dataset.id)}"]` : ''}${foc.dataset.d ? `[data-d="${foc.dataset.d}"]` : ''}${foc.dataset.n != null ? `[data-n="${foc.dataset.n}"]` : ''}${foc.dataset.m ? `[data-m="${foc.dataset.m}"]` : ''}`
-          : null,
+          : foc && foc.type === 'radio'
+            ? `input[name="${foc.name}"][value="${foc.value}"]`
+            : null,
       y = window.scrollY;
     T.untip();
     T.dropCharts(main);
@@ -149,7 +152,8 @@
       if (late && !busy()) render(false);
     }, 150)
   );
-  const seite = (t, x) => `<section class="band"><h1>${t}</h1><p class="muted" style="margin-top:10px;max-width:62ch">${x}</p></section>`;
+  const seite = (t, x, mehr = '') =>
+    `<section class="band"><h1>${t}</h1><p class="muted" style="margin-top:10px;max-width:62ch">${x}</p>${mehr}</section>`;
   const state = () =>
     S.state === 'login'
       ? T.host.login()
@@ -159,10 +163,16 @@
             esc(S.sync.msg || S.login || 'Prüfe die Internetverbindung und lade die Seite neu.')
           )
         : S.state === 'empty'
-          ? seite(
-              'Hier ist noch kein Training',
-              'Im Daten-Repository fehlt die Datei config/main.json. Wie du anfängst, steht in der README der App.'
-            )
+          ? !S.db.lesbar('config/main')
+            ? seite(
+                'Deine Einstellungen sind beschädigt',
+                'Die Datei config/main.json auf GitHub ist nicht lesbar. Deine Daten sind noch da. Lass Claude die Datei reparieren oder hole auf GitHub den Stand davor zurück.'
+              )
+            : seite(
+                'Hier ist noch kein Training',
+                'Im Daten-Repository fehlt die Datei config/main.json. Wie du anfängst, steht in der README der App.',
+                '<div class="row" style="margin-top:18px"><button type="button" class="btn" data-a="einspielen">Sicherung einspielen</button></div>'
+              )
           : seite(
               'Lade dein Training …',
               S.state === 'slow'
@@ -310,11 +320,16 @@
       T.moveTo(id, d);
     } else if (f.id === 'f-test') T.saveTest();
     else if (f.id === 'f-cfg') {
-      const g = k => parseFloat(T.$('#v-' + k).value.replace(',', '.')),
-        o = {};
-      if (g('kg') > 30) o.kg = g('kg');
-      if (g('hf') > 100) o.hfMax = g('hf');
-      if (g('lt') > 90) o.lthr = g('lt');
+      const o = {};
+      let falsch = false;
+      for (const [k, id] of Object.entries({ kg: 'kg', hfMax: 'hf', lthr: 'lt' })) {
+        const e = T.$('#v-' + id),
+          v = T.feldZahl(e);
+        if (Number.isNaN(v)) falsch = true;
+        else if (v && e.value !== e.defaultValue) o[k] = v; // Unberührtes kann inzwischen woanders geändert sein
+      }
+      if (falsch) return;
+      if (!Object.keys(o).length) return T.toast('Nichts geändert');
       T.put('config', 'main', Object.assign({}, S.cfg, o))
         .then(() => T.toast('Gespeichert'))
         .catch(() => {});
@@ -324,14 +339,17 @@
   document.addEventListener('change', e => {
     const x = e.target,
       f = x.closest('[data-check]');
-    if (f) return T.saveCheck(f);
+    if (f) return T.saveCheck(f, x);
     if (x.id === 'mv-date') return T.moveWarn();
     if (x.dataset.aChange === 'ex') return go({ ex: x.value }, true);
   });
   document.addEventListener('input', e => {
     const x = e.target,
       f = x.closest('[data-check]');
-    if (f && x.type !== 'radio') return T.saveCheck(f);
+    if (f && x.type !== 'radio') {
+      getippt = Date.now();
+      return T.saveCheck(f, x);
+    }
     if (x.id === 't-best' || x.id === 't-cp') T.testOut();
   });
   document.addEventListener('keydown', e => {
@@ -386,15 +404,35 @@
     clear();
   });
 
+  /* ---------- Tageswechsel ---------- */
+  // „Tages-Check für heute“ gehört nach Mitternacht zu einem anderen Tag. Blieb die App über Nacht offen, wird er neu gezeichnet,
+  // bevor eine Eingabe noch beim Vortag landet. Wer um Mitternacht gerade tippt, schreibt erst zu Ende.
+  let day = D.today(),
+    getippt = 0; // letzte getippte Eingabe im Tages-Check
+  const tagNeu = () => {
+    const t = D.today(),
+      a = document.activeElement;
+    if (t === day || Date.now() - getippt < 12e4) return;
+    if (T.ui.date === day) T.ui.date = t;
+    day = t;
+    if (a && a.closest('[data-check]')) a.blur(); // dort ist alles schon gespeichert, der Cursor hält nichts auf
+    render(false);
+  };
+  setInterval(tagNeu, 6e4);
+  addEventListener('focus', tagNeu);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) tagNeu();
+  });
+  for (const art of ['pointerdown', 'keydown'])
+    document.addEventListener(
+      art,
+      e => {
+        if (e.target.closest && e.target.closest('[data-check]')) tagNeu();
+      },
+      true
+    );
+
   /* ---------- Start ---------- */
-  let day = D.today();
-  setInterval(() => {
-    if (D.today() !== day) {
-      if (T.ui.date === day) T.ui.date = D.today();
-      day = D.today();
-      T.refresh();
-    }
-  }, 6e4);
   if (location.hash.length > 1) read();
   nav();
   T.chips();

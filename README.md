@@ -34,15 +34,19 @@ Nichts. GitHub Pages ist für öffentliche Repositories frei. Der Abgleich läuf
 
 Fertige Einheiten holt die App über Intervals.icu, nicht über Strava. Strava erlaubt Programmen nur eine kurze Zwischenspeicherung und keine Nutzung der Daten mit KI. Was nur über Strava zu Intervals.icu kommt, gibt Intervals.icu deshalb nicht weiter. Die App zeigt solche Tage an, die Einheit lässt sich von Hand eintragen. Das gilt auch für Krafttraining.
 
+- **Doch noch aufgezeichnet:** Kommt zu einer von Hand eingetragenen Fahrt später die Aufzeichnung an, ersetzt sie den Eintrag. Titel und Notiz bleiben erhalten. Krafttraining bleibt, wie du es eingetragen hast.
+- **Löschen:** Lösche Einheiten immer in Intervals.icu, sonst holt der Abgleich sie wieder. Ist eine noch keine fünf Tage alt, verschwindet sie danach in ein bis zwei Stunden auch hier. Hast du ihren Puls geprüft, bleibt sie, bis du sie auch in der App löschst. Ältere löscht Claude auf Zuruf im Daten-Repository.
+- **Sicherung:** Jeder frühere Stand steht im Verlauf auf GitHub. Zusätzlich lädst du unter „Daten“ alles als eine Datei herunter. „Sicherung einspielen“ ergänzt nur, was fehlt, und überschreibt nichts. In einem leeren Daten-Repository bietet die App das gleich auf der Startseite an.
+
 ## Entwickeln
 
 Node.js ab Version 22, sonst nichts. Kein Bauschritt, keine Abhängigkeiten.
 
 ```
 npm start         App unter http://localhost:4173, mit ../training-daten oder Beispieldaten
-npm test          Tests für Kennzahlen, Speicher, Abgleich und Prüfung
+npm test          Tests für Kennzahlen, Speicher, Abgleich, Prüfung und Oberfläche
 npm run format    Code einheitlich formatieren (Prettier)
-npm run pruefen   Pläne in ../training-daten prüfen
+npm run pruefen   Pläne in ../training-daten prüfen und mit main vergleichen
 npm run befunde   Auswertungen aus ../training-daten als Text
 npm run abgleich  Abgleich von Hand (braucht INTERVALS_KEY in der Umgebung)
 ```
@@ -56,6 +60,6 @@ Ein Push auf `main` testet die App und stellt sie bereit. Wie der Code aufgebaut
 **Unterwegs und auf weiteren Geräten:** [claude.ai/code](https://claude.ai/code) oder der Code-Tab der Claude-App mit „Cloud“, dann das Repository wählen. Dafür muss die [Claude GitHub App](https://github.com/apps/claude/installations/new) Zugriff auf beide Repositories haben.
 
 - In `training-app` lädt eine Cloud-Sitzung einen eigenen Zweig hoch. Pull Request ansehen, Tests abwarten, zusammenführen, danach geht die neue Fassung online.
-- In `training-daten` prüft der Workflow „Übernehmen“ den Zweig und führt ihn selbst zusammen.
+- In `training-daten` prüft der Workflow „Übernehmen“ den Zweig und führt ihn selbst zusammen. Fehlen darin mehr als drei Einheiten oder Tages-Checks oder ist geprüfter Puls verändert, bleibt `main`, wie es ist. War das Absicht, führst du den Zweig auf GitHub mit einem Pull Request selbst zusammen.
 
 Schrift: Overpass, SIL Open Font License (`app/fonts/OFL.txt`).

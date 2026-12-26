@@ -173,7 +173,7 @@
   const zahlen = () => {
     const o = T.actPuls(P.a, P.tr, P.r, S.cfg, 1);
     return [
-      `${o.hrq} % gewertet`,
+      `${nf(o.hrq)} % gewertet`,
       o.hr ? `Ø ${o.hr}, höchstens ${o.hrMax} bpm` : '',
       o.hr150 ? `Puls bei 150 W: ${nf(o.hr150)}` : '',
       o.dec != null ? `Entkopplung ${nf(o.dec, 1)} %` : ''
@@ -198,7 +198,7 @@
     }
     const is = S.owner !== false;
     if (T.ui.puls !== a.id || !is) {
-      el.innerHTML = `<p class="row pulsz"><span class="muted">Puls: ${a.hrq} % gewertet, ${a.hrBy ? 'von dir geprüft' : 'Vorschlag der App'}</span>${is ? `<button type="button" class="btn q" data-a="puls" data-id="${esc(a.id)}">${a.hrBy ? 'Ändern' : 'Puls prüfen'}</button>` : ''}</p>`;
+      el.innerHTML = `<p class="row pulsz"><span class="muted">Puls: ${nf(a.hrq)} % gewertet, ${a.hrBy ? 'von dir geprüft' : 'Vorschlag der App'}</span>${is ? `<button type="button" class="btn q" data-a="puls" data-id="${esc(a.id)}">${a.hrBy ? 'Ändern' : 'Puls prüfen'}</button>` : ''}</p>`;
       return;
     }
     if (P.id !== a.id) {

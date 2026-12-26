@@ -1,6 +1,6 @@
 // Austausch mit Intervals.icu gegen einen nachgebauten Dienst
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -11,7 +11,8 @@ import { beispiel, strom } from './beispiel.mjs';
 const HEUTE = '2026-12-25',
   JETZT = new Date('2026-12-25T10:00:00Z'),
   I = {};
-const leer = () => Object.assign(I, { ev: new Map(), n: 9000, akt: [], stroeme: {}, down: 0, rufe: [], uidOk: true, schlecht: null });
+const leer = () =>
+  Object.assign(I, { ev: new Map(), n: 9000, akt: [], stroeme: {}, down: 0, stromDown: 0, rufe: [], uidOk: true, schlecht: null });
 let server, api;
 before(async () => {
   server = createServer(async (q, a) => {
@@ -37,6 +38,7 @@ before(async () => {
         I.akt.filter(x => x.start_date_local.slice(0, 10) >= u.searchParams.get('oldest'))
       );
     const s = p.match(/^\/activity\/(\w+)\/streams\.json$/);
+    if (s && I.stromDown) return zurueck(I.stromDown, { error: 'x' });
     if (s) return I.stroeme[s[1]] ? zurueck(200, I.stroeme[s[1]]) : zurueck(404, { error: 'none' });
     if (m === 'GET' && p === '/events')
       return zurueck(
@@ -282,18 +284,214 @@ test('Fertige Einheiten: holen, zuordnen, nicht doppeln, umbenennen, löschen', 
   assert.equal(o.act.get('i3').name, 'Umbenannt');
   assert.deepEqual(o.act.get('i3').hrOk, [[0, 1800]], 'Pulsprüfung bleibt');
   assert.deepEqual((await lauf(dir)).geaendert, []);
-  I.akt.shift();
+});
+
+/* ---------- Beim Import geht nichts verloren ---------- */
+const spaeter = min => ({ jetzt: new Date(+JETZT + min * 6e4) }),
+  VERLAUF = strom('- 40m 65% 88rpm', 230),
+  SEK = VERLAUF.time.length;
+// Eine Fahrt, wie Intervals.icu sie meldet
+const fahrt = (id, tag, o = {}) => ({
+  id,
+  type: 'VirtualRide',
+  name: 'Fahrt ' + id,
+  start_date_local: `${tag}T17:00:00`,
+  moving_time: SEK,
+  trainer: true,
+  source: 'MYWHOOSH',
+  ...o
+});
+// Ordner ohne eigene Einheiten der letzten Wochen, damit nur zählt, was der Test anlegt
+function ordner(...liste) {
+  leer();
+  const dir = beispiel({ t: HEUTE }),
+    o = new Ordner(dir);
+  for (const a of o.acts()) if (a.date > D.add(HEUTE, -60)) o.loesch('act', a.id);
+  for (const x of liste) I.stroeme[x.id] = kanaele(VERLAUF);
+  I.akt = liste;
+  return dir;
+}
+// Puls von Hand prüfen, wie es die App macht
+function geprueft(dir, id, abschnitte = [[60, 1200]]) {
+  const o = new Ordner(dir),
+    a = T.actPuls(o.act.get(id), o.lies('trace', id), abschnitte, o.cfg, 1);
+  o.schreib('act', id, a);
+  return a;
+}
+const ohnePuls = s => kanaele(s).filter(k => k.type !== 'heartrate');
+
+test('Selbst geprüfter Puls übersteht jeden neuen Import', async () => {
+  const dir = ordner(fahrt('i1', '2026-12-24')),
+    lies = () => new Ordner(dir).act.get('i1');
   await lauf(dir);
-  o = new Ordner(dir);
-  assert.equal(o.act.has('i3'), false);
-  assert.ok(o.act.has('777'));
-  assert.equal(o.lies('trace', 'i3'), null);
+  const a = geprueft(dir, 'i1'),
+    verlauf = new Ordner(dir).lies('trace', 'i1');
+  I.akt[0].moving_time = SEK - 60; // dort bearbeitet, deshalb wird neu geholt
+  for (const [was, stoerung] of [
+    ['Verlauf nicht erreichbar', () => (I.stromDown = 500)],
+    ['Verlauf gibt es nicht mehr', () => ((I.stromDown = 0), (I.stroeme.i1 = null))],
+    ['Verlauf ist leer', () => (I.stroeme.i1 = [])],
+    ['Verlauf kommt ohne Puls', () => (I.stroeme.i1 = ohnePuls(VERLAUF))]
+  ]) {
+    stoerung();
+    await lauf(dir);
+    assert.deepEqual(lies(), a, was);
+    assert.deepEqual(new Ordner(dir).lies('trace', 'i1'), verlauf, was);
+  }
+  I.akt[0].name = 'Neuer Name';
+  await lauf(dir);
+  assert.deepEqual(lies(), { ...a, name: 'Neuer Name' });
+  I.stroeme.i1 = kanaele(VERLAUF);
+  await lauf(dir);
+  assert.equal(lies().sec, SEK - 60, 'mit vollständigem Verlauf kommt die Änderung an');
+  assert.deepEqual([lies().hrOk, lies().hrBy, lies().hr], [a.hrOk, 1, a.hr]);
+});
+test('Ohne Verlauf angelegt, beim nächsten Lauf vollständig', async () => {
+  const dir = ordner(fahrt('i1', '2026-12-24'));
+  I.stromDown = 500;
+  const r = await lauf(dir);
+  assert.equal(new Ordner(dir).act.get('i1').part, 1);
+  assert.match(r.status.einheitenMsg, /1 ohne Verlauf/);
+  I.stromDown = 0;
+  await lauf(dir);
+  const a = new Ordner(dir).act.get('i1');
+  assert.equal(a.part, undefined);
+  assert.ok(a.np > 100);
+});
+test('Unlesbare Einheit oder unlesbares Archiv: nichts wird darüber gespeichert', async () => {
+  const dir = ordner(fahrt('i1', '2026-12-24'), fahrt('i2', '2026-12-23')),
+    kaputt = '{"date": "2026-12-24", "hrBy": 1, <<<<<<< HEAD';
+  writeFileSync(join(dir, 'act', 'i1.json'), kaputt);
+  await lauf(dir);
+  assert.equal(readFileSync(join(dir, 'act', 'i1.json'), 'utf8'), kaputt);
+  assert.ok(new Ordner(dir).act.has('i2'));
+  mkdirSync(join(dir, 'arch'), { recursive: true });
+  writeFileSync(join(dir, 'arch', 'acts-2026.json'), '{"items": [');
+  I.akt.push(fahrt('i4', '2026-12-10'));
+  const r = await lauf(dir);
+  assert.equal(new Ordner(dir).act.has('i4'), false);
+  assert.match(r.status.einheitenMsg, /arch\/acts-2026\.json repariert/);
+});
+test('Verspätete Einheiten kommen noch, auch nach langer Pause', async () => {
+  const neu = fahrt('i9', '2026-12-24'),
+    dir = ordner(neu, fahrt('i5', '2026-12-05'), fahrt('i2', '2026-10-20')),
+    da = () => [...new Ordner(dir).act.keys()].filter(x => /^i\d/.test(x)).sort();
+  I.akt = [neu];
+  await lauf(dir);
+  I.akt = [neu, fahrt('i5', '2026-12-05'), fahrt('i2', '2026-10-20')]; // zwei tauchen erst jetzt auf
+  await lauf(dir);
+  assert.deepEqual(da(), ['i5', 'i9'], 'jeder Lauf schaut 30 Tage zurück');
+  await lauf(dir, { voll: true });
+  assert.deepEqual(da(), ['i2', 'i5', 'i9'], 'voll schaut 90 Tage zurück');
+  const d2 = ordner(fahrt('i7', '2026-11-12'));
+  new Ordner(d2).schreib('act', 'i3', { date: '2026-11-01', start: '17:00', sport: 'ride', name: 'Letzte vor der Pause', sec: 3600 });
+  I.akt.push(fahrt('i3', '2026-11-01', { moving_time: 3600 }));
+  await lauf(d2);
+  assert.ok(new Ordner(d2).act.has('i7'), 'nach acht Wochen Pause ist die Lücke geschlossen');
+});
+test('Dort gelöscht: verschwindet hier erst nach einer Weile, bei Störungen nie', async () => {
+  const alle = [1, 2, 3, 4, 5].map(n => fahrt('i' + n, D.add(HEUTE, -n + 1))),
+    dir = ordner(...alle),
+    da = () => [...new Ordner(dir).act.keys()].filter(x => /^i\d/.test(x)).length;
+  await lauf(dir);
+  assert.equal(da(), 5);
+  I.akt = []; // leere Antwort
+  for (const min of [0, 60, 120]) await lauf(dir, spaeter(min));
+  assert.equal(da(), 5, 'leere Liste');
+  I.akt = alle.slice(4); // vier fehlen
+  await lauf(dir, spaeter(180));
+  const viele = await lauf(dir, spaeter(240));
+  assert.equal(da(), 5, 'zu viele auf einmal');
+  assert.match(viele.status.einheitenMsg, /bleibt aber hier, bis du es im Kalender löschst: „Fahrt i1“/);
+  I.akt = [...alle];
+  assert.equal((await lauf(dir, spaeter(300))).status.vermisst, undefined);
+  I.akt[1] = { id: 'i2', start_date_local: alle[1].start_date_local, source: 'STRAVA', _note: 'x' }; // nur noch als Platzhalter
+  I.akt.splice(0, 1); // i1 wirklich gelöscht
+  await lauf(dir, spaeter(360));
+  assert.equal(da(), 5, 'beim ersten Mal noch nicht');
+  await lauf(dir, spaeter(365));
+  assert.equal(da(), 5, 'auch nicht kurz danach');
+  const r = await lauf(dir, spaeter(420)),
+    o = new Ordner(dir);
+  assert.deepEqual([o.act.has('i1'), o.lies('trace', 'i1'), da()], [false, null, 4]);
+  assert.match(r.status.einheitenMsg, /Gelöscht, weil es sie in Intervals\.icu nicht mehr gibt: „Fahrt i1“ vom Fr 25\.12\.$/);
+  await lauf(dir, spaeter(480));
+  assert.deepEqual((await lauf(dir, spaeter(540))).geaendert, [], 'danach Ruhe');
+});
+test('Dort gelöscht, aber Puls selbst geprüft: bleibt, bis er sie selbst löscht', async () => {
+  const dir = ordner(fahrt('i1', '2026-12-24'), fahrt('i2', '2026-12-23'));
+  await lauf(dir);
+  const a = geprueft(dir, 'i1');
+  I.akt.shift();
+  for (const min of [0, 60, 120]) await lauf(dir, spaeter(min));
+  const r = await lauf(dir, spaeter(180));
+  assert.deepEqual(r.geaendert, [], 'kein Commit, solange sich nichts ändert');
+  assert.deepEqual(new Ordner(dir).act.get('i1'), a);
+  assert.deepEqual(r.status.vermisst, { i1: '2026-12-25T10:00Z' });
+  assert.match(r.status.einheitenMsg, /„Fahrt i1“ vom Do 24\.12\.$/);
+  new Ordner(dir).loesch('act', 'i1');
+  assert.equal((await lauf(dir, spaeter(240))).status.vermisst, undefined);
+});
+test('Von Hand eingetragen, dann doch noch aufgezeichnet: Die Aufzeichnung ersetzt den Eintrag, die Notiz bleibt', async () => {
+  const dir = ordner(fahrt('i1', HEUTE)),
+    o = new Ordner(dir),
+    ich = {
+      date: HEUTE,
+      start: '18:30',
+      sport: 'ride',
+      type: 'Ride',
+      name: 'Ausfahrt mit Tim',
+      sec: 2700,
+      src: 'ich',
+      txt: 'Beine schwer'
+    };
+  o.schreib('plan', HEUTE + '-ride', { date: HEUTE, sport: 'ride', type: 'ga', title: 'GA', in: 1, dur: 2400, pin: ['ich-1'] });
+  o.schreib('act', 'ich-1', ich);
+  I.stromDown = 500;
+  await lauf(dir);
+  assert.ok(new Ordner(dir).act.has('ich-1'), 'ohne Verlauf wird noch nichts ersetzt');
+  assert.equal(new Ordner(dir).act.has('i1'), false);
+  I.stromDown = 0;
+  await lauf(dir);
+  const n = new Ordner(dir),
+    p = n.plan.get(HEUTE + '-ride');
+  assert.equal(n.act.has('ich-1'), false);
+  assert.ok(n.act.get('i1').np > 100);
+  assert.equal(n.act.get('i1').txt, 'Ausfahrt mit Tim\nBeine schwer');
+  assert.deepEqual([p.status, p.act, p.pin], ['done', ['i1'], ['i1']]);
+  I.akt[0].moving_time -= 60; // neuer Import: Die Notiz bleibt trotzdem
+  await lauf(dir);
+  assert.equal(new Ordner(dir).act.get('i1').txt, 'Ausfahrt mit Tim\nBeine schwer');
+});
+test('Von Hand eingetragen: Kraft behält ihre Sätze, zwei verschiedene Fahrten bleiben zwei', async () => {
+  const dir = ordner(
+      fahrt('i1', HEUTE, { type: 'WeightTraining', moving_time: 3300, start_date_local: HEUTE + 'T08:20:00' }),
+      fahrt('i2', HEUTE, { start_date_local: HEUTE + 'T17:00:00' })
+    ),
+    o = new Ordner(dir),
+    kraft = {
+      date: HEUTE,
+      start: '08:00',
+      sport: 'gym',
+      name: 'Beine',
+      sec: 3300,
+      src: 'ich',
+      ex: [['Kniebeuge', 3, 60, 8, 76]],
+      k: ['60×8']
+    },
+    frueh = { date: HEUTE, start: '07:00', sport: 'ride', name: 'Zur Arbeit', sec: SEK, src: 'ich' };
+  o.schreib('act', 'ich-1', kraft);
+  o.schreib('act', 'ich-2', frueh);
+  await lauf(dir);
+  const n = new Ordner(dir);
+  assert.deepEqual(n.act.get('ich-1'), { id: 'ich-1', ...kraft });
+  assert.equal(n.act.has('i1'), false);
+  assert.ok(n.act.has('ich-2') && n.act.has('i2'));
 });
 test('Unlesbare Datei hält den Rest nicht auf', async () => {
   leer();
   const dir = beispiel({ t: HEUTE }),
-    n = kommend(dir).length,
-    { writeFileSync } = await import('node:fs');
+    n = kommend(dir).length;
   writeFileSync(join(dir, 'plan', '2026-12-30-run.json'), '{"date": "2026-12-30",');
   const r = await lauf(dir);
   assert.equal(I.ev.size, n);

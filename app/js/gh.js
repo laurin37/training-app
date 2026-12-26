@@ -66,8 +66,9 @@
       set: async (k, v) => {
         m.set(k, v);
       },
-      del: async k => {
-        m.delete(k);
+      // wenn: nur löschen, falls der gespeicherte Wert noch passt
+      del: async (k, wenn) => {
+        if (!wenn || wenn(m.get(k))) m.delete(k);
       }
     };
   };
@@ -84,6 +85,8 @@
           spaeter: ['trace'],
           pause: 10000, // so lange ohne neue Änderung warten, dann ein Commit für alle
           hoechstens: 60000, // aber nie länger als so
+          frist: 30000, // danach gilt eine Anfrage ohne Antwort als gescheitert
+          jeCommit: 300, // große Mengen, etwa aus einer Sicherung, auf mehrere Commits verteilen
           fetch: (...a) => g.fetch(...a),
           cache: speicherLeer(),
           onChange() {},
@@ -93,7 +96,15 @@
       );
       this.baum = new Map(); // Pfad -> Prüfsumme auf GitHub
       this.blobs = new Map(); // Prüfsumme -> Inhalt
-      this.offen = new Map(); // Pfad -> { neu: Inhalt oder null, basis: Stand vor der Änderung }
+      this.kaputt = new Map(); // Pfad -> { sha, alt }: auf GitHub nicht lesbar, alt ist der letzte lesbare Inhalt
+      /* Pfad -> Änderung, die noch nicht sicher auf GitHub ist:
+         neu    Inhalt oder null (gelöscht)
+         basis  Inhalt davor
+         von    Prüfsumme von basis auf GitHub, null: gab es dort nicht, '': hier nicht bekannt
+         zusatz stammt aus einer Sicherung und gilt nur, solange es die Datei auf GitHub nicht gibt
+         weg    Versuche, deren Antwort fehlt: [{ c: Commit, auf: Commit davor, sha, neu }] */
+      this.offen = new Map();
+      this.fenster = Math.random().toString(36).slice(2, 10); // jedes offene Fenster sichert unter eigenem Namen
       this.commit = null;
       this.tree = null;
       this.stand = { st: 'idle', msg: '' };
@@ -104,24 +115,28 @@
     }
 
     /* ---------- Anfragen ---------- */
-    async ruf(methode, pfad, body, roh) {
+    async ruf(methode, pfad, body, roh, frist = this.frist) {
       let r;
-      const kopf = {
-        Accept: roh ? 'application/vnd.github.raw+json' : 'application/vnd.github+json',
-        Authorization: 'Bearer ' + this.token
-      };
+      const text = body ? JSON.stringify(body) : undefined,
+        kopf = {
+          Accept: roh ? 'application/vnd.github.raw+json' : 'application/vnd.github+json',
+          Authorization: 'Bearer ' + this.token
+        },
+        // Bleibt die Antwort aus, darf das nicht alles Weitere aufhalten. Große Mengen dürfen länger dauern
+        signal = AbortSignal.timeout ? AbortSignal.timeout(Math.round(frist + (text ? text.length / 20 : 0))) : undefined;
       if (body) kopf['Content-Type'] = 'application/json';
       try {
         r = await this.fetch(`${this.api}/repos/${this.repo}${pfad}`, {
           method: methode,
           headers: kopf,
-          body: body ? JSON.stringify(body) : undefined,
-          cache: 'no-store'
+          body: text,
+          cache: 'no-store',
+          signal
         });
+        if (r.ok) return r.status === 204 ? null : await (roh ? r.text() : r.json());
       } catch (e) {
         throw Object.assign(new Error('Keine Verbindung zu GitHub'), { code: 'offline' });
       }
-      if (r.ok) return r.status === 204 ? null : roh ? r.text() : r.json();
       let t = '';
       try {
         t = (await r.json()).message || '';
@@ -159,9 +174,34 @@
         this.commit = s.commit;
         this.tree = s.tree;
         this.baum = new Map(s.baum);
+        this.kaputt = new Map(s.kaputt || []);
       }
-      for (const [p, v] of m.get('offen') || []) this.offen.set(p, v);
+      await this.uebernehmen(m).catch(() => {});
       return !!s;
+    }
+    // Offene Änderungen vom letzten Mal, auch aus anderen Fenstern. Bei derselben Datei gilt je Feld die spätere
+    async uebernehmen(m) {
+      const l = [];
+      for (const [k, v] of m) if (k.startsWith('o:')) l.push([k, k.slice(k.indexOf(':', 2) + 1), v]);
+      for (const [p, v] of m.get('offen') || []) l.push(['offen', p, { von: '', zeit: 0, ...v }]); // älteres Format
+      l.sort((a, b) => a[2].zeit - b[2].zeit);
+      for (const [, p, v] of l) {
+        const w = this.offen.get(p);
+        this.offen.set(
+          p,
+          w
+            ? {
+                ...v,
+                neu: vereinen(v.basis, v.neu, vereinen(w.basis, w.neu, v.basis)),
+                weg: [...(w.weg || []), ...(v.weg || [])],
+                zusatz: !!(v.zusatz && w.zusatz)
+              }
+            : v
+        );
+      }
+      await Promise.all([...this.offen.keys()].map(p => this.sichern(p)));
+      // Hat das andere Fenster inzwischen weiter geändert, bleibt sein Eintrag stehen
+      for (const k of new Set(l.map(x => x[0]))) await this.cache.del(k, v => gleich(v, m.get(k)));
     }
     // Direkt nach einem Commit meldet GitHub manchmal noch kurz den Stand davor
     ueberholt(commit) {
@@ -169,46 +209,109 @@
     }
     brauch(pfad) {
       const m = pfad.match(PFAD);
-      return !!m && !this.spaeter.includes(m[1]);
+      return !!m && (!this.spaeter.includes(m[1]) || this.offen.has(pfad));
     }
     async holen() {
       const b = await this.ruf('GET', '/branches/' + this.branch),
-        commit = b.commit.sha;
-      if (commit === this.commit || this.ueberholt(commit)) return false;
-      const tree = b.commit.commit.tree.sha,
-        t = await this.ruf('GET', `/git/trees/${tree}?recursive=1`),
+        weiter = b.commit.sha !== this.commit && !this.ueberholt(b.commit.sha),
+        commit = weiter ? b.commit.sha : this.commit,
+        tree = weiter ? b.commit.commit.tree.sha : this.tree;
+      let neu = this.baum;
+      if (weiter) {
+        const t = await this.ruf('GET', `/git/trees/${tree}?recursive=1`, null, false, this.frist * 4); // viele Dateien, langes Verzeichnis
         neu = new Map(t.tree.filter(x => x.type === 'blob' && PFAD.test(x.path)).map(x => [x.path, x.sha]));
-      const fehlt = [...new Set([...neu].filter(([p, s]) => this.brauch(p) && !this.blobs.has(s)).map(([, s]) => s))];
+      }
+      // Auch ohne neuen Stand kann etwas fehlen, etwa wenn der Browser den Zwischenspeicher nur zum Teil gesichert hat
+      const unlesbar = new Set([...this.kaputt.values()].map(x => x.sha)),
+        fehlt = [...new Set([...neu].filter(([p, s]) => this.brauch(p) && !this.blobs.has(s) && !unlesbar.has(s)).map(([, s]) => s))];
       let n = 0;
       await viele(fehlt, 12, async s => {
-        await this.blob(s);
+        await this.blob(s).catch(e => {
+          if (e.code !== 'unlesbar') throw e;
+          unlesbar.add(s);
+        });
         if (fehlt.length > 20 && ++n % 10 === 0) this.zustand('busy', `Lade ${n} von ${fehlt.length} Dateien …`);
       });
+      const da = await this.angekommen(commit);
+
+      // Ab hier ohne Warten: Die Oberfläche kennt entweder den alten oder den neuen Stand, nie etwas dazwischen
       const alt = this.baum,
-        anders = new Set([...new Set([...alt.keys(), ...neu.keys()])].filter(p => alt.get(p) !== neu.get(p)));
-      for (const [p, v] of this.offen)
-        if (anders.has(p)) {
-          // inzwischen auch dort geändert
-          const dort = neu.has(p) ? await this.blob(neu.get(p)) : null;
-          v.neu = vereinen(v.basis, v.neu, dort);
-          v.basis = dort;
-        }
+        geladen = new Set(fehlt),
+        anders = new Set([...new Set([...alt.keys(), ...neu.keys()])].filter(p => alt.get(p) !== neu.get(p) || geladen.has(neu.get(p))));
+      this.kaputt = new Map([...neu].filter(x => unlesbar.has(x[1])).map(([p, sha]) => [p, { sha, alt: this.inhalt(p) || null }]));
       this.baum = neu;
       this.commit = commit;
       this.tree = tree;
-      await this.merken();
+      const bewegt = [...this.offen.keys()].filter(p => this.angleichen(p, da));
+      for (const p of bewegt) anders.add(p);
       if (anders.size) this.onChange(new Set([...anders].map(p => p.split('/')[0])));
+      if (!anders.size && !weiter) return;
+      // Erst die Änderungen, dann der Stand: Geht die App dazwischen zu, wird beim nächsten Mal noch einmal verglichen
+      for (const p of bewegt) await this.sichern(p).catch(() => {});
+      await this.merken();
+    }
+    // Versuche, deren Antwort nie kam: Commit -> steckt er im Stand auf GitHub? Baut er noch auf dem Stand auf, ist das offen
+    async angekommen(kopf) {
+      const da = new Map();
+      for (const v of [...this.offen.values()])
+        for (const { c, auf } of v.weg || []) {
+          if (da.has(c) || auf === kopf) continue;
+          if (c === kopf) da.set(c, true);
+          else
+            da.set(
+              c,
+              await this.ruf('GET', `/compare/${c}...${kopf}?per_page=1&page=2`).then(
+                r => r.status === 'ahead' || r.status === 'identical',
+                e => {
+                  if (e.code === 'fehlt') return false;
+                  throw e;
+                }
+              )
+            );
+        }
+      return da;
+    }
+    // Setzt eine offene Änderung auf den Stand von GitHub auf. false: Es war nichts zu tun
+    angleichen(pfad, da) {
+      const v = this.offen.get(pfad),
+        sha = this.baum.get(pfad) || null,
+        weg = (v.weg || []).filter(w => !da.has(w.c)),
+        kam = (v.weg || []).filter(w => da.get(w.c)).pop();
+      let o = v;
+      if (kam) {
+        // Ist längst dort, nur die Antwort ging verloren. Noch einmal geschickt, würde es Neueres überschreiben
+        if (gleich(v.neu, kam.neu)) return this.offen.delete(pfad);
+        o = { ...v, basis: kam.neu, von: kam.sha };
+      }
+      if (v.zusatz && sha && !kam) return this.offen.delete(pfad);
+      if (o.von !== sha && !this.kaputt.has(pfad) && (!sha || this.blobs.has(sha))) {
+        const dort = sha ? this.blobs.get(sha) : null;
+        o = { ...o, neu: vereinen(o.basis, o.neu, dort), basis: dort, von: sha };
+      }
+      if (o === v && weg.length === (v.weg || []).length) return false;
+      this.offen.set(pfad, { ...o, weg });
       return true;
     }
-    async blob(sha) {
+    // merken = false: nur einmal ansehen, etwa für die Sicherung, die alle Verläufe holt
+    async blob(sha, merken = true) {
       if (this.blobs.has(sha)) return this.blobs.get(sha);
-      const o = JSON.parse(await this.ruf('GET', '/git/blobs/' + sha, null, true));
+      const text = await this.ruf('GET', '/git/blobs/' + sha, null, true);
+      let o = null;
+      try {
+        o = JSON.parse(text);
+      } catch (e) {
+        /* beschädigt */
+      }
+      if (!o || typeof o !== 'object' || Array.isArray(o)) throw Object.assign(new Error('Nicht lesbar'), { code: 'unlesbar' });
+      if (!merken) return o;
       this.blobs.set(sha, o);
       await this.cache.set('b:' + sha, o).catch(() => {});
       return o;
     }
     async merken() {
-      await this.cache.set('stand', { commit: this.commit, tree: this.tree, baum: [...this.baum] }).catch(() => {});
+      await this.cache
+        .set('stand', { commit: this.commit, tree: this.tree, baum: [...this.baum], kaputt: [...this.kaputt] })
+        .catch(() => {});
       const gut = new Set(this.baum.values());
       for (const s of [...this.blobs.keys()])
         if (!gut.has(s)) {
@@ -216,15 +319,32 @@
           await this.cache.del('b:' + s).catch(() => {});
         }
     }
+    // Eine offene Änderung auf dem Gerät sichern oder, wenn sie erledigt ist, dort löschen
+    sichern(pfad) {
+      const k = `o:${this.fenster}:${pfad}`,
+        v = this.offen.get(pfad);
+      return v ? this.cache.set(k, v) : this.cache.del(k);
+    }
+    // Stand auf GitHub, bei einer beschädigten Datei der letzte lesbare
+    inhalt(pfad) {
+      const k = this.kaputt.get(pfad);
+      return k ? k.alt : this.blobs.get(this.baum.get(pfad));
+    }
     // Aktueller Inhalt: eigene offene Änderung vor dem Stand auf GitHub
-    async lesen(pfad) {
+    async lesen(pfad, merken) {
       if (this.offen.has(pfad)) return this.offen.get(pfad).neu;
-      return this.baum.has(pfad) ? this.blob(this.baum.get(pfad)) : null;
+      if (this.kaputt.has(pfad)) return this.inhalt(pfad);
+      return this.baum.has(pfad) ? this.blob(this.baum.get(pfad), merken) : null;
+    }
+    // Kennungen eines Ordners, auch wenn er noch nicht geladen ist
+    kennungen(name) {
+      const l = new Set([...this.baum.keys()].filter(p => p.startsWith(name + '/')));
+      for (const [p, v] of this.offen) if (p.startsWith(name + '/')) v.neu === null ? l.delete(p) : l.add(p);
+      return [...l].map(p => p.slice(name.length + 1, -5));
     }
     ordner(name) {
       const o = new Map();
-      for (const [p, s] of this.baum)
-        if (p.startsWith(name + '/') && this.blobs.has(s)) o.set(p.slice(name.length + 1, -5), this.blobs.get(s));
+      for (const p of this.baum.keys()) if (p.startsWith(name + '/') && this.inhalt(p)) o.set(p.slice(name.length + 1, -5), this.inhalt(p));
       for (const [p, v] of this.offen)
         if (p.startsWith(name + '/')) {
           const id = p.slice(name.length + 1, -5);
@@ -235,19 +355,33 @@
     }
 
     /* ---------- Schreiben ---------- */
-    // Bis zum Sichern auf dem Gerät ohne Warten, damit auch die letzte Eingabe vor dem Schließen ankommt
-    async schreiben(pfad, neu) {
-      if (!PFAD.test(pfad)) throw new Error('Unerwarteter Pfad ' + pfad);
-      const alt = this.offen.get(pfad),
-        inhalt = neu === null ? null : JSON.parse(JSON.stringify(neu));
-      if (inhalt) delete inhalt.id; // die Kennung steckt im Dateinamen
-      const basis = alt ? alt.basis : this.blobs.get(this.baum.get(pfad)) || null;
-      this.offen.set(pfad, { neu: inhalt, basis });
+    schreiben(pfad, neu) {
+      return this.schreibenAlle([[pfad, neu]]);
+    }
+    // Bis zum Sichern auf dem Gerät ohne Warten, damit auch die letzte Eingabe vor dem Schließen ankommt.
+    // zusatz: nur ergänzen. Was es auf GitHub schon gibt, bleibt, auch wenn dieses Gerät noch nichts davon weiß
+    async schreibenAlle(l, zusatz = false) {
+      for (const [p] of l) if (!PFAD.test(p)) throw new Error('Unerwarteter Pfad ' + p);
+      for (const [p, neu] of l) {
+        const inhalt = neu === null ? null : JSON.parse(JSON.stringify(neu)),
+          sha = this.baum.get(p) || null,
+          bekannt = !this.kaputt.has(p) && (!sha || this.blobs.has(sha));
+        if (inhalt) delete inhalt.id; // die Kennung steckt im Dateinamen
+        this.offen.set(p, {
+          basis: this.inhalt(p) || null,
+          von: bekannt ? sha : '',
+          weg: [],
+          ...this.offen.get(p),
+          neu: inhalt,
+          zeit: Date.now(),
+          zusatz
+        });
+      }
       // Sichert das Gerät die Änderung nicht, soll sie nur kurz warten
-      const sichern = this.cache.set('offen', [...this.offen]).catch(() => this.planen(Math.min(this.pause, 1500)));
+      const sichern = Promise.all(l.map(x => this.sichern(x[0]))).catch(() => this.planen(Math.min(this.pause, 1500)));
       this.zustand('busy', 'Speichert …');
       this.planen(this.pause);
-      this.onChange(new Set([pfad.split('/')[0]]));
+      this.onChange(new Set(l.map(x => x[0].split('/')[0])));
       await sichern;
     }
     planen(pause) {
@@ -270,52 +404,72 @@
       try {
         if (!this.commit) this.zustand('busy', 'Lade deine Daten …');
         await this.holen();
-        for (let versuch = 0; this.offen.size && !this.uhr; versuch++) {
-          const weg = new Map(this.offen),
-            eintrag = [],
-            shas = new Map();
-          for (const [p, v] of weg) {
+        for (let versuch = 0; !this.uhr;) {
+          // Was zu einer beschädigten Datei gehört, wartet, bis sie wieder lesbar ist
+          const dran = [...this.offen].filter(([p]) => !this.kaputt.has(p));
+          if (!dran.length) break;
+          // Nur senden, was auf dem Stand von GitHub aufsetzt
+          if (dran.some(([p, v]) => v.von !== (this.baum.get(p) || null))) {
+            if (versuch++ > 5) throw Object.assign(new Error('veraltet'), { code: 'veraltet' });
+            await this.holen();
+            continue;
+          }
+          const eintrag = [],
+            teil = new Map(); // Pfad -> { v: Änderung, wie sie jetzt ist, sha: Prüfsumme ihres Inhalts }
+          let menge = 0;
+          for (const [p, v] of dran) {
             const text = v.neu === null ? null : format(v.neu),
               sha = text === null ? null : await blobSha(text);
-            if ((sha || undefined) === this.baum.get(p)) continue;
-            shas.set(p, sha);
-            eintrag.push(
-              sha ? { path: p, mode: '100644', type: 'blob', content: text } : { path: p, mode: '100644', type: 'blob', sha: null }
-            );
+            teil.set(p, { v, sha });
+            if (sha === (this.baum.get(p) || null)) continue;
+            eintrag.push({ path: p, mode: '100644', type: 'blob', ...(sha ? { content: text } : { sha: null }) });
+            menge += sha ? text.length : 0;
+            if (eintrag.length >= this.jeCommit || menge > 2e6) break;
           }
           if (eintrag.length) {
-            const tree = await this.ruf('POST', '/git/trees', { base_tree: this.tree, tree: eintrag }),
-              c = await this.ruf('POST', '/git/commits', { message: this.titel(eintrag), tree: tree.sha, parents: [this.commit] });
+            const auf = this.commit,
+              tree = await this.ruf('POST', '/git/trees', { base_tree: this.tree, tree: eintrag }),
+              c = await this.ruf('POST', '/git/commits', { message: this.titel(eintrag), tree: tree.sha, parents: [auf] });
+            // Ab jetzt kann der Commit ankommen, ohne dass die App es erfährt. Mit dieser Notiz lässt es sich später klären
+            for (const { path: p } of eintrag) {
+              const o = this.offen.get(p),
+                { v, sha } = teil.get(p);
+              this.offen.set(p, { ...o, weg: [...(o.weg || []).slice(-4), { c: c.sha, auf, sha, neu: v.neu }] });
+            }
+            await Promise.all(eintrag.map(x => this.sichern(x.path))).catch(() => {});
             try {
               await this.ruf('PATCH', '/git/refs/heads/' + this.branch, { sha: c.sha, force: false });
             } catch (e) {
-              if (e.code === 'veraltet' && versuch < 5) {
+              if (e.code === 'veraltet' && versuch++ < 5) {
                 await this.holen();
                 continue;
               }
               throw e;
             }
-            this.eigen = { alt: (this.eigen ? this.eigen.alt : new Set()).add(this.commit), zeit: Date.now() };
+            versuch = 0;
+            this.eigen = { alt: (this.eigen ? this.eigen.alt : new Set()).add(auf), zeit: Date.now() };
             this.commit = c.sha;
             this.tree = tree.sha;
-            for (const [p, sha] of shas) {
+            for (const { path: p } of eintrag) {
+              const { v, sha } = teil.get(p);
               if (sha) {
-                const v = weg.get(p).neu;
                 this.baum.set(p, sha);
-                this.blobs.set(sha, v);
-                await this.cache.set('b:' + sha, v).catch(() => {});
+                if (!this.spaeter.includes(p.split('/')[0])) this.blobs.set(sha, v.neu);
               } else this.baum.delete(p);
             }
           }
-          for (const [p, v] of weg) {
-            const jetzt = this.offen.get(p);
-            if (jetzt && (jetzt === v || gleich(jetzt.neu, v.neu))) this.offen.delete(p);
-            else if (jetzt) jetzt.basis = v.neu;
-          } // während des Speicherns weiter geändert
-          await this.cache.set('offen', [...this.offen]).catch(() => {});
+          for (const [p, { v, sha }] of teil) {
+            const o = this.offen.get(p);
+            if (gleich(o.neu, v.neu)) this.offen.delete(p);
+            else this.offen.set(p, { ...o, basis: v.neu, von: sha, weg: [] }); // während des Speicherns weiter geändert
+          }
+          for (const { sha } of teil.values())
+            if (sha && this.blobs.has(sha)) await this.cache.set('b:' + sha, this.blobs.get(sha)).catch(() => {});
           await this.merken();
+          for (const p of teil.keys()) await this.sichern(p).catch(() => {});
         }
-        if (this.offen.size) this.zustand('busy', 'Speichert …');
+        if (this.uhr && this.offen.size) this.zustand('busy', 'Speichert …');
+        else if (this.kaputt.size) this.zustand('err', this.beschaedigt(), 'unlesbar');
         else this.zustand('ok', 'Alles gespeichert');
       } catch (e) {
         this.zustand(e.code === 'offline' ? 'off' : 'err', this.meldung(e), e.code);
@@ -326,6 +480,17 @@
       const n = l.map(x => x.path.replace(/\.json$/, ''));
       return `App: ${n.length === 1 ? n[0] : `${n.length} Änderungen`}${n.length > 1 ? `\n\n${n.map(x => '- ' + x).join('\n')}` : ''}`;
     }
+    beschaedigt() {
+      const l = [...this.kaputt.keys()],
+        eine = l.length === 1,
+        namen = l.slice(0, 3).join(', ') + (l.length > 3 ? ` und ${l.length - 3} weitere` : '');
+      return (
+        `${eine ? 'Eine Datei' : l.length + ' Dateien'} auf GitHub ${eine ? 'ist' : 'sind'} beschädigt: ${namen}. ` +
+        `Die App zeigt davon den letzten lesbaren Stand, alles andere wird normal gespeichert.` +
+        (this.offen.size ? ' Deine Änderung daran ist auf diesem Gerät gesichert.' : '') +
+        ` Lass Claude ${eine ? 'sie' : 'die Dateien'} reparieren oder hole auf GitHub den Stand davor zurück.`
+      );
+    }
     meldung(e) {
       const o = this.offen.size ? ' Deine Änderungen sind auf diesem Gerät gesichert.' : '';
       return (
@@ -335,7 +500,8 @@
           recht: 'Dem Zugangsschlüssel fehlt das Recht dafür (Contents: Read and write).',
           fehlt: `Das Repository ${this.repo} ist mit diesem Schlüssel nicht erreichbar.`,
           leer: `Das Repository ${this.repo} ist noch leer.`,
-          limit: 'GitHub bittet um eine Pause. Der nächste Versuch läuft von selbst.' + o
+          limit: 'GitHub bittet um eine Pause. Der nächste Versuch läuft von selbst.' + o,
+          veraltet: 'Auf GitHub ändert sich gerade viel. Der nächste Versuch läuft von selbst.' + o
         }[e.code] || `GitHub meldet: ${e.message}.` + o
       );
     }

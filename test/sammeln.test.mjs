@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import vm from 'node:vm';
-import { GH } from '../scripts/lib/daten.mjs';
+import { GH, T as KERN } from '../scripts/lib/daten.mjs';
 import { ghLokal } from '../scripts/lib/ghlokal.mjs';
 
 const TAG = '2027-01-01',
@@ -69,7 +69,7 @@ function welt() {
         geraet.set(k, structuredClone(v)); // angestoßen ist gesichert, die Bestätigung dauert wie bei IndexedDB
         await warte(extra.traege || 0);
       },
-      del: async k => void (app.zu || geraet.delete(k))
+      del: async (k, wenn) => void (app.zu || (wenn && !wenn(geraet.get(k))) || geraet.delete(k))
     };
     const d = (app.daten = new GH.Daten({ repo: 'a/b', token: 'x', fetch, cache, pause: 60, ...extra }));
     app.schliessen = () => {
@@ -81,7 +81,7 @@ function welt() {
     const T = {
       D: { today: () => TAG },
       $: () => null,
-      $$: (_, f) => f.felder,
+      feldZahl: e => KERN.zahl(e.value, +e.dataset.von, +e.dataset.bis),
       ACT: {},
       toast() {},
       host: { err: () => '' }
@@ -93,7 +93,7 @@ function welt() {
     for (const [id, o] of d.ordner('day')) T.S.day.set(id, { id, ...o });
     const felder = [
       { type: 'radio', value: '2', checked: false, dataset: { k: 'legs' } },
-      { type: 'number', value: '', dataset: { k: 'sleep' } },
+      { type: 'text', value: '', dataset: { k: 'sleep', von: '0', bis: '14' } },
       { type: 'radio', value: '0', checked: false, dataset: { k: 'stomach' } },
       { type: 'textarea', value: '', dataset: { k: 'note' } }
     ];
@@ -101,7 +101,7 @@ function welt() {
       const e = felder.find(x => x.dataset.k === k);
       if (e.type === 'radio') e.checked = true;
       else e.value = v;
-      T.saveCheck({ dataset: { check: TAG }, felder });
+      T.saveCheck({ dataset: { check: TAG } }, e);
     };
     return app;
   };
@@ -109,7 +109,7 @@ function welt() {
 }
 const ALLES = { date: TAG, legs: 2, sleep: 7.5, stomach: 0, note: 'müde' },
   ausfuellen = async (a, abstand = 0) => {
-    for (const [k, v] of [['legs'], ['sleep', '7.5'], ['stomach'], ['note', 'müde']]) {
+    for (const [k, v] of [['legs'], ['sleep', '7,5'], ['stomach'], ['note', 'müde']]) {
       a.eingeben(k, v);
       if (abstand) await warte(abstand);
     }

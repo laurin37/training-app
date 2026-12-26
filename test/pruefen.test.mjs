@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { Ordner } from '../scripts/lib/daten.mjs';
+import { Ordner, T } from '../scripts/lib/daten.mjs';
 import { pruefen } from '../scripts/pruefen.mjs';
 import { beispiel } from './beispiel.mjs';
 
@@ -33,6 +33,125 @@ test('Fehler und Regelverstöße werden gemeldet', () => {
   assert.match(t, /kaputt\.json: kein gültiges JSON/);
   assert.match(h, /2026-12-28-ride\.json: Am Tag danach folgt eine harte Einheit/);
 });
+
+/* ---------- Vergleich mit main ---------- */
+// Daten-Repository mit einem Stand auf origin/main, so wie es der Workflow „Übernehmen“ vorfindet
+function repo() {
+  const dir = beispiel({ t: T0 }),
+    git = (...a) =>
+      execFileSync('git', ['-C', dir, '-c', 'user.name=Test', '-c', 'user.email=test@example.org', '-c', 'commit.gpgsign=false', ...a]),
+    o = new Ordner(dir),
+    mitPuls = o.acts().filter(a => a.hrOk),
+    [a, alt] = mitPuls;
+  o.schreib('act', a.id, T.actPuls(a, o.lies('trace', a.id), [[0, 1200]], o.cfg, 1));
+  // Eine Einheit und ein Tages-Check liegen im Archiv, beide gibt es nur dort
+  const tag = [...o.day.values()][0];
+  o.schreib('arch', 'acts-2026', { items: [{ ...alt, hrBy: 1 }] });
+  o.schreib('arch', 'days-2026', { items: [tag] });
+  o.loesch('act', alt.id);
+  o.loesch('day', tag.id);
+  git('init', '-q');
+  git('add', '-A');
+  git('commit', '-qm', 'Stand auf main');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  return {
+    dir,
+    git,
+    geprueft: a.id,
+    archiv: alt.id,
+    o: () => new Ordner(dir),
+    fehler: () => pruefen(dir, T0).fehler.join('\n'),
+    hinweise: () => pruefen(dir, T0).hinweise.join('\n'),
+    zurueck: () => {
+      git('checkout', '-q', '-B', 'main', 'origin/main');
+      git('reset', '-q', '--hard');
+      git('clean', '-qfd');
+    }
+  };
+}
+test('Neue Pläne und einzelne Löschungen gehen durch', () => {
+  const r = repo(),
+    o = r.o(),
+    frei = o.acts().filter(a => !a.hrBy);
+  o.schreib('plan', '2026-12-28-swim', { date: '2026-12-28', sport: 'swim', type: 'schwimm', title: 'Technik', dur: 2400 });
+  o.schreib('act', frei[0].id, { ...frei[0], name: 'Umbenannt' });
+  assert.equal(r.fehler(), '');
+  o.loesch('act', frei[1].id);
+  o.loesch('trace', frei[1].id);
+  assert.equal(r.fehler(), '');
+  assert.match(r.hinweise(), new RegExp(`fehlt oder ist leerer: act/${frei[1].id}\\.json`));
+  // Einheiten ins Archiv zu verschieben, löscht nichts
+  r.zurueck();
+  const p = r.o(),
+    alte = p
+      .acts()
+      .filter(a => p.act.has(a.id))
+      .slice(0, 20);
+  p.schreib('arch', 'acts-2025', { items: alte });
+  for (const a of alte) p.loesch('act', a.id);
+  assert.equal(r.fehler(), '');
+});
+test('Verschwinden viele Einträge, wird nicht übernommen', () => {
+  const r = repo(),
+    faelle = {
+      'Tages-Checks gelöscht': o => [...o.day.keys()].forEach(d => o.loesch('day', d)),
+      'Tages-Checks geleert': o => [...o.day.keys()].forEach(d => o.schreib('day', d, { date: d })),
+      'Einheiten gelöscht': o =>
+        o
+          .acts()
+          .filter(a => o.act.has(a.id) && !a.hrBy)
+          .slice(0, 40)
+          .forEach(a => o.loesch('act', a.id)),
+      'Verläufe gelöscht': () => rmSync(join(r.dir, 'trace'), { recursive: true })
+    };
+  for (const [was, tun] of Object.entries(faelle)) {
+    tun(r.o());
+    assert.match(r.fehler(), /Einträge fehlen oder sind leerer als auf main: .* weitere/, was);
+    assert.match(r.fehler(), /Ist das gewollt/, was);
+    r.git('add', '-A');
+    r.git('commit', '-qm', was); // auf einem eigenen Zweig festgeschrieben zählt es genauso
+    assert.match(r.fehler(), /Einträge fehlen/, was);
+    r.zurueck();
+    assert.equal(r.fehler(), '');
+  }
+});
+test('Selbst geprüfter Puls darf weder verschwinden noch sich ändern', () => {
+  const r = repo();
+  for (const [was, tun, muster] of [
+    ['gelöscht', o => o.loesch('act', r.geprueft), /gelöscht, obwohl der Puls selbst geprüft ist/],
+    ['Abschnitte geändert', o => o.schreib('act', r.geprueft, { ...o.act.get(r.geprueft), hrOk: [[0, 9999]] }), /\(hrOk\) geändert/],
+    [
+      'Kennzeichen entfernt',
+      o => {
+        const a = { ...o.act.get(r.geprueft) };
+        delete a.hrBy;
+        o.schreib('act', r.geprueft, a);
+      },
+      /\(hrOk\) geändert/
+    ],
+    ['aus dem Archiv gelöscht', o => o.schreib('arch', 'acts-2026', { items: [] }), /gelöscht, obwohl/],
+    [
+      'im Archiv geändert',
+      o => o.schreib('arch', 'acts-2026', { items: o.arch.get('acts-2026').items.map(x => ({ ...x, hrOk: [] })) }),
+      /\(hrOk\) geändert/
+    ]
+  ]) {
+    tun(r.o());
+    assert.match(r.fehler(), muster, was);
+    r.zurueck();
+  }
+  const o = r.o();
+  o.schreib('act', r.geprueft, { ...o.act.get(r.geprueft), name: 'Neuer Name' });
+  assert.equal(r.fehler(), '', 'anderes darf sich ändern');
+});
+test('Einheit ohne Tag fällt auf', () => {
+  const dir = beispiel({ t: T0 }),
+    o = new Ordner(dir),
+    a = o.acts()[0];
+  o.schreib('act', a.id, { ...a, date: '2026-02-30' });
+  assert.match(pruefen(dir, T0).fehler.join(), /date fehlt oder ist kein echter Tag/);
+});
+
 test('Befunde als Text', () => {
   const t = execFileSync('node', ['scripts/befunde.mjs', beispiel()], { cwd: join(import.meta.dirname, '..') }).toString();
   for (const x of ['# Stand', '## Letzte 6 Wochen', 'Puls bei 150 W', '## Auffällige Zusammenhänge', '## Letzte 14 Tage'])

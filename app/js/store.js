@@ -104,6 +104,10 @@
   };
 
   /* ---------- Abgeleitete Daten (je Datenstand einmal) ---------- */
+  // Einträge ohne echten Tag fallen weg, sonst hielte eine einzige fehlerhafte Datei die ganze Ansicht auf. Tag und Sportart sind
+  // danach immer gültig: Beide stehen überall in der Oberfläche, auch in Klassen und Farben.
+  const mitTag = (l, k = 'date') => l.filter(x => D.ok(x[k])),
+    mitSport = x => (Object.hasOwn(T.SP, x.sport) ? x : Object.assign({}, x, { sport: 'other' }));
   const memo = {};
   const der = (k, f) => {
     const m = memo[k];
@@ -117,11 +121,13 @@
       const m = new Map();
       for (const a of S.arch.values()) if (/^acts/.test(a.id)) for (const x of a.items || []) m.set(x.id, x);
       for (const [k, x] of S.act) m.set(k, x);
-      return [...m.values()].sort((a, b) => (a.date + a.start < b.date + b.start ? -1 : 1));
+      return mitTag([...m.values()])
+        .map(mitSport)
+        .sort((a, b) => (a.date + a.start < b.date + b.start ? -1 : 1));
     });
   // Dauer und Belastung kommen immer aus dem Workout-Text, wenn es einen gibt; so genügt beim Planen der Text
   const full = p => {
-    const o = Object.assign({ sport: 'ride', type: 'ga', title: 'Einheit' }, p),
+    const o = mitSport(Object.assign({ sport: 'ride', type: 'ga', title: 'Einheit' }, p)),
       q = p.code && S.cfg ? T.planOf(p) : null;
     if (q) {
       o.dur = q.sec;
@@ -131,8 +137,7 @@
   };
   T.plans = () =>
     der('plans', () =>
-      [...S.plan.values()]
-        .filter(p => D.ok(p.date))
+      mitTag([...S.plan.values()])
         .map(full)
         .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.sport === 'gym' ? 0 : 1) - (b.sport === 'gym' ? 0 : 1)))
     );
@@ -143,9 +148,9 @@
       for (const x of S.day.values()) m.set(x.date || x.id, x);
       return m;
     });
-  T.blocks = () => der('blocks', () => [...S.block.values()].sort((a, b) => a.n - b.n));
-  T.events = () => der('events', () => [...S.event.values()].sort((a, b) => (a.date < b.date ? -1 : 1)));
-  T.tests = () => der('tests', () => [...S.test.values()].sort((a, b) => (a.date < b.date ? -1 : 1)));
+  T.blocks = () => der('blocks', () => mitTag(mitTag([...S.block.values()], 'from'), 'to').sort((a, b) => a.n - b.n));
+  T.events = () => der('events', () => mitTag([...S.event.values()]).sort((a, b) => (a.date < b.date ? -1 : 1)));
+  T.tests = () => der('tests', () => mitTag([...S.test.values()]).sort((a, b) => (a.date < b.date ? -1 : 1)));
   const byDate = (k, f) => () =>
     der(k, () => {
       const m = new Map();

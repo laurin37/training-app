@@ -22,7 +22,14 @@ const TYP = {
   '.txt': 'text/plain'
 };
 
-createServer(async (q, a) => {
+// Hier liegen echte Trainingsdaten: Nur die App selbst darf zugreifen, keine andere Seite im Browser,
+// auch nicht über einen fremden Namen, der auf diesen Rechner zeigt
+const eigen = ({ host, origin }) => /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host) && (!origin || origin === 'http://' + host);
+async function antworten(q, a) {
+  if (!eigen(q.headers)) {
+    a.writeHead(403);
+    return a.end('Nur für die App auf diesem Rechner');
+  }
   const u = new URL(q.url, 'http://x');
   if (u.pathname.startsWith('/github/')) {
     let b = '';
@@ -50,4 +57,10 @@ createServer(async (q, a) => {
     'Cache-Control': 'no-store'
   });
   a.end(readFileSync(datei));
-}).listen(port, '127.0.0.1', () => console.log(`App: http://localhost:${port}/   Daten: ${dir}`));
+}
+createServer((q, a) =>
+  antworten(q, a).catch(() => {
+    if (!a.headersSent) a.writeHead(400);
+    a.end('Unlesbare Anfrage');
+  })
+).listen(port, '127.0.0.1', () => console.log(`App: http://localhost:${port}/   Daten: ${dir}`));

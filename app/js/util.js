@@ -91,6 +91,30 @@
     else T.toast('Kopieren hat der Browser abgelehnt. Markiere den Text und kopiere ihn von Hand.');
   };
 
+  /* ---------- Zahlenfelder ---------- */
+  // Textfeld statt type="number": Dort verschluckt ein englisch eingestellter Browser das Komma, aus 7,5 wird 75
+  T.zahlFeld = (id, von, bis, wert, mehr = '') =>
+    `<input id="${id}" data-von="${von}" data-bis="${bis}" inputmode="decimal" autocomplete="off" value="${esc(String(wert == null ? '' : wert).replace('.', ','))}" ${mehr}>`;
+  // Grund unter einem Feld, dessen Eingabe nicht passt. Ohne Grund verschwindet er wieder
+  T.feldFalsch = (e, grund) => {
+    let h = e.nextElementSibling;
+    if (grund && !h) {
+      h = document.createElement('small');
+      h.className = 'falsch';
+      h.setAttribute('role', 'alert');
+      e.after(h);
+    }
+    if (h) h.textContent = grund ? 'Nicht gespeichert. ' + grund : '';
+    e.setAttribute('aria-invalid', !!grund);
+  };
+  // Liest ein Zahlenfeld wie T.zahl
+  T.feldZahl = e => {
+    const { von, bis } = e.dataset,
+      x = T.zahl(e.value, +von, +bis);
+    T.feldFalsch(e, Number.isNaN(x) ? `Hier passt eine Zahl von ${T.nf(von)} bis ${T.nf(bis)}.` : '');
+    return x;
+  };
+
   /* ---------- Tooltip ---------- */
   const tip = () => T.$('#tip');
   T.tip = function (x, y, head, rows) {

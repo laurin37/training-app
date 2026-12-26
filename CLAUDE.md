@@ -32,17 +32,27 @@ Gewöhnliche Skripte in fester Reihenfolge (siehe `app/index.html`), jedes in ei
 | `app/js/metrics.js` (`TM`) | Workout-Text lesen, NP, TSS, Zonen, Bestwerte, Entkopplung, Pulsprüfung (`hrAuto`, `mark`, `hrStats`) |
 | `app/js/model.js` (`T`) | Datenmodell: Einheit aus Rohdaten (`actFull`, `actPuls`), Zuordnung Plan zu Einheit, Fitness und Form, Text für Intervals.icu |
 | `app/js/befunde.js` (`T.B`) | Statistik für die Analyse, ohne Oberfläche |
-| `app/js/util.js` | Text, Symbole, Diagramme (`timeChart`, `weekBars`, `dotChart`), Tabellen, Hinweise |
+| `app/js/util.js` | Text, Symbole, Diagramme (`timeChart`, `weekBars`, `dotChart`), Tabellen, Hinweise, Zahlenfelder (`zahlFeld`, `feldZahl`) |
 | `app/js/gh.js` (`GH`) | Speicher über die GitHub-Schnittstelle: lesen, zusammenführen, Zwischenspeicher, ein Commit je Schub (10 s nach der letzten Änderung, spätestens nach 60 s, beim Verlassen der App sofort) |
 | `app/js/store.js` | Zustand `T.S`, `T.put`, `T.del`, abgeleitete Listen (`T.acts()`, `T.plans()`, `T.env()`) |
 | `app/js/host.js` | Alles, was mit GitHub zu tun hat: Anmeldung, Automatik, Stand der Übertragung |
 | `season.js`, `views.js`, `day.js`, `puls.js`, `eintragen.js`, `progress.js`, `analyse.js`, `daten.js` | die Ansichten |
 | `app/js/app.js` | Navigation, Klicks (`data-a="…"` ruft `T.ACT[…]`), Zeichnen |
 | `scripts/abgleich.mjs`, `scripts/lib/intervals.mjs` | Austausch mit Intervals.icu |
-| `scripts/pruefen.mjs`, `scripts/befunde.mjs` | Pläne prüfen, Auswertungen als Text (beides nutzt Claude im Daten-Repository) |
+| `scripts/pruefen.mjs`, `scripts/befunde.mjs` | Pläne prüfen und mit `main` vergleichen, Auswertungen als Text (beides nutzt Claude im Daten-Repository) |
+| `test/dom.mjs` | kleiner Ersatz für den Browser: `oeffne` startet die ganze App in Node, zum Klicken und Tippen, auch auf mehreren Geräten |
 | `vorlage/` | Startinhalt für das Daten-Repository |
 
 Die Felder der Daten beschreibt `vorlage/CLAUDE.md`. Ändert sich dort etwas, beide `CLAUDE.md` und die Datei im Daten-Repository anpassen.
+
+## Keine Daten verlieren
+
+- **Formulare speichern nur, was sich darin geändert hat**, und zwar auf dem neuesten Stand aus `T.S`. Nie einen ganzen Eintrag aus den Feldern bauen: Ein anderes Gerät oder Claude kann ihn inzwischen geändert haben.
+- Zahlen über `T.zahlFeld` und `T.feldZahl`, nie `type="number"`. Passt eine Eingabe nicht, bleibt der alte Wert, und der Grund steht unter dem Feld.
+- Eine unlesbare Datei überschreiben weder App noch Abgleich, und sie hält alles andere nicht auf.
+- Der Abgleich löscht eine Einheit erst, wenn sie in Intervals.icu mindestens 45 Minuten fehlt, höchstens drei auf einmal und nie eine mit geprüftem Puls.
+- `scripts/pruefen.mjs` lässt keinen Zweig durch, in dem mehr als drei Einheiten, Tages-Checks, Tests oder Verläufe fehlen oder geprüfter Puls anders ist.
+- Einen Fehler zuerst in einem Test nachstellen: Speicher in `test/gh.test.mjs`, Import in `test/intervals.test.mjs`, Oberfläche in `test/oberflaeche.test.mjs`.
 
 ## Häufige Aufgaben
 
@@ -53,6 +63,8 @@ Die Felder der Daten beschreibt `vorlage/CLAUDE.md`. Ändert sich dort etwas, be
 **Neue Kennzahl je Einheit:** in `TM.analyse` rechnen, in `T.actFull` übernehmen. Bestehende Einheiten haben sie erst nach einem neuen Import. Kommt sie aus dem Puls, gehört sie in `T.HRK`, damit sie nur aus gültigen Abschnitten entsteht.
 
 **Neue Ansicht oder neuer Knopf:** `data-a="name"` ins HTML, Funktion nach `T.ACT.name`.
+
+**Neues Feld in den Daten:** auch in `test/beispiel.mjs` aufnehmen. `test/schadtext.test.mjs` prüft dann, dass es überall als Text erscheint.
 
 ## Statistik
 

@@ -35,7 +35,7 @@
       `<form class="form" id="f-log" data-act="${esc(a ? a.id : '')}" data-plan="${esc(p ? p.id : '')}">
     <div class="f2"><label class="fld">Sportart<select id="g-sport">${['gym', 'ride', 'run', 'swim', 'other'].map(s => `<option value="${s}"${s === sport ? ' selected' : ''}>${T.SP[s]}</option>`).join('')}</select></label><label class="fld">Titel<input id="g-name" value="${esc((a && a.name) || (p && p.title) || '')}" maxlength="120" required></label>
     <label class="fld">Tag<input type="date" id="g-date" value="${esc(datum)}" max="${D.today()}" required></label><label class="fld">Beginn<input type="time" id="g-zeit" value="${esc((a && a.start) || (vor && vor.a.start) || `${String(jetzt.getHours()).padStart(2, '0')}:00`)}" required></label>
-    <label class="fld">Dauer (h:mm oder Minuten)<input id="g-dauer" value="${alsText((a && a.sec) || (p && p.dur))}" placeholder="0:55" inputmode="text" required></label><label class="fld" id="g-kmw">Strecke (km)<input type="number" id="g-km" min="0" step="0.01" inputmode="decimal" value="${a && a.km ? a.km : ''}"></label></div>
+    <label class="fld">Dauer (h:mm oder Minuten)<input id="g-dauer" value="${alsText((a && a.sec) || (p && p.dur))}" placeholder="0:55" inputmode="text" required></label><label class="fld" id="g-kmw">Strecke (km)${T.zahlFeld('g-km', 0, 2000, (a && a.km) || '')}</label></div>
     <div id="g-ueb"><p class="muted sm">Je Satz kg × Wiederholungen. „3×60×8“ heißt drei Sätze.${vor && vor.a.ex ? ` Vorausgefüllt mit den Werten vom ${esc(D.day(vor.p.date))}` : ''}</p><div id="g-liste" class="list" style="margin:8px 0">${uebungen.join('') || Array.from({ length: 4 }, () => zeile()).join('')}</div><button type="button" class="btn q" data-a="uebung">${ic('plus', 's')}Übung</button></div>
     <label class="fld">Notiz<textarea id="g-txt">${esc((a && a.txt) || '')}</textarea></label><p id="g-out" class="b" role="status"></p>
     <div class="row" style="justify-content:space-between"><button class="btn pri">Speichern</button>${a ? `<button type="button" class="btn dan" data-a="logweg" data-id="${esc(a.id)}">${ic('trash', 's')}Löschen</button>` : ''}</div></form>`
@@ -55,7 +55,7 @@
       aus = t => {
         T.$('#g-out').textContent = t;
       };
-    if (!sek) return aus('Trag die Dauer als Minuten oder h:mm ein, zum Beispiel 55 oder 1:10.');
+    if (!sek || sek > 86400) return aus('Trag die Dauer als Minuten oder h:mm ein, zum Beispiel 55 oder 1:10.');
     const alt = T.acts().find(x => x.id === f.dataset.act),
       saetze = [];
     let falsch = '';
@@ -69,9 +69,10 @@
         for (const [kg, wdh] of l) saetze.push({ exercise_name: n, weight: kg, reps: wdh });
       }
     if (falsch) return aus(`Die Sätze bei „${falsch}“ kann ich nicht lesen. Schreib sie zum Beispiel als 60×8 60×8.`);
+    const km = sport === 'gym' ? 0 : T.feldZahl(T.$('#g-km'));
+    if (Number.isNaN(km)) return aus('Die Strecke kann ich nicht lesen. Schreib sie zum Beispiel als 32,5.');
     const id = alt ? alt.id : `ich-${w('date')}-${Math.random().toString(36).slice(2, 7)}`,
-      typ = { gym: 'WeightTraining', ride: 'Ride', run: 'Run', swim: 'Swim', other: 'Workout' }[sport],
-      km = parseFloat(w('km')) || 0;
+      typ = { gym: 'WeightTraining', ride: 'Ride', run: 'Run', swim: 'Swim', other: 'Workout' }[sport];
     let o = T.actBase(
       {
         id,
@@ -79,12 +80,13 @@
         description: w('txt'),
         sport_type: typ,
         start_local: `${w('date')}T${w('zeit')}:00`,
-        summary: { moving_time: sek, distance: sport === 'gym' ? 0 : km * 1000 }
+        summary: { moving_time: sek, distance: km * 1000 }
       },
       S.cfg
     );
     o.sport = sport;
     o.src = 'ich';
+    if (w('txt')) o.txt = w('txt'); // vollständig, actBase kürzt lange Beschreibungen
     delete o.cm;
     if (sport === 'gym') {
       delete o.tss;
@@ -134,7 +136,7 @@
         delete n.act;
         T.put('plan', roh.id, n).catch(() => {});
       }
-      T.toast('Eintrag gelöscht', () => {
+      T.toast('Gelöscht', () => {
         T.put('act', a.id, a).catch(() => {});
         if (roh) T.put('plan', roh.id, roh).catch(() => {});
         T.refresh();

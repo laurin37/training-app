@@ -37,6 +37,13 @@
     const s = Number(x).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
     return /[1-9]/.test(s) ? s.replace('-', '−') : s.replace('-', '');
   };
+  // Zahl aus einer Eingabe, mit Komma oder Punkt. Leer: null, keine Zahl zwischen von und bis: NaN
+  T.zahl = (s, von = -Infinity, bis = Infinity) => {
+    s = String(s).trim();
+    if (!s) return null;
+    const x = /^\d*[.,]?\d*$/.test(s) ? parseFloat(s.replace(',', '.')) : NaN;
+    return x >= von && x <= bis ? x : NaN;
+  };
   T.hm = sec => {
     if (sec == null) return '–';
     const m = Math.round(sec / 60);

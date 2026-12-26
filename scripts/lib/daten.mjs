@@ -75,7 +75,7 @@ export class Ordner {
     const m = new Map();
     for (const a of this.arch.values()) if (a.id.startsWith('acts')) for (const x of a.items || []) m.set(x.id, x);
     for (const [k, x] of this.act) m.set(k, x);
-    return [...m.values()].sort((a, b) => (a.date + a.start < b.date + b.start ? -1 : 1));
+    return [...m.values()].filter(a => D.ok(a.date)).sort((a, b) => (a.date + a.start < b.date + b.start ? -1 : 1));
   }
   days() {
     const m = new Map();
