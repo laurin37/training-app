@@ -127,7 +127,7 @@
     });
   // Dauer und Belastung kommen immer aus dem Workout-Text, wenn es einen gibt; so genügt beim Planen der Text
   const full = p => {
-    const o = mitSport(Object.assign({ sport: 'ride', type: 'ga', title: 'Einheit' }, p)),
+    const o = mitSport(Object.assign({ sport: 'ride', type: 'ga', title: p.type === 'ruhe' ? T.TY.ruhe : 'Einheit' }, p)),
       q = p.code && S.cfg ? T.planOf(p) : null;
     if (q) {
       o.dur = q.sec;

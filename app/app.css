@@ -216,10 +216,13 @@ header.kopf {
   font-size: 18px;
   white-space: nowrap;
   margin-right: auto;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
 }
-.brand svg {
-  width: 34px;
-  height: 34px;
+.brand[disabled] {
+  cursor: default;
 }
 .nav {
   display: flex;
@@ -872,6 +875,127 @@ svg text {
   height: 100%;
   background: var(--c);
   border-radius: 6px;
+}
+
+/* Übersicht: Heute mit Tages-Check, darunter die letzten und die nächsten Einheiten */
+.heute article + article,
+.heute :not(.head) + .sonst {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+/* auch am Handy rechts: Hier steht nur ein Symbol, kein langer Text */
+.heute .uh {
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+}
+.heute .uh > .st {
+  grid-column: 3;
+}
+@media (min-width: 981px) {
+  /* gleich breit, so steht die Trennlinie über dem Anfang von „Als Nächstes“ */
+  .heute .two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .heute .two > :last-child {
+    padding-left: clamp(20px, 3vw, 44px);
+    border-left: 1px solid var(--line);
+  }
+  .heute.klein .two > :last-child {
+    display: grid;
+    align-content: center;
+  }
+}
+@media (max-width: 980px) {
+  .heute .two > :last-child {
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+  }
+}
+@media (min-width: 721px) {
+  /* Beschriftung, Eingabe und der Grund, falls eine Zahl nicht passt, stehen je auf einer Höhe */
+  .form.kurz {
+    grid-template: repeat(3, auto) / minmax(0, 1fr) 140px;
+    gap: 0 14px;
+  }
+  .form.kurz > .fld {
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    align-items: end;
+  }
+}
+@media (max-width: 720px) {
+  .form.kurz > label {
+    grid-template-columns: minmax(0, 1fr) 110px;
+    align-items: center;
+  }
+  .form.kurz .falsch {
+    grid-column: 1/-1;
+  }
+}
+.paar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto repeat(3, auto);
+  gap: 10px clamp(10px, 3vw, 44px);
+}
+.paar > div {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 4;
+}
+.paar > div > p {
+  grid-row: span 3;
+}
+.paar .ses .w {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--ink2);
+}
+@media (min-width: 721px) {
+  .paar .ses {
+    grid-template-columns: 34px minmax(0, 1fr) auto auto;
+    align-content: center;
+  }
+  .paar .ses .t,
+  .paar .ses .d {
+    grid-column: 2;
+  }
+  .paar .ses .w {
+    grid-row: 1/3;
+    grid-column: 3;
+  }
+  .paar .ses .st {
+    grid-column: 4;
+  }
+}
+@media (max-width: 720px) {
+  .paar .ses {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    padding: 9px;
+    align-content: start;
+  }
+  .paar .ses .tile {
+    grid-row: 1;
+    width: 28px;
+    height: 28px;
+  }
+  .paar .ses .tile .ic {
+    width: 18px;
+    height: 18px;
+  }
+  .paar .ses .w {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .paar .ses .st {
+    grid-row: 1;
+    grid-column: 3;
+  }
+  .paar .ses .t,
+  .paar .ses .d {
+    grid-column: 1/-1;
+  }
 }
 
 /* Tagesansicht */
