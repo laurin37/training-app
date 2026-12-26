@@ -1,4 +1,4 @@
-/* Tagesansicht: Soll gegen Ist, Tages-Check, Bearbeiten */
+/* Tag (Liste und Tages-Check) und Einheit (Soll gegen Ist), Bearbeiten */
 (function () {
   'use strict';
   const T = window.T,
@@ -316,7 +316,7 @@
     return `<div${mehr ? '' : ' style="margin-top:16px"'}>${mehr ? '' : '<h4 style="margin:0 0 4px;font-size:16px">Belastungsblöcke</h4>'}${T.table(['', ...(q ? ['Vorgabe', 'Ø Soll'] : []), ...(a ? ['Ø Ist', 'Dauer', 'Kadenz', 'Puls', 'Arbeit davor', ...(mehr || []).map(m => m[0])] : ['Kadenz'])], rows, 'nw')}${a && q && !same ? `<p class="muted sm" style="margin-top:6px">Geplant waren ${pi.length} Blöcke, gefahren ${ai.length}.</p>` : ''}${a && ai.some(x => x[5]) ? '<p class="muted sm" style="margin-top:6px">Kadenz: erstes Viertel → letztes Viertel des Blocks.</p>' : ''}</div>`;
   };
 
-  /* ---------- Tag ---------- */
+  /* ---------- Tag und Einheit ---------- */
   const cmp = (p, acts) => {
     const s = f => T.sum(acts, f),
       one = acts.length === 1 && acts[0],
@@ -359,7 +359,7 @@
     }
     return rows;
   };
-  const unit = function (p, acts, i) {
+  const unit = function (p, acts) {
     const t = D.today(),
       main = acts.slice().sort((a, b) => b.sec - a.sec)[0],
       sp = p ? p.sport : main.sport,
@@ -375,14 +375,14 @@
       ['So soll es sich anfühlen', p && p.feel],
       ['Wofür', p && p.goal]
     ].filter(x => x[1]);
-    return `<article class="unit ${sp}" id="u-${esc(p ? p.id : main.id)}"><div class="uh"><span class="tile">${ic(sp)}</span><div><h2>${esc(p ? p.title : main.name || T.SP[sp])}</h2><p class="muted">${esc([p ? T.TY[p.type] || T.SP[sp] : main.gt ? T.TY[main.art] : 'ungeplant', has && main.leicht && !(p && T.K.sollLeicht(p, main)) ? 'leicht' : '', p && p.key ? 'Schlüsseleinheit' : '', p && sp === 'ride' ? (p.in === 0 ? 'draußen' : 'indoor') : '', p && p.was ? 'verschoben vom ' + D.day(p.was) : '', has ? `${main.start} Uhr` + (p && main.name && main.name !== p.title && !T.K.passt(p, main) ? `, aufgezeichnet als „${main.name}“` : '') : ''].filter(Boolean).join(' · '))}</p></div>${v ? `<span class="st ${v.k === 'ok' ? 'ok' : 'warn'}">${ic(v.k === 'ok' ? 'check' : 'warn')}${esc(v.t)}</span>` : T.badge(st)}</div>
+    return `<article class="unit ${sp}"><div class="uh"><span class="tile">${ic(sp)}</span><div><h1>${esc(p ? p.title : main.name || T.SP[sp])}</h1><p class="muted">${esc([p ? T.TY[p.type] || T.SP[sp] : main.gt ? T.TY[main.art] : 'ungeplant', has && main.leicht && !(p && T.K.sollLeicht(p, main)) ? 'leicht' : '', p && p.key ? 'Schlüsseleinheit' : '', p && sp === 'ride' ? (p.in === 0 ? 'draußen' : 'indoor') : '', p && p.was ? 'verschoben vom ' + D.day(p.was) : '', has ? `${main.start} Uhr` + (p && main.name && main.name !== p.title && !T.K.passt(p, main) ? `, aufgezeichnet als „${main.name}“` : '') : ''].filter(Boolean).join(' · '))}</p></div>${v ? `<span class="st ${v.k === 'ok' ? 'ok' : 'warn'}">${ic(v.k === 'ok' ? 'check' : 'warn')}${esc(v.t)}</span>` : T.badge(st)}</div>
   ${p && p.why && st === 'skipped' ? `<p class="muted" style="margin-top:10px">${esc(p.why)}</p>` : ''}${p && p.cond && !has ? `<p class="cond">${ic('warn')}<span>${esc(p.cond)}</span></p>` : ''}
-  ${sp !== 'gym' ? `<div class="plot" data-plot="${i}"></div>${has ? `<div data-pb="${i}"></div>` : ''}` : ''}
+  ${sp !== 'gym' ? `<div class="plot" data-plot></div>${has ? '<div data-pb></div>' : ''}` : ''}
   <div style="margin-top:14px;max-width:560px">${T.table(
     ['', ...(p ? [has ? 'Soll' : 'Plan'] : []), ...(has ? ['Ist'] : [])],
     rows.filter(r => (p && r[1]) || (has && r[2])).map(r => [r[0], ...(p ? [r[1] || '–'] : []), ...(has ? [r[2] || '–'] : [])])
   )}</div>
-  ${has ? (sp === 'gym' ? '' : `<div class="einzel" data-einzel="${i}"></div>`) : sp === 'ride' ? T.ivTable(p, null) : ''}
+  ${has ? (sp === 'gym' ? '' : '<div class="einzel" data-einzel></div>') : sp === 'ride' ? T.ivTable(p, null) : ''}
   ${main && main.ex ? `<div style="margin-top:16px">${T.gymSaetze(main, true)}</div>` : ''}${sp === 'gym' && st === 'planned' ? T.gymGeplant(p) : ''}
   ${main && main.txt ? `<p class="muted" style="margin-top:12px">Notiz zur Aufzeichnung: ${T.br(main.txt)}</p>` : ''}
   ${acts
@@ -434,47 +434,62 @@
       ].filter(Boolean);
     return (
       h +
-      `<div class="panel ${p.sport}"><h3>Letztes Mal: <button type="button" class="lnk" data-a="day" data-d="${x.p.date}">${esc(D.day(x.p.date))}</button></h3><p class="muted" style="margin:2px 0 8px">${esc(x.p.title)}</p>${
+      `<div class="panel ${p.sport}"><h3>Letztes Mal: <button type="button" class="lnk" data-a="day" data-d="${x.p.date}" data-id="${esc(x.p.id)}">${esc(D.day(x.p.date))}</button></h3><p class="muted" style="margin:2px 0 8px">${esc(x.p.title)}</p>${
         a.ex ? T.gymSaetze(a) : T.table(['', ''], R).replace(/<thead>.*?<\/thead>/, '')
       }</div>`
     );
   };
+  const spalten = (links, rechts) => (rechts ? `<div class="two"><div>${links}</div>${rechts}</div>` : `<div>${links}</div>`);
+  // Der Tag zählt seine Einheiten nur auf. Alles Genaue steht auf der Seite der Einheit
   T.viewDay = function (el) {
     const d = T.ui.date,
       x = T.dayOf(d),
       wk = T.weekOf(T.blocks(), d),
       l = T.loadAt(d),
-      units = [...x.rows.map(r => [r.p, r.acts]), ...x.extra.filter(a => !a.cm).map(a => [null, [a]])],
+      units = [...x.rows.map(r => T.ses(r)), ...x.extra.filter(a => !a.cm).map(a => T.xtra(a))],
       cm = x.extra.filter(a => a.cm),
-      c = T.days().get(d) || {};
-    el.innerHTML = `<section class="band"><div class="wrap">${T.calBar(D.long(d), [wk ? `${wk.b.name}, Woche ${wk.i + 1} von ${wk.n}` : '', l ? `Fitness ${nf(l.c)}, Form ${nf(T.formPct(l))} %${l.fut ? ' (Prognose)' : ''}` : ''].filter(Boolean).join(' · '))}<div class="two"><div>${T.evTag(d)}<div data-ampel="${d}">${T.ampelZeile(d)}</div>${units.map((u, i) => unit(u[0], u[1], i)).join('') || `<div class="empty"><h2>Frei</h2><p class="muted" style="margin-top:6px">An diesem Tag ist nichts geplant${d <= D.today() ? ' und es wurde keine Einheit aufgezeichnet' : ''}.</p></div>`}${d <= D.today() ? `<div class="row" style="margin-top:26px"><button type="button" class="btn q" data-a="log" data-d="${d}">${ic('plus', 's')}Einheit nachtragen</button></div>` : ''}${cm.length ? `<p class="muted" style="margin-top:20px">Alltagsfahrten: ${cm.map(a => `${hm(a.sec)}${a.km ? ', ' + nf(a.km, 1) + ' km' : ''}`).join(' · ')}</p>` : ''}</div>
-  <div class="list" style="gap:20px">${d <= D.today() ? `<div class="panel"><div class="head"><h3>Tages-Check</h3><span class="muted sm" data-saved="${d}">${c.at ? 'Gespeichert' : ''}</span></div>${T.checkForm(d)}${c.rpe || c.reserve ? `<p class="muted sm" style="margin-top:12px">Aus dem alten Logbuch: ${esc([c.rpe ? 'RPE ' + c.rpe : '', c.reserve ? 'Reserve ' + c.reserve : ''].filter(Boolean).join(', '))}</p>` : ''}</div>` : ''}${units
-    .filter(u => u[0])
-    .map(u => side(u[0], u[1]))
-    .join('')}</div></div></div></section>`;
-    units.forEach(async ([p, acts], i) => {
-      const box = T.$(`[data-plot="${i}"]`, el);
-      if (!box) return;
-      const a = acts.slice().sort((m, n) => n.sec - m.sec)[0];
-      if (p) T.ridePlot(box, p, null, null);
-      if (a) {
-        const tr = await T.trace(a.id);
-        if (!box.isConnected && !el.contains(box)) return;
-        const pb = T.$(`[data-pb="${i}"]`, el);
-        if (tr) {
-          if (!box.isConnected) return;
-          T.ridePlot(box, p, a, tr);
-          if (pb) T.pulsBox(pb, a, tr);
-        } else if (!p) box.remove();
-        const ez = T.$(`[data-einzel="${i}"]`, el);
-        if (ez) T.einzelBox(ez, p, a, tr);
-      }
-    });
-    if (T.ui.focus) {
-      const u = T.$('#u-' + CSS.escape(T.ui.focus), el);
-      T.ui.focus = null;
-      if (u && units.length > 1) u.scrollIntoView({ block: 'start' });
-    }
+      c = T.days().get(d) || {},
+      bis = d <= D.today();
+    el.innerHTML = `<section class="band"><div class="wrap">${T.calBar(D.long(d), [wk ? `${wk.b.name}, Woche ${wk.i + 1} von ${wk.n}` : '', l ? `Fitness ${nf(l.c)}, Form ${nf(T.formPct(l))} %${l.fut ? ' (Prognose)' : ''}` : ''].filter(Boolean).join(' · '))}${spalten(
+      `${T.evTag(d)}<div data-ampel="${d}">${T.ampelZeile(d)}</div>${units.length ? `<div class="list tagl">${units.join('')}</div>` : `<div class="empty"><h2>Frei</h2><p class="muted" style="margin-top:6px">An diesem Tag ist nichts geplant${bis ? ' und es wurde keine Einheit aufgezeichnet' : ''}.</p></div>`}${bis ? `<div class="row" style="margin-top:26px"><button type="button" class="btn q" data-a="log" data-d="${d}">${ic('plus', 's')}Einheit nachtragen</button></div>` : ''}${cm.length ? `<p class="muted" style="margin-top:20px">Alltagsfahrten: ${cm.map(a => `${hm(a.sec)}${a.km ? ', ' + nf(a.km, 1) + ' km' : ''}`).join(' · ')}</p>` : ''}`,
+      bis
+        ? `<div class="panel"><div class="head"><h3>Tages-Check</h3><span class="muted sm" data-saved="${d}">${c.at ? 'Gespeichert' : ''}</span></div>${T.checkForm(d)}${c.rpe || c.reserve ? `<p class="muted sm" style="margin-top:12px">Aus dem alten Logbuch: ${esc([c.rpe ? 'RPE ' + c.rpe : '', c.reserve ? 'Reserve ' + c.reserve : ''].filter(Boolean).join(', '))}</p>` : ''}</div>`
+        : ''
+    )}</div></section>`;
+  };
+
+  /* ---------- Einheit ---------- */
+  // Zur Kennung einer geplanten oder aufgezeichneten Einheit: [Plan oder null, Aufzeichnungen, Tag]
+  T.einheitVon = function (id) {
+    const p = T.plans().find(x => x.id === id),
+      a = !p && T.acts().find(x => x.id === id),
+      d = (p || a || {}).date;
+    if (!d) return null;
+    const r = T.dayOf(d).rows.find(x => (p ? x.p.id === id : x.acts.some(y => y.id === id)));
+    return r ? [r.p, r.acts, d] : p ? [p, [], d] : [null, [a], d];
+  };
+  T.viewEinheit = async function (el) {
+    const [p, acts, d] = T.einheitVon(T.ui.einheit),
+      s = p ? side(p, acts) : '',
+      offen = p && T.stateOf(p, acts, D.today()) === 'planned';
+    T.ui.date = d; // nach dem Verschieben führt der Weg zurück zum neuen Tag
+    el.innerHTML = `<section class="band"><div class="wrap"><div class="head" style="align-items:center"><button type="button" class="btn q" data-a="day" data-d="${d}">${ic('left', 's')}${esc(D.day(d))}</button><div class="seg" role="group" aria-label="Zum Kalender"><button type="button" data-a="cal" data-m="woche">Woche</button><button type="button" data-a="cal" data-m="monat">Monat</button></div></div>${spalten(
+      `${offen ? `<div data-ampel="${d}">${T.ampelZeile(d)}</div>` : ''}${unit(p, acts)}`,
+      s && `<div class="list" style="gap:20px">${s}</div>`
+    )}</div></section>`;
+    const box = T.$('[data-plot]', el);
+    if (!box) return;
+    const a = acts.slice().sort((m, n) => n.sec - m.sec)[0];
+    if (p) T.ridePlot(box, p, null, null);
+    if (!a) return;
+    const tr = await T.trace(a.id),
+      ez = T.$('[data-einzel]', el);
+    if (!ez || !ez.isConnected || !el.contains(box)) return; // inzwischen steht dort etwas anderes
+    if (tr) {
+      T.ridePlot(box, p, a, tr);
+      T.pulsBox(T.$('[data-pb]', el), a, tr);
+    } else if (!p) box.remove();
+    T.einzelBox(ez, p, a, tr);
   };
 
   /* ---------- Regeln beim Verschieben ---------- */

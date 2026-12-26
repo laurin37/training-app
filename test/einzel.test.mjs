@@ -129,11 +129,11 @@ test('Ähnliche Einheiten: nur Vergleichbares, mehr Watt allein gilt nicht als e
   assert.equal(Z.aehnlich({ ...l[0], st: [] }, l, cfg), null);
 });
 
-test('Tagesansicht: Entkopplung, umschaltbare Blöcke, Vergleich', async () => {
+test('Einheit: Entkopplung, umschaltbare Blöcke, Vergleich', async () => {
   const w = welt(),
     a = await w.oeffne(),
     zeig = async x => {
-      a.T.go({ view: 'kalender', mode: 'tag', date: x.date });
+      a.T.go({ view: 'kalender', mode: 'tag', einheit: x.id });
       await bis(() => a.$('.einzel') && a.$('.einzel').textContent, 'Analyse da');
       await warte(20);
       return a.text('.einzel');

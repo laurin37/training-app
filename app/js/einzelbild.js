@@ -294,7 +294,9 @@
             .slice()
             .reverse()
             .map(q => [
-              { html: `<button type="button" class="lnk" data-a="day" data-d="${esc(q.a.date)}">${esc(D.day(q.a.date))}</button>` },
+              {
+                html: `<button type="button" class="lnk" data-a="day" data-d="${esc(q.a.date)}" data-id="${esc(q.a.id)}">${esc(D.day(q.a.date))}</button>`
+              },
               q.a.id === a.id ? 'Diese Einheit' : q.a.name,
               x(q),
               nf(q.hr),

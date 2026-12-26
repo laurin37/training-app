@@ -152,7 +152,7 @@
       info = p
         ? [T.TY[p.type], meta(p, acts, st), p.sport === 'ride' ? (p.in === 0 ? 'draußen' : 'indoor') : '']
         : [x.gt ? T.TY[x.art] : 'ungeplant', meta(x, acts, st), x.km ? nf(x.km, 1) + ' km' : ''];
-    return `<article class="${x.sport}"><div class="uh"><span class="tile">${ic(x.sport)}</span><div><h3>${p ? T.keym(p) + esc(p.title) : esc(x.name || T.SP[x.sport])}</h3><p class="muted">${esc(info.filter(Boolean).join(' · '))}</p></div>${T.badge(st, p && T.verdict(p, acts))}</div>${p ? T.mini(p, 160, 40).replace('class="mini"', 'class="mini" style="height:54px;margin-top:14px"') : ''}${vor && p.cond ? `<p class="cond">${ic('warn')}<span>${esc(p.cond)}</span></p>` : ''}${vor && p.struct ? `<p style="margin-top:12px">${esc(p.struct)}</p>` : ''}${vor && p.fuel ? `<p class="muted" style="margin-top:8px">Verpflegung: ${esc(p.fuel)}</p>` : ''}${vor && p.sport === 'gym' ? T.gymGeplant(p, true) : ''}</article>`;
+    return `<article class="${x.sport}"><div class="uh"><span class="tile">${ic(x.sport)}</span><div><h3><button type="button" class="zu" data-a="day" data-d="${x.date}" data-id="${esc(x.id)}">${p ? T.keym(p) + esc(p.title) : esc(x.name || T.SP[x.sport])}${ic('right', 's')}</button></h3><p class="muted">${esc(info.filter(Boolean).join(' · '))}</p></div>${T.badge(st, p && T.verdict(p, acts))}</div>${p ? T.mini(p, 160, 40).replace('class="mini"', 'class="mini" style="height:54px;margin-top:14px"') : ''}${vor && p.cond ? `<p class="cond">${ic('warn')}<span>${esc(p.cond)}</span></p>` : ''}${vor && p.struct ? `<p style="margin-top:12px">${esc(p.struct)}</p>` : ''}${vor && p.fuel ? `<p class="muted" style="margin-top:8px">Verpflegung: ${esc(p.fuel)}</p>` : ''}${vor && p.sport === 'gym' ? T.gymGeplant(p, true) : ''}</article>`;
   };
   // Heute und Tages-Check in einem Block. Ohne Einheit bleibt er klein und fragt nur nach Beinen und Schlaf
   const heute = function (t) {
@@ -168,7 +168,7 @@
         .filter(r => r.p.type === 'ruhe' || aus(r))
         .map(r => (aus(r) ? 'Fällt aus: ' + r.p.title : [r.p.title, r.p.struct].filter(Boolean).join(': ')));
     if (!l.length && !ev.length && !sonst.length) sonst.push('Frei, nichts geplant.');
-    return `<div class="panel heute${voll ? '' : ' klein'}"><div class="two"><div><div class="head"><div><h2>Heute</h2><p class="muted">${esc(D.long(t).slice(0, -5))}</p></div><button type="button" class="btn q" data-a="day" data-d="${t}">Details</button></div>${T.evTag(t)}<div data-ampel="${t}">${T.ampelZeile(t)}</div>${l.join('')}${sonst.map(z => `<p class="sonst">${esc(z)}</p>`).join('')}</div>
+    return `<div class="panel heute${voll ? '' : ' klein'}"><div class="two"><div><div class="head"><div><h2>Heute</h2><p class="muted">${esc(D.long(t).slice(0, -5))}</p></div><button type="button" class="btn q" data-a="day" data-d="${t}">Zum Tag</button></div>${T.evTag(t)}<div data-ampel="${t}">${T.ampelZeile(t)}</div>${l.join('')}${sonst.map(z => `<p class="sonst">${esc(z)}</p>`).join('')}</div>
   <div>${voll ? '<h3 style="margin-bottom:12px">Tages-Check</h3>' : ''}${T.checkForm(t, !voll)}</div></div></div>`;
   };
   // Die letzten n erledigten Einheiten vor heute, die neueste zuerst
@@ -290,7 +290,7 @@
       m = u.mode,
       d = u.date,
       t = D.today();
-    if (m === 'tag') return T.viewDay(el);
+    if (m === 'tag') return u.einheit ? T.viewEinheit(el) : T.viewDay(el);
     const mon = D.mon(d),
       f = D.first(d),
       wk = T.weekOf(T.blocks(), mon),
@@ -335,7 +335,7 @@
           .filter(a => !a.cm)
           .map(
             a =>
-              `<button type="button" class="pill ${a.sport} ${a.gt ? 'done' : 'extra'}" data-a="day" data-d="${d}" title="${esc(a.name)}">${ic(a.sport)}<span>${esc(a.name)}</span></button>`
+              `<button type="button" class="pill ${a.sport} ${a.gt ? 'done' : 'extra'}" data-a="day" data-d="${d}" data-id="${esc(a.id)}" title="${esc(a.name)}">${ic(a.sport)}<span>${esc(a.name)}</span></button>`
           )
           .join('')}</div>`;
       }

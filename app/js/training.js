@@ -371,7 +371,7 @@
       if (gym) T.put('gym', gym.id, gym).catch(() => {});
       zurueck(alt);
     });
-    T.go({ view: 'kalender', mode: 'tag', date: a.date });
+    T.go({ view: 'kalender', mode: 'tag', date: a.date, einheit: a.id });
   };
 
   /* ---------- Fenster zu einer Übung ---------- */

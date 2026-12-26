@@ -230,7 +230,7 @@
     flush();
     const a = act(id);
     if (!a) return;
-    T.go({ view: 'kalender', mode: 'tag', date: a.date, puls: id, focus: null });
+    T.go({ view: 'kalender', mode: 'tag', date: a.date, einheit: id, puls: id });
     setTimeout(() => {
       const e = T.$('#puls');
       if (e) e.scrollIntoView({ block: 'start' });

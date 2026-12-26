@@ -28,7 +28,9 @@
   const pl = (n, a, b) => `${nf(n)} ${n === 1 ? a : b}`;
   const sicher = (p, n) => (p == null ? '' : `Sicherheit: ${B.sicher(p, n)}${B.sicher(p, n) === 'gering' ? ', kann Zufall sein' : ''}.`);
   const fig = T.fig;
-  const dayBtn = d => ({ html: `<button type="button" class="lnk" data-a="day" data-d="${d}">${esc(D.day(d))}</button>` });
+  const dayBtn = x => ({
+    html: `<button type="button" class="lnk" data-a="day" data-d="${x.date}" data-id="${esc(x.id)}">${esc(D.day(x.date))}</button>`
+  });
   let jobs = [];
   const plot = (id, f) => jobs.push(el => f(T.$('#' + id, el)));
 
@@ -217,7 +219,7 @@
             legend: T.legend([...(a.L.length ? [[DAVOR, wn, 'l']] : []), [JETZT, `letzte ${R.w} Wochen`, 'l']]),
             tab: T.table(
               ['Fahrt', ...B.BINS.slice(1).map(x => 'nach ' + x[2])],
-              [...b.L, ...a.L].map(x => [dayBtn(x.a.date), ...x.z.slice(1).map(z => (z == null ? '–' : T.sign(z)))])
+              [...b.L, ...a.L].map(x => [dayBtn(x.a), ...x.z.slice(1).map(z => (z == null ? '–' : T.sign(z)))])
             )
           }
         )
@@ -253,7 +255,7 @@
               ['Einheit', 'Titel', 'Über 90 %', 'Puls gültig'],
               V.slice()
                 .reverse()
-                .map(x => [dayBtn(x.a.date), x.p.title, x.a.ivq >= 70 ? nf(x.a.h90 / 60) + ' min' : 'nicht gewertet', x.a.ivq + ' %'])
+                .map(x => [dayBtn(x.a), x.p.title, x.a.ivq >= 70 ? nf(x.a.h90 / 60) + ' min' : 'nicht gewertet', x.a.ivq + ' %'])
             )
           }
         )
@@ -289,7 +291,7 @@
               ['Fahrt', 'Blöcke', 'Ø Watt', 'Ø Puls', 'Watt je Schlag'],
               P.slice()
                 .reverse()
-                .map(x => [dayBtn(x.a.date), x.n, nf(x.w) + ' W', nf(x.h) + ' bpm', nf(x.w / x.h, 2)])
+                .map(x => [dayBtn(x.a), x.n, nf(x.w) + ' W', nf(x.h) + ' bpm', nf(x.w / x.h, 2)])
             )
           }
         )
@@ -409,7 +411,7 @@
           K.slice(-24)
             .reverse()
             .map(k => [
-              dayBtn(k.p.date),
+              dayBtn(k.p),
               k.p.title,
               {
                 html: `${wort(k.u)}${[...k.s, ...k.g].length ? `<br><span class="muted sm">${esc([...k.s, ...k.g].join(', '))}</span>` : ''}`

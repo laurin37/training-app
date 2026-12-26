@@ -109,10 +109,11 @@
       }
       const x = T.dayOf(d),
         gemacht = l.filter(a => a.date === d),
-        geplant = x.rows.filter(r => r.p.sport === 'gym' && T.stateOf(r.p, r.acts, heute) === 'planned').map(r => r.p.title),
-        namen = gemacht.length ? gemacht.map(a => a.name) : geplant;
+        geplant = x.rows.filter(r => r.p.sport === 'gym' && T.stateOf(r.p, r.acts, heute) === 'planned').map(r => r.p),
+        da = gemacht.length ? gemacht : geplant,
+        namen = da.map(e => e.name || e.title);
       h += namen.length
-        ? `<button type="button" class="kt ${gemacht.length ? 'ja' : 'soll'}${d === heute ? ' heute' : ''}" data-a="day" data-d="${d}" aria-label="${esc(`${D.long(d)}: ${namen.join(', ')}, ${gemacht.length ? 'gemacht' : 'geplant'}`)}">${+d.slice(8)}<span>${esc(K.kurz(namen[0]))}</span></button>`
+        ? `<button type="button" class="kt ${gemacht.length ? 'ja' : 'soll'}${d === heute ? ' heute' : ''}" data-a="day" data-d="${d}"${da.length === 1 ? ` data-id="${esc(da[0].id)}"` : ''} aria-label="${esc(`${D.long(d)}: ${namen.join(', ')}, ${gemacht.length ? 'gemacht' : 'geplant'}`)}">${+d.slice(8)}<span>${esc(K.kurz(namen[0]))}</span></button>`
         : `<div class="kt${d === heute ? ' heute' : ''}">${+d.slice(8)}</div>`;
     }
     const saetze = T.sum(l, a => a.sets);
