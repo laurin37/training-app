@@ -546,9 +546,6 @@ svg text {
   min-height: 52px;
   overflow: hidden;
 }
-.ses:hover {
-  border-color: var(--c);
-}
 .ses .tile {
   grid-row: 1/3;
   width: 34px;
@@ -602,6 +599,13 @@ svg text {
 .ses.extra {
   border-style: dotted;
   border-color: var(--c);
+}
+/* Nach allen Zuständen, sonst überschreiben sie den Rahmen */
+.ses:hover {
+  border-color: var(--c);
+}
+.ses.extra:hover {
+  border-style: solid;
 }
 .mini {
   display: block;
@@ -660,8 +664,12 @@ svg text {
   cursor: pointer;
 }
 @media (hover: hover) {
-  [data-drop]:hover {
+  /* Über einer Einheit gilt der Klick ihr, nicht dem Tag */
+  [data-drop]:hover:not(:has([data-id]:hover)) {
     box-shadow: inset 0 0 0 1.5px var(--ink2);
+  }
+  .pill[data-id]:hover {
+    outline: 1.5px solid var(--ink);
   }
 }
 .wk {
