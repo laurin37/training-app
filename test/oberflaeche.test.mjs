@@ -170,6 +170,34 @@ test('Übersicht ganz am Anfang: ohne Einheiten und ohne Plan', async () => {
   assert.match(a.text('.paar'), /Zuletzt\s?Noch keine Einheit\..*Als Nächstes\s?Nichts geplant\./);
 });
 
+test('Übersicht: Kennzahl führt zum Diagramm, die Woche zum Tag', async () => {
+  const a = await welt().oeffne();
+  assert.equal(a.$$('.wbar button').length, 7);
+  assert.match(a.$('.wbar .heut').getAttribute('aria-label'), /^Mi 10\.3\.: .*geplant$/);
+  assert.equal(a.$$('.kz svg').length, 4);
+  a.klick('.kz[data-z="c-fit"]');
+  assert.deepEqual([a.T.ui.view, a.T.ui.sport], ['fortschritt', 'ride']);
+  assert.ok(a.$('#c-fit'));
+});
+
+test('Analyse: vier Bereiche, Diagramme gezeichnet, Farbtafel zeigt das gewählte Paar', async () => {
+  const a = await welt().oeffne();
+  a.T.go({ view: 'analyse' });
+  assert.ok(a.$$('.kacheln li').length > 6);
+  for (const k of a.$$('.kacheln li')) assert.ok(a.T.$('div svg', k), k.textContent);
+  for (const [teil, sel] of [
+    ['puls', '#a-pl svg'],
+    ['einheiten', '#a-block svg'],
+    ['einfluss', '#a-zz svg']
+  ]) {
+    a.klick(`[data-a="anateil"][data-n="${teil}"]`);
+    assert.ok(a.$(sel), teil);
+  }
+  a.klick('[data-a="paar"][data-x="t3"][data-y="legs"]');
+  assert.deepEqual([a.T.ui.xk, a.T.ui.yk], ['t3', 'legs']);
+  assert.equal(a.$('[data-a="paar"][aria-pressed="true"]').dataset.y, 'legs');
+});
+
 test('„Das fällt auf“ steht in der Analyse, nicht auf der Übersicht', async () => {
   const a = await welt().oeffne();
   assert.doesNotMatch(a.text(), /Das fällt auf/);
@@ -645,4 +673,13 @@ test('Ein Eintrag mit falschem Datum hält die Ansichten nicht auf', async () =>
     a.T.go(o);
     assert.doesNotMatch(a.text(), /lässt sich gerade nicht zeigen/, JSON.stringify(o));
   }
+});
+
+test('Abgelehnte Übertragung: der Grund steht ohne Adresse da', async () => {
+  const w = welt(),
+    id = HEUTE + '-ride',
+    hinweis = 'Zwift: Athlete i1 POST https://zwift.example/api?x=1&y=2 failed: 429:';
+  w.lege('meta/status', { verbunden: true, einheiten: { [id]: { hinweis } } });
+  const a = await w.oeffne();
+  assert.equal(a.T.icuNote({ id }), 'Zwift: zu viele Anfragen (429)');
 });

@@ -410,7 +410,7 @@ header.kopf {
   padding: 0 max(16px, calc((100vw - 1240px) / 2));
   position: relative;
   z-index: 1;
-  margin-bottom: -12px;
+  margin-bottom: 4px;
 }
 .hero .top > div:first-child {
   max-width: 640px;
@@ -1745,15 +1745,34 @@ table.nw td:last-child {
   flex-direction: column;
   gap: 7px;
 }
+.evl {
+  max-width: 760px;
+}
 .evl li {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) 110px minmax(0, 7fr);
-  gap: 4px 24px;
-  padding: 14px 0;
   border-top: 1px solid var(--line);
 }
 .evl li:last-child {
   border-bottom: 1px solid var(--line);
+}
+.evl summary,
+.evl .ohne {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 60px;
+  padding: 8px 0;
+  font-weight: 400;
+}
+.evl .ohne {
+  padding-left: 23px;
+}
+.evl span:first-child {
+  flex: 1;
+}
+.evl small {
+  display: block;
+  font-size: 14px;
+  color: var(--ink2);
 }
 .evl .in {
   white-space: nowrap;
@@ -1762,16 +1781,13 @@ table.nw td:last-child {
   font-size: 20px;
   font-weight: 800;
 }
+.evl details > p {
+  padding: 0 0 14px 23px;
+}
 .ins details > ul > li:last-child {
   border-bottom: 0;
 }
 @media (max-width: 720px) {
-  .evl li {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .evl li > p:last-child {
-    grid-column: 1/-1;
-  }
   .hero .top {
     margin-bottom: -2px;
   }
@@ -2481,5 +2497,302 @@ body:has(#laeuft:not([hidden], .pause)) main {
 @media (max-width: 420px) {
   .muskeln li {
     grid-template-columns: minmax(0, 9em) minmax(0, 1fr) 2.4em;
+  }
+}
+
+/* Übersicht: Kennzahlen mit kleinem Verlauf, die Woche als Säulen */
+.kzs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(118px, 1fr));
+  gap: 10px;
+  flex: 1 1 520px;
+}
+.kz {
+  display: grid;
+  align-content: start;
+  text-align: left;
+  border: 0;
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--paper) 62%, transparent);
+}
+.kz:hover {
+  background: var(--paper);
+}
+.kz > span {
+  font-size: 14px;
+}
+.kz > b {
+  font-size: 25px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.kz > small {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink2);
+  min-height: 1.5em;
+}
+.kz > i {
+  display: block;
+  height: 36px;
+  margin-top: 6px;
+}
+.kz svg,
+.kacheln svg {
+  display: block;
+}
+.hinw > summary > span {
+  font-weight: 700;
+}
+.hinw small {
+  display: block;
+  font-weight: 400;
+  font-size: 14px;
+  color: var(--ink2);
+}
+.hinw > p {
+  margin-top: 8px;
+}
+.panel.hinw {
+  padding-block: 10px;
+}
+.wbar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  max-width: 760px;
+}
+.wbar button {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 10px;
+  padding: 8px 0;
+  background: none;
+}
+.wbar button:hover {
+  background: var(--paper);
+}
+.wbar .heut {
+  background: var(--sky);
+}
+.wbar .s {
+  position: relative;
+  width: min(30px, 70%);
+  height: 110px;
+  margin-top: 20px;
+  border-bottom: 1px solid var(--ink2);
+}
+.wbar .s > * {
+  position: absolute;
+  inset: auto 0 0;
+}
+.wbar .s > small {
+  inset-inline: -12px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+}
+.wbar .soll {
+  border-top: 2.5px solid var(--ink);
+  margin-inline: -4px;
+}
+/* Solange nichts gemacht ist, füllt sich die geplante Zeit hell */
+.wbar .leer + .soll {
+  background: linear-gradient(var(--paper) 0 0) center / calc(100% - 8px) 100% no-repeat;
+}
+.wbar .ist {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  border-radius: 5px 5px 0 0;
+  overflow: hidden;
+}
+.wbar .ist i {
+  background: var(--c);
+  min-height: 2px;
+}
+.wbar .sy {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  min-height: 24px;
+  color: var(--ink2);
+}
+.wbar .sy .ic {
+  width: 19px;
+  height: 19px;
+  color: var(--c);
+}
+.wbar b {
+  font-size: 14px;
+}
+@media (max-width: 720px) {
+  .kzs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
+/* Analyse: Kacheln, Einheiten als Reihe, Farbtafel */
+.ana {
+  gap: 10px;
+}
+.kacheln {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+.kacheln li {
+  display: grid;
+  grid-template-rows: 1fr auto 44px auto;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--paper);
+}
+.kacheln h3 {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.kacheln .wert b {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.kacheln .wert span {
+  white-space: nowrap;
+}
+.muskeln.breit li {
+  grid-template-columns: minmax(0, 9em) minmax(0, 1fr) auto;
+}
+.muskeln.breit strong {
+  min-width: 5em;
+}
+.spur.voll {
+  background: color-mix(in srgb, var(--c) 18%, var(--paper));
+  border-radius: 0 4px 4px 0;
+  overflow: hidden;
+}
+.spur.soll {
+  --c: var(--ride);
+}
+.spur em {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 0 4px 4px 0;
+  background: color-mix(in srgb, var(--c) 22%, var(--paper));
+}
+.spur.soll i {
+  position: relative;
+}
+.urteile {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(50px, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+.urteile button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  width: 100%;
+  min-height: 56px;
+  border: 0;
+  border-radius: 8px;
+  padding: 4px 0;
+  font-size: 13px;
+  background: var(--soft);
+}
+.urteile .ic {
+  width: 22px;
+  height: 22px;
+}
+.urteile b {
+  height: 22px;
+  line-height: 20px;
+  font-size: 22px;
+}
+.urteile .gut {
+  background: color-mix(in srgb, var(--good) 20%, var(--paper));
+}
+.urteile .gut .ic {
+  color: var(--good);
+}
+.urteile .schwach {
+  background: color-mix(in srgb, var(--warn) 24%, var(--paper));
+}
+.urteile .schwach .ic {
+  color: var(--warn);
+}
+.heat {
+  display: grid;
+  grid-template-columns: minmax(84px, 2.6fr) repeat(var(--n), minmax(0, 1fr));
+  gap: 2px;
+  margin: 10px 0 12px;
+  font-size: 13px;
+}
+.heat .k {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  justify-self: center;
+  padding-top: 6px;
+  white-space: nowrap;
+}
+.heat .z {
+  align-self: center;
+  line-height: 1.2;
+  padding-right: 4px;
+}
+.heat button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 4px;
+  padding: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in oklab, var(--f) var(--p), var(--soft));
+}
+.heat .auf {
+  font-weight: 800;
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.heat button[aria-pressed='true'] {
+  outline: 3px solid var(--ink);
+  outline-offset: 1px;
+  z-index: 1;
+}
+.legend i.ring {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+#a-paar {
+  scroll-margin-bottom: 90px;
+}
+.fig {
+  scroll-margin-top: 76px;
+}
+.ziele li,
+.hints li {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .kacheln {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .ana .seg {
+    display: flex;
+    width: 100%;
+  }
+  .ana .seg button {
+    flex: 1 1 auto;
+    padding: 0 6px;
+    min-height: 44px;
   }
 }

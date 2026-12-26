@@ -134,7 +134,7 @@
       frei = T.laeuft()
         ? ''
         : `<button type="button" class="btn q" data-a="gstart">${ic('plus', 's')}Freies Training ohne Plan starten</button>`;
-    el.innerHTML = `<section class="band"><div class="wrap"><div><h1>Krafttraining</h1>${p ? `<p class="muted" style="margin-top:6px">Aktiver Plan: ${esc(p.name)}${p.info ? '. ' + esc(p.info) : ''}</p>` : ''}</div>
+    el.innerHTML = `<section class="band"><div class="wrap"><div><h1>Krafttraining</h1>${p ? `<p class="muted" style="margin-top:6px">${esc(p.name)}</p>` : ''}</div>
     <div class="two"><div class="list">${
       p
         ? [...p.tage.slice(ab), ...p.tage.slice(0, ab)].map((t, i) => karte(t, !i)).join('') ||

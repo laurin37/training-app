@@ -122,7 +122,13 @@
       sig = '';
       return;
     }
-    const open = T.$$('details[open]>summary', main).map(x => x.textContent),
+    // „Details“ steht unter jedem Diagramm, deshalb gehört die Überschrift dazu
+    const kenn = x => {
+        const f = x.closest('figure'),
+          h = f && T.$('h3', f);
+        return (h ? h.textContent + '|' : '') + x.textContent;
+      },
+      open = T.$$('details[open]>summary', main).map(kenn),
       foc = document.activeElement && main.contains(document.activeElement) ? document.activeElement : null,
       fk =
         foc && foc.dataset && foc.dataset.a
@@ -141,7 +147,7 @@
       return;
     }
     if (!force || foc) {
-      for (const s of T.$$('details>summary', main)) if (open.includes(s.textContent)) s.parentElement.open = true;
+      for (const s of T.$$('details>summary', main)) if (open.includes(kenn(s))) s.parentElement.open = true;
       if (fk) {
         try {
           const e = T.$(fk, main);

@@ -381,6 +381,41 @@
     });
   };
 
+  /* Kleiner Verlauf ohne Achsen: v Werte (null = keine Messung), cut Zahl der Werte im Zeitraum davor, bars Säulen statt Linie */
+  T.spark = function (el, o) {
+    T.draw(el, w => {
+      const h = o.h || 44,
+        n = o.v.length,
+        cut = o.cut || 0,
+        c = i => (i < cut ? 'var(--swim)' : 'var(--ride)'),
+        da = o.v.map((v, i) => [i, v]).filter(p => p[1] != null && isFinite(p[1])),
+        ys = da.map(p => p[1]);
+      let s = '';
+      if (da.length && o.bars) {
+        const hi = Math.max(...ys) || 1,
+          bw = w / n,
+          b = Math.min(14, bw - 2);
+        for (const [i, v] of da) {
+          const H = Math.max(1.5, (v / hi) * (h - 4));
+          s += `<rect x="${(bw * i + (bw - b) / 2).toFixed(1)}" y="${(h - H).toFixed(1)}" width="${b.toFixed(1)}" height="${H.toFixed(1)}" rx="${Math.min(2, H / 2)}" fill="${c(i)}"/>`;
+        }
+      } else if (da.length) {
+        const lo = Math.min(...ys),
+          hi = Math.max(...ys),
+          P = da.map(([i, v]) => [6 + (i / Math.max(1, n - 1)) * (w - 12), hi > lo ? 6 + ((hi - v) / (hi - lo)) * (h - 12) : h / 2, i]),
+          k = P.findIndex(p => p[2] >= cut),
+          linie = (l, f) =>
+            l.length > 1
+              ? `<path d="${pathOf(l)}" fill="none" stroke="${f}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`
+              : '';
+        s += linie(k < 0 ? P : P.slice(0, k), 'var(--swim)') + (k < 0 ? '' : linie(P.slice(Math.max(0, k - 1)), 'var(--ride)'));
+        const e = P[P.length - 1];
+        s += `<circle class="ring" cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="4.5" fill="${c(e[2])}"/>`;
+      }
+      el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">${s}</svg>`;
+    });
+  };
+
   /* Punktwolke: pts [{x, y, t, rows, c}] */
   T.dotChart = function (el, o) {
     T.draw(el, w => {
@@ -429,7 +464,15 @@
     `<ul class="legend">${items.map(([c, n, k]) => `<li><i class="${k || ''}" style="--c:${c}"></i>${esc(n)}</li>`).join('')}</ul>`;
   T.table = (head, rows, cls) =>
     `<div class="scroll"><table${cls ? ` class="${cls}"` : ''}><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td${i ? '' : ' class="name"'}>${c && c.html != null ? c.html : esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-  T.tab = (head, rows) => `<details class="tabv"><summary>Als Tabelle</summary>${T.table(head, rows)}</details>`;
+  // Erklärung und Tabelle zu einem Diagramm, zugeklappt
+  T.mehr = (info, tab) =>
+    info || tab
+      ? `<details class="tabv"><summary>Details</summary>${info ? `<p class="muted sm">${esc(info)}</p>` : ''}${tab || ''}</details>`
+      : '';
+  // Diagramm mit Befund als Überschrift. kurz: höchstens eine Zeile, zum Beispiel die Zahl der Messungen.
+  // Alles Weitere gehört in o.info. o: legend, body (statt oder nach dem Diagramm), tab, wide, plot: false ohne Diagramm
+  T.fig = (id, titel, kurz, o = {}) =>
+    `<figure class="fig${o.wide ? ' wide' : ''}"><h3>${esc(titel)}</h3>${kurz ? `<p class="muted sm">${esc(kurz)}</p>` : ''}${o.legend || ''}${o.plot === false ? '' : `<div class="plot" id="${id}"></div>`}${o.body || ''}${T.mehr(o.info, o.tab)}</figure>`;
 
   /* ---------- Belastungsprofil einer Einheit ---------- */
   const pcache = new Map();

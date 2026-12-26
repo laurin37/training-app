@@ -101,7 +101,10 @@ const ZEIGE = {
   gym: () => fortschritt('gym'),
   laufen: () => fortschritt('run'),
   schwimmen: () => fortschritt('swim'),
-  analyse: () => app.T.go({ view: 'analyse' }),
+  analyse: () => app.T.go({ view: 'analyse', ana: 'ueber' }),
+  anaPuls: () => app.T.go({ view: 'analyse', ana: 'puls' }),
+  anaEinheiten: () => app.T.go({ view: 'analyse', ana: 'einheiten' }),
+  anaEinfluss: () => app.T.go({ view: 'analyse', ana: 'einfluss' }),
   daten: () => app.T.go({ view: 'daten' }),
   bearbeiten: () => app.T.editDlg(plan.id),
   eintrag: () => app.T.logDlg({ a: app.T.acts().find(a => a.id === kraft.id), d: HEUTE }),
@@ -202,7 +205,7 @@ test('Auch die Analyse zeigt Texte nur als Text', async () => {
       ...(await suche(
         s,
         felder(s).filter(w => texte.includes(w.at(-1))),
-        ['analyse']
+        ['analyse', 'anaPuls', 'anaEinheiten', 'anaEinfluss']
       ))
     );
   funde.push(...(await suche('meta', felder('meta'), ['analyse']))); // steht dort unter „Das fällt auf“

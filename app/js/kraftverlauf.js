@@ -63,10 +63,10 @@
       <p class="muted sm">${best === ende ? 'Das ist der Bestwert in diesem Zeitraum.' : `Bestwert am ${D.short(best.d)}: ${satz(best)}.`} ${
         t
           ? t.gut
-            ? `Entwicklung: ${t.t.replace(' ', '\u00a0')}, verglichen sind die ersten und die letzten Trainings.`
+            ? `Entwicklung: ${t.t.replace(' ', '\u00a0')}.`
             : 'Stärke gehalten.'
           : 'Für eine Entwicklung sind es noch zu wenig Trainings.'
-      } ${info}</p>
+      }</p>
       ${
         m === 'kg'
           ? T.legend([
@@ -74,12 +74,15 @@
               [mix(70), 'geschätztes Maximum', 'd']
             ])
           : ''
-      }<div class="plot" id="c-ex"></div>${T.tab(
-        ['Datum', 'Alle Sätze', ...(m === 'kg' ? ['Geschätztes Maximum'] : [])],
-        l
-          .slice()
-          .reverse()
-          .map(x => [D.mid(x.d), K.saetze(x.s, x.n), ...(m === 'kg' ? [nf(K.wert(x, m)) + ' kg'] : [])])
+      }<div class="plot" id="c-ex"></div>${T.mehr(
+        `${info}${t && t.gut ? ' Die Entwicklung vergleicht die ersten und die letzten Trainings.' : ''}`,
+        T.table(
+          ['Datum', 'Alle Sätze', ...(m === 'kg' ? ['Geschätztes Maximum'] : [])],
+          l
+            .slice()
+            .reverse()
+            .map(x => [D.mid(x.d), K.saetze(x.s, x.n), ...(m === 'kg' ? [nf(K.wert(x, m)) + ' kg'] : [])])
+        )
       )}</figure>`;
   }
 
@@ -132,22 +135,18 @@
       <div><dt>Neue Bestwerte</dt><dd>${nf(rekorde.length)}<small>${rekorde.length ? `zuletzt am ${D.short(rekorde[0].d)}` : 'in diesem Zeitraum'}</small></dd></div>
     </dl>
     <div class="figs">${verlauf(gewaehlt, reihen, jobs)}
-      ${T.fig(
-        'c-sets',
-        `${nf(je(saetze))} Sätze pro Woche im Schnitt`,
-        'Arbeitssätze je Woche. Weniger Beinsätze vor harten Radwochen sind Absicht.',
-        {
-          legend: T.legend(bereiche.map((n, i) => [FARBEN[i], n])),
-          after: T.tab(
-            ['Woche ab', 'Trainings', ...bereiche],
-            S.l
-              .slice()
-              .reverse()
-              .map(w => [D.mid(w.x), nf(w.n), ...w.v.slice(0, bereiche.length).map(x => nf(x))])
-          )
-        }
-      )}
-      <figure class="fig gym"><h3>Sätze pro Woche je Muskelgruppe</h3><p class="muted sm">Schnitt ${zeitraum}. Der Hauptmuskel einer Übung zählt ganz, ein Hilfsmuskel halb. Der Strich steht bei 10 Sätzen, einem üblichen Richtwert zum Aufbauen. Zum Halten reicht deutlich weniger.</p>
+      ${T.fig('c-sets', `${nf(je(saetze))} Sätze pro Woche im Schnitt`, '', {
+        info: 'Arbeitssätze je Woche. Weniger Beinsätze vor harten Radwochen sind Absicht.',
+        legend: T.legend(bereiche.map((n, i) => [FARBEN[i], n])),
+        tab: T.table(
+          ['Woche ab', 'Trainings', ...bereiche],
+          S.l
+            .slice()
+            .reverse()
+            .map(w => [D.mid(w.x), nf(w.n), ...w.v.slice(0, bereiche.length).map(x => nf(x))])
+        )
+      })}
+      <figure class="fig gym"><h3>Sätze pro Woche je Muskelgruppe</h3><p class="muted sm">Schnitt ${zeitraum}, Strich bei 10 Sätzen</p>
         <ul class="muskeln">${Object.entries(M.je)
           .map(
             ([k, x]) =>
@@ -155,8 +154,8 @@
           )
           .join(
             ''
-          )}</ul>${M.fremd ? `<p class="muted sm" style="margin-top:8px">${viele(M.fremd, 'Satz gehört', 'Sätze gehören')} zu Übungen, deren Muskeln die App nicht kennt.</p>` : ''}</figure>
-      <figure class="fig wide"><h3>Alle Übungen</h3><p class="muted sm">Bester Satz am Anfang und am Ende des Zeitraums. Rechts die Entwicklung vom Schnitt der ersten zu dem der letzten Trainings (je höchstens drei): bei Gewichten das geschätzte Maximum, sonst Wiederholungen oder Zusatzgewicht.${ohne} Tippe auf eine Übung, dann steht ihr Verlauf oben.</p>
+          )}</ul>${M.fremd ? `<p class="muted sm" style="margin-top:8px">${viele(M.fremd, 'Satz gehört', 'Sätze gehören')} zu Übungen, deren Muskeln die App nicht kennt.</p>` : ''}${T.mehr('Der Hauptmuskel einer Übung zählt ganz, ein Hilfsmuskel halb. 10 Sätze sind ein üblicher Richtwert zum Aufbauen. Zum Halten reicht deutlich weniger.')}</figure>
+      <figure class="fig wide"><h3>Alle Übungen</h3><p class="muted sm">Antippen zeigt den Verlauf oben.</p>
         <ul class="ueb wahl breit">${reihen
           .map(r => {
             const m = K.mass(r.l),
@@ -164,16 +163,19 @@
               t = K.trend(r.l);
             return `<li><button type="button" data-a="guebung" data-n="${esc(r.n)}"><b>${esc(r.n)}</b><span class="${t && t.gut ? 'b' : 'muted'} num">${t ? t.t : 'zu wenig Daten'}</span>${T.ic('prog', 's')}<small>${r.l.length > 1 ? `${s(r.l[0])} → ` : ''}${s(r.l[r.l.length - 1])} · ${viele(r.l.length, 'Training', 'Trainings')}</small></button></li>`;
           })
-          .join('')}</ul></figure>
-      ${
-        rekorde.length
-          ? `<figure class="fig wide"><h3>Neueste Bestwerte</h3><p class="muted sm">Verglichen mit allem, was du davor eingetragen hast.</p>
-        <ul class="ueb breit">${rekorde
-          .slice(0, 10)
-          .map(x => `<li><b>${esc(x.n)}</b><span class="num">${K.satz(x.kg, x.r, x.n)}</span><small>${D.mid(x.d)} · ${x.t}</small></li>`)
           .join(
             ''
-          )}</ul>${rekorde.length > 10 ? `<p class="muted sm" style="margin-top:8px">und ${viele(rekorde.length - 10, 'weiterer', 'weitere')}</p>` : ''}</figure>`
+          )}</ul>${T.mehr(`Bester Satz am Anfang und am Ende des Zeitraums. Rechts die Entwicklung vom Schnitt der ersten zu dem der letzten Trainings (je höchstens drei): bei Gewichten das geschätzte Maximum, sonst Wiederholungen oder Zusatzgewicht.${ohne}`)}</figure>
+      ${
+        rekorde.length
+          ? `<figure class="fig wide"><h3>Neueste Bestwerte</h3>        <ul class="ueb breit">${rekorde
+              .slice(0, 10)
+              .map(
+                x => `<li><b>${esc(x.n)}</b><span class="num">${K.satz(x.kg, x.r, x.n)}</span><small>${D.mid(x.d)} · ${x.t}</small></li>`
+              )
+              .join(
+                ''
+              )}</ul>${rekorde.length > 10 ? `<p class="muted sm" style="margin-top:8px">und ${viele(rekorde.length - 10, 'weiterer', 'weitere')}</p>` : ''}</figure>`
           : ''
       }</div>`;
   };

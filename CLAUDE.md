@@ -33,7 +33,7 @@ Gewöhnliche Skripte in fester Reihenfolge (siehe `app/index.html`), jedes in ei
 | `app/js/model.js` (`T`) | Datenmodell: Einheit aus Rohdaten (`actFull`, `actPuls`), Zuordnung Plan zu Einheit, Fitness und Form, Text für Intervals.icu |
 | `app/js/kraft.js` (`T.K`) | Krafttraining ohne Oberfläche: Übungen und Muskeln, Trainingspläne lesen, Verlauf, Vorschlag fürs nächste Mal, Bestwerte, Vorlagen |
 | `app/js/befunde.js` (`T.B`) | Statistik für die Analyse, ohne Oberfläche |
-| `app/js/util.js` | Text, Symbole, Diagramme (`timeChart`, `weekBars`, `dotChart`), Tabellen, Hinweise, Zahlenfelder (`zahlFeld`, `feldZahl`) |
+| `app/js/util.js` | Text, Symbole, Diagramme (`timeChart`, `weekBars`, `dotChart`, `spark`) und ihr Rahmen (`fig`, `mehr`), Tabellen, Hinweise, Zahlenfelder (`zahlFeld`, `feldZahl`) |
 | `app/js/gh.js` (`GH`) | Speicher über die GitHub-Schnittstelle: lesen, zusammenführen, Zwischenspeicher, ein Commit je Schub (10 s nach der letzten Änderung, spätestens nach 60 s, beim Verlassen der App sofort) |
 | `app/js/store.js` | Zustand `T.S`, `T.put`, `T.del`, abgeleitete Listen (`T.acts()`, `T.plans()`, `T.env()`) |
 | `app/js/host.js` | Alles, was mit GitHub zu tun hat: Anmeldung, Automatik, Stand der Übertragung |
@@ -62,9 +62,9 @@ Die Felder der Daten beschreibt `vorlage/CLAUDE.md`. Ändert sich dort etwas, be
 
 ## Häufige Aufgaben
 
-**Neuer Wert in der Tabelle „Was sich verändert hat“:** Eintrag in `B.WERTE` (`app/js/befunde.js`): `k` Kürzel, `n` Name, `u` Einheit, `d` Nachkommastellen, `dir` (1 mehr ist besser, −1 weniger ist besser, 0 neutral), `eq` Unterschied, der noch als gleich gilt, `f` Mittelwert oder Median, `v` Einzelwerte je Fahrt, `puls: 1`, wenn er Puls braucht. App und `scripts/befunde.mjs` zeigen ihn dann von selbst.
+**Neuer Wert in der Tabelle „Was sich verändert hat“:** Eintrag in `B.WERTE` (`app/js/befunde.js`): `k` Kürzel, `n` Name, `u` Einheit, `d` Nachkommastellen, `dir` (1 mehr ist besser, −1 weniger ist besser, 0 neutral), `eq` Unterschied, der noch als gleich gilt, `f` Mittelwert oder Median, `v` Einzelwerte je Fahrt, `puls: 1`, wenn er Puls braucht. `saeule: 1` für Summen je Woche. App (als Kachel mit Verlauf) und `scripts/befunde.mjs` zeigen ihn dann von selbst.
 
-**Neuer Zusammenhang:** Wert je Fahrt in `B.rides` berechnen (`x` Einfluss, `y` Ergebnis) und in `B.X` oder `B.Y` benennen, mit den Satzteilen für den Klartext.
+**Neuer Zusammenhang:** Wert je Fahrt in `B.rides` berechnen (`x` Einfluss, `y` Ergebnis) und in `B.X` oder `B.Y` benennen, mit den Satzteilen für den Klartext und `kurz` für die Farbtafel.
 
 **Neue Kennzahl je Einheit:** in `TM.analyse` rechnen, in `T.actFull` übernehmen. Bestehende Einheiten haben sie erst nach einem neuen Import. Kommt sie aus dem Puls, gehört sie in `T.HRK`, damit sie nur aus gültigen Abschnitten entsteht.
 
@@ -86,5 +86,6 @@ Die Felder der Daten beschreibt `vorlage/CLAUDE.md`. Ändert sich dort etwas, be
 - Deutsch, per Du, kurze Sätze, keine Fachwörter aus der Programmierung. Zahlen mit `T.nf` (Komma), Dauer mit `T.hm` und `T.hh`.
 - Schrift ab 13 px, Bedienelemente ab 44 px Höhe, kein seitliches Scrollen ab 360 px Breite.
 - Farben nur über die Variablen in `app.css`, sie gelten für hell und dunkel. Jede Sportart hat ihre feste Farbe. Nie Farbe allein: immer Symbol oder Text dazu.
-- Diagramme haben eine Achse je Bild, einen Hinweis beim Antippen und eine Tabelle darunter.
+- **Bild vor Text.** Der Befund steht in der Überschrift, darunter höchstens eine Zeile mit der Zahl der Messungen, dann das Diagramm. Erklärung und Tabelle kommen zugeklappt unter „Details“ (`T.fig` mit `info` und `tab`).
+- Diagramme haben eine Achse je Bild, einen Hinweis beim Antippen und eine Tabelle unter „Details“.
 - Text aus Daten immer durch `T.esc`.

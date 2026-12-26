@@ -299,7 +299,12 @@
     if (!e || e.hash !== T.rowHash(T.row(p))) return p.date > D.add(D.today(), 28) ? 'spaeter' : 'wartet';
     return e.stand !== 'übertragen' ? 'halt' : e.hinweis && /^\S+: /.test(e.hinweis) ? 'warn' : 'ok';
   };
-  T.icuNote = p => (((status() || {}).einheiten || {})[p.id] || {}).hinweis || '';
+  // Eine Ablehnung nennt die ganze Adresse der Schnittstelle. Davon hilft nur die Nummer
+  T.icuNote = p =>
+    ((((status() || {}).einheiten || {})[p.id] || {}).hinweis || '').replace(
+      /(?:Athlete \S+ )?(?:GET|POST|PUT|DELETE) https?:\/\/\S+ failed: (\d{3}):?\s*/g,
+      (_, n) => (n === '429' ? 'zu viele Anfragen (429)' : `nicht angenommen (Fehler ${n})`)
+    );
   // Einheit, die es in Intervals.icu nicht mehr gibt und die die Automatik nicht von selbst löscht (seit einer Stunde weg)
   T.icuFehlt = a => Date.now() - Date.parse(((status() || {}).vermisst || {})[a.id]) > 36e5;
   T.ziele = p => {
@@ -403,31 +408,30 @@
     return `<div class="panel" id="automatik"><div class="head"><h2>Intervals.icu, MyWhoosh und Wahoo</h2>${an ? `<span class="st ok">${ic('check')}verbunden</span>` : ''}</div>
     ${
       an
-        ? `<p>Dein Plan geht von selbst an Intervals.icu und von dort an MyWhoosh und Wahoo. Fertige Einheiten kommen auf demselben Weg zurück. Das passiert bei jeder Planänderung, beim Öffnen der App und jede Stunde.</p>
-    ${zeilen([
-      ['Zuletzt', r ? seit(r.ende) : ''],
-      ['Plan', s.meldung],
-      ['Fertige Einheiten', s.einheitenMsg],
-      ['Angeschlossen', s.geraete],
-      ['FTP in Intervals.icu', s.ftp ? `${s.ftp[0]} W am Trainer, ${s.ftp[1]} W draußen` : '']
-    ])}
+        ? `${zeilen([
+            ['Zuletzt', r ? seit(r.ende) : ''],
+            ['Plan', s.meldung],
+            ['Fertige Einheiten', s.einheitenMsg],
+            ['Angeschlossen', s.geraete],
+            ['FTP in Intervals.icu', s.ftp ? `${s.ftp[0]} W am Trainer, ${s.ftp[1]} W draußen` : '']
+          ])}
     ${s.ftp && (s.ftp[0] !== fi || s.ftp[1] !== fo) ? `<p class="cond">${ic('warn')}<span>Dein Plan rechnet mit ${T.nf(fi)} W am Trainer und ${T.nf(fo)} W draußen. Trag in Intervals.icu dieselben Werte ein, sonst stimmen die Watt in MyWhoosh nicht.</span></p>` : ''}
     ${bad.length ? `<ul class="ziele" style="margin-top:12px">${bad.map(p => `<li class="w">${ic('warn', 's')}<span><b>${esc(D.day(p.date))}, ${esc(p.title)}:</b> ${esc(T.icuNote(p) || 'nicht übernommen')}</span></li>`).join('')}</ul>` : ''}`
         : `<p>Damit dein Plan in MyWhoosh und auf den Wahoo kommt und fertige Einheiten hier erscheinen, braucht die Automatik einmal deinen API-Schlüssel von Intervals.icu.</p>
     <ol class="steps" style="margin-top:16px"><li><span>Kopiere den Schlüssel aus den <a href="https://intervals.icu/settings" target="_blank" rel="noopener">Einstellungen von Intervals.icu</a>, ganz unten bei „Developer Settings“.</span></li><li><span>Lege ihn auf GitHub als Secret mit dem Namen <b>INTERVALS_KEY</b> ab. Danach kann ihn niemand mehr auslesen, auch die App und Claude nicht.<br><a class="btn" href="${esc(web('/settings/secrets/actions/new'))}" target="_blank" rel="noopener">Secret anlegen</a></span></li><li><span>Starte den ersten Abgleich.</span></li></ol>${s && s.meldung ? `<p class="cond">${ic('warn')}<span>${esc(s.meldung)}</span></p>` : ''}`
     }
     ${fehler ? `<p class="cond">${ic('warn')}<span>${esc(fehler)}</span></p>` : ''}${S.laufMsg ? `<p class="muted" style="margin-top:12px">${esc(S.laufMsg)}</p>` : ''}${knopf}
-    <details style="margin-top:14px"><summary>Was übertragen wird</summary><div class="row" style="gap:0 22px">${['ride', 'run', 'swim', 'gym'].map(x => `<label class="sw"><input type="checkbox" data-icu="${x}"${i[x] ? ' checked' : ''}>${T.SP[x]}</label>`).join('')}</div><p class="muted">Krafttraining läuft ganz hier in der App. In den Kalender von Intervals.icu gehen davon nur geplante Einheiten mit eigenem Ablauf. Was du selbst in Intervals.icu anlegst, bleibt unberührt.</p></details></div>
-    <div class="panel"><h2>Kalender</h2><p style="margin-top:4px">Dein Google Kalender kann den Plan direkt bei Intervals.icu abonnieren. Das richtest du einmal ein:</p><ol class="steps" style="margin-top:14px"><li><span>Öffne den <a href="https://intervals.icu/" target="_blank" rel="noopener">Kalender in Intervals.icu</a>, klicke dort auf „Options“, dann „Export Calendar“ und kopiere die Adresse.</span></li><li><span>Füge sie im Google Kalender am Computer ein: „Weitere Kalender“, Plus, „Per URL“.</span></li></ol><p class="muted sm" style="margin-top:12px">Google holt Änderungen nur alle paar Stunden. In der App, in MyWhoosh und auf dem Wahoo sind sie früher da.</p></div>
+    <details style="margin-top:14px"><summary>Was übertragen wird</summary><p class="muted">Dein Plan geht an Intervals.icu und von dort an MyWhoosh und Wahoo, fertige Einheiten kommen zurück. Das passiert bei jeder Planänderung, beim Öffnen der App und jede Stunde.</p><div class="row" style="gap:0 22px">${['ride', 'run', 'swim', 'gym'].map(x => `<label class="sw"><input type="checkbox" data-icu="${x}"${i[x] ? ' checked' : ''}>${T.SP[x]}</label>`).join('')}</div><p class="muted">Krafttraining läuft ganz hier in der App. In den Kalender von Intervals.icu gehen davon nur geplante Einheiten mit eigenem Ablauf. Was du selbst in Intervals.icu anlegst, bleibt unberührt.</p></details></div>
+    <div class="panel"><h2>Google Kalender</h2><details><summary>Plan abonnieren</summary><ol class="steps" style="margin-top:14px"><li><span>Öffne den <a href="https://intervals.icu/" target="_blank" rel="noopener">Kalender in Intervals.icu</a>, klicke dort auf „Options“, dann „Export Calendar“ und kopiere die Adresse.</span></li><li><span>Füge sie im Google Kalender am Computer ein: „Weitere Kalender“, Plus, „Per URL“.</span></li></ol><p class="muted sm" style="margin-top:12px">Google holt Änderungen nur alle paar Stunden.</p></details></div>
     <div class="panel"><h2>Speicher</h2>${zeilen([
       ['Repository', LOKAL ? 'lokaler Ordner' : { html: `<a href="${esc(web())}" target="_blank" rel="noopener">${esc(daten.repo)}</a>` }],
       ['Stand', S.sync.msg || 'wird geladen'],
       ['Einheiten', `${T.nf(acts.length)} seit ${acts[0] ? D.mid(acts[0].date) : '–'}`]
-    ])}<p class="muted sm" style="margin-top:12px">Jede Änderung ist auf GitHub ein Eintrag im Verlauf. Dort lässt sich jeder frühere Stand zurückholen.</p>${LOKAL ? '' : '<div class="row" style="margin-top:12px"><button type="button" class="btn q" data-a="abmelden">Auf diesem Gerät abmelden</button></div>'}</div>`;
+    ])}<p class="muted sm" style="margin-top:12px">Jeden früheren Stand kannst du auf GitHub zurückholen.</p>${LOKAL ? '' : '<div class="row" style="margin-top:12px"><button type="button" class="btn q" data-a="abmelden">Auf diesem Gerät abmelden</button></div>'}</div>`;
   };
   const SATZ = 'Lies zuerst CLAUDE.md in meinem Repository training-daten und plane dann direkt dort hinein: ';
   T.host.claude = () =>
-    `<div class="panel"><h2>Mit Claude planen</h2><p style="margin:4px 0 10px">Öffne dein Daten-Repository in Claude Code und sag, was du willst, zum Beispiel „Plane die nächste Woche“. Claude legt die Einheiten als Dateien an, danach erscheinen sie hier. Im Projekt-Chat geht es auch, dort mit diesem Satz am Anfang:</p><pre class="code">${esc(SATZ)}</pre><button type="button" class="btn" data-a="cpclaude" style="margin-top:12px">${ic('copy', 's')}Satz kopieren</button></div>`;
+    `<div class="panel"><h2>Mit Claude planen</h2><details><summary>So geht es</summary><p style="margin:4px 0 10px">Öffne dein Daten-Repository in Claude Code und sag zum Beispiel „Plane die nächste Woche“. Im Projekt-Chat beginnst du mit diesem Satz:</p><pre class="code">${esc(SATZ)}</pre><button type="button" class="btn" data-a="cpclaude" style="margin-top:12px">${ic('copy', 's')}Satz kopieren</button></details></div>`;
 
   Object.assign(T.ACT, {
     sync: () => {
