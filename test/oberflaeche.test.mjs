@@ -375,6 +375,45 @@ test('Zweiter Test am selben Tag: Rückgängig bringt den ersten zurück', async
   assert.deepEqual(w.lies('config/main'), cfg);
 });
 
+const testEintragen = async (a, tag, watt) => {
+  a.T.go({ view: 'daten' });
+  a.$('#t-date').value = tag;
+  a.tippe('#t-best', watt);
+  a.$('#f-test').melde('submit');
+  await warte(20); // schreibt Test und FTP nacheinander
+};
+test('FTP-Tests auf zwei Geräten gleichzeitig: beide bleiben, Rückgängig nimmt nur den eigenen zurück', async () => {
+  const w = welt(),
+    vorher = w.lies('config/main'),
+    a = await w.oeffne(),
+    b = await w.oeffne(),
+    [frueher, spaeter] = [D.add(HEUTE, -2), HEUTE],
+    tage = () => w.lies('config/main').ftpHist.map(x => x.from),
+    alt = vorher.ftpHist.map(x => x.from);
+  await testEintragen(a, spaeter, '380');
+  await testEintragen(b, frueher, '370');
+  await a.fertig();
+  await b.fertig();
+  assert.deepEqual(tage(), [...alt, frueher, spaeter]);
+  assert.ok(w.lies(`test/${frueher}-ramp`) && w.lies(`test/${spaeter}-ramp`));
+
+  await a.fertig(); // kennt jetzt auch den Test vom anderen Gerät
+  const cp = w.lies('config/main').cp;
+  a.klick(a.$('#toast').querySelector('button'));
+  await warte(20);
+  await a.fertig();
+  assert.deepEqual(tage(), [...alt, frueher]);
+  assert.equal(w.lies('config/main').cp, cp); // stammt vom anderen Gerät
+  assert.equal(w.lies(`test/${spaeter}-ramp`), null);
+
+  await b.fertig();
+  b.klick(b.$('#toast').querySelector('button'));
+  await warte(20);
+  await b.fertig();
+  assert.deepEqual(w.lies('config/main').ftpHist, vorher.ftpHist);
+  assert.equal(w.lies(`test/${frueher}-ramp`), null);
+});
+
 test('Einheit eintragen: Strecke mit Komma', async () => {
   const w = welt(),
     a = await w.oeffne(),
