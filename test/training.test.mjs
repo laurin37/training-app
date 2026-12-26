@@ -68,16 +68,18 @@ test('Ganzes Training: Aufwärmen, neues Gewicht, Reserve, Speichern, Kalender, 
   a.klick('[data-a="tende"]');
   assert.match(a.text('#dlg'), /Dauer15 min.*Sätze4\s?letztes Mal 15.*11 Sätze sind nicht abgehakt und zählen nicht/);
   a.tippe('#te-txt', 'Knie gut');
+  a.klick('input[name="te-rpe"][value="8"]');
   a.klick('#f-tende .pri');
   assert.deepEqual([a.T.ui.view, a.T.ui.mode, a.T.ui.date], ['kalender', 'tag', HEUTE]);
   assert.match(a.text('#toast'), /^Training gespeichert, im Kalender vom Fr 12\.3\. hierher verschoben/);
   assert.match(a.text(), /Kniebeuge\s?87,5 kg × 8 · 82,5 kg × 7, 6\s?Reserve 1, –, –\s?Bestwert: so schwer wie noch nie/);
+  assert.match(a.text(), /Anstrengung.*8 von 10\s?Belastung \(TSS\).*16 geschätzt/);
   await a.fertig();
   const { id, start, sec, ...act } = neu(w);
   assert.match(id + ' ' + start, /^ich-2027-03-10-\w{5} \d\d:\d\d$/);
   assert.ok(Math.abs(sec - 900) < 5);
   assert.deepEqual(act, {
-    ...{ date: HEUTE, sport: 'gym', type: 'WeightTraining', name: 'Unterkörper 1', src: 'ich', txt: 'Knie gut' },
+    ...{ date: HEUTE, sport: 'gym', type: 'WeightTraining', name: 'Unterkörper 1', src: 'ich', txt: 'Knie gut', rpe: 8 },
     ...{ art: 'uk', gp: 'zweier-split', gt: 'uk1', sets: 4, vol: 2413, mus: {} },
     ex: [['Kniebeuge', 3, 87.5, 8, 111], ['Rumänisches Kreuzheben', 1, 80, 8, 101]], // prettier-ignore
     k: ['87.5×8 82.5×7 82.5×6', '80×8'],

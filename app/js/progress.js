@@ -100,9 +100,12 @@
     });
 
   /* ---------- Alle Sportarten ---------- */
-  function fitness(from, h) {
-    const t = D.today();
-    const L = T.loadAll().filter(x => x.d >= from && x.d <= t);
+  // nur 'ride': dieselben zwei Bilder allein aus den Radeinheiten
+  function fitness(from, h, nur = '') {
+    const t = D.today(),
+      rad = nur ? 'Rad-' : '',
+      id = nur ? 'r' : '';
+    const L = T.loadAll(nur).filter(x => x.d >= from && x.d <= t);
     if (L.length > 3) {
       const n = L[L.length - 1],
         mx = L.reduce((m, x) => (x.c > m.c ? x : m), L[0]),
@@ -110,11 +113,11 @@
         pk = L.filter((x, i) => i % st === 0 || i === L.length - 1);
       h.push(
         fig(
-          'c-fit',
-          `Fitness ${nf(n.c)}${n.c < mx.c - 1 ? `, Höchstwert ${nf(mx.c)} am ${D.short(mx.d)}` : ', so hoch wie nie in diesem Zeitraum'}`,
-          '',
+          'c-fit' + id,
+          `${rad}Fitness ${nf(n.c)}${n.c < mx.c - 1 ? `, Höchstwert ${nf(mx.c)} am ${D.short(mx.d)}` : ', so hoch wie nie in diesem Zeitraum'}`,
+          nur ? 'Nur Radeinheiten' : 'Rad, Kraft, Laufen und Schwimmen zusammen',
           {
-            info: 'Fitness ist der Belastungsschnitt über etwa 6 Wochen, Ermüdung der über eine Woche. Beide in TSS pro Tag, eigene Rechnung der App.',
+            info: `Fitness ist der Belastungsschnitt über etwa 6 Wochen, Ermüdung der über eine Woche. Beide in TSS pro Tag, eigene Rechnung der App.${nur ? '' : ' Beim Krafttraining ist die Belastung aus Dauer und Anstrengung geschätzt.'}`,
             legend: T.legend([
               [col('ride'), 'Fitness', 'l'],
               ['var(--ink2)', 'Ermüdung', 'l']
@@ -125,7 +128,7 @@
                 .slice(-26)
                 .reverse()
                 .map(m => {
-                  const x = T.loadAt(D.add(m, 6) > t ? t : D.add(m, 6));
+                  const x = T.loadAt(D.add(m, 6) > t ? t : D.add(m, 6), nur);
                   return [D.short(m), nf(x.c), nf(x.f), nf(T.formPct(x)) + ' %'];
                 })
             )
@@ -133,7 +136,7 @@
         )
       );
       jobs.push(() =>
-        T.timeChart(T.$('#c-fit'), {
+        T.timeChart(T.$('#c-fit' + id), {
           h: 220,
           y0: 0,
           label: 'Fitness und Ermüdung',
@@ -147,12 +150,12 @@
         L12 = L.filter(x => x.d > D.add(t, -84)),
         deep = L12.filter(x => T.formPct(x) < -30).length;
       h.push(
-        fig('c-form', `Form ${sign(fp)} %: ${T.formText(fp)}`, 'Grün: üblich in Aufbauwochen', {
+        fig('c-form' + id, `${rad}Form ${sign(fp)} %: ${T.formText(fp)}`, 'Grün: üblich in Aufbauwochen', {
           info: `${fp > 20 ? 'So viel Frische kostet auf Dauer Fitness. ' : ''}Aufbauwochen liegen meist zwischen −10 und −30\u00a0%. In den letzten ${Math.round(L12.length / 7)} Wochen lagst du an ${deep} ${deep === 1 ? 'Tag' : 'Tagen'} darunter.`
         })
       );
       jobs.push(() =>
-        T.timeChart(T.$('#c-form'), {
+        T.timeChart(T.$('#c-form' + id), {
           h: 220,
           left: 54,
           y0: -60,
@@ -230,9 +233,93 @@
       el.onpointerleave = T.untip;
     });
   }
+  // Werde ich in beidem besser?
+  function beides(from, h) {
+    const K = T.K,
+      q = T.B.beides(
+        T.tests(),
+        K.reihen(
+          K.verlauf(
+            T.gymActs().filter(a => a.date >= from),
+            K.namen(T.gymPlans())
+          )
+        ),
+        from
+      ),
+      teil = [
+        q.ur ? `FTP ${sign(q.pr)}\u00a0% aus ${nf(q.tests)} Tests` : 'Rad: noch kein zweiter Test',
+        q.uk ? `Kraft ${sign(q.pk)}\u00a0% aus ${nf(q.n)} Übungen` : 'Kraft: noch zu wenig Trainings'
+      ];
+    if (!q.ur && !q.uk) return;
+    h.push(
+      fig('c-beides', [q.ur && `Rad ${q.ur}`, q.uk && `Kraft ${q.uk}`].filter(Boolean).join(', '), teil.join(' · '), {
+        wide: 1,
+        legend: T.legend([
+          ...(q.rad.length ? [[col('ride'), 'Rad (FTP)', 'l']] : []),
+          ...(q.kraft.length ? [[col('gym'), 'Kraft', 'l']] : [])
+        ]),
+        info: 'Veränderung seit dem Anfang des Zeitraums. Rad: FTP aus deinen Tests, ab 2 % gilt sie als verändert. Kraft: mittleres geschätztes Maximum der Übungen mit Gewicht, jede gegen ihren eigenen Anfang, ab 3 %. Die Überschrift vergleicht je Übung die ersten mit den letzten Trainings.'
+      })
+    );
+    jobs.push(() =>
+      T.timeChart(T.$('#c-beides'), {
+        h: 240,
+        left: 54,
+        x1: D.today(),
+        fmt: v => sign(v, v % 1 ? 1 : 0) + ' %',
+        label: 'Ausdauer und Kraft, Veränderung in Prozent',
+        refs: [{ y: 0, t: '' }],
+        series: [
+          { n: 'Rad (FTP)', c: col('ride'), pts: q.rad, dots: 1, r: 5 },
+          { n: 'Kraft', c: col('gym'), pts: q.kraft, dots: 1, r: 4 }
+        ].filter(s => s.pts.length)
+      })
+    );
+  }
+  // Körpergewicht: eintragen und Verlauf
+  function gewicht(from, h) {
+    const l = (S.cfg.kgHist || []).filter(x => x && D.ok(x.from) && x.kg > 0 && x.from >= from),
+      a = l[0],
+      b = l[l.length - 1],
+      kg = v => `${nf(v, v % 1 ? 1 : 0)} kg`,
+      da = l.length > 1;
+    h.push(
+      fig(
+        'c-kg',
+        `Gewicht ${kg(+S.cfg.kg)}${da ? `, ${Math.abs(b.kg - a.kg) < 0.05 ? 'unverändert' : `${sign(b.kg - a.kg, 1)} kg`} seit ${D.short(a.from)}` : ''}`,
+        da ? `${nf(l.length)} Messungen` : 'Ab der zweiten Messung siehst du hier den Verlauf',
+        {
+          plot: da,
+          body:
+            S.owner !== false
+              ? `<form class="form kgneu" id="f-kg"><label class="fld">Heute (kg)${T.zahlFeld('kg-neu', 40, 150)}</label><button class="btn">Eintragen</button></form>`
+              : '',
+          tab: da
+            ? T.table(
+                ['Tag', 'Gewicht'],
+                l
+                  .slice()
+                  .reverse()
+                  .map(x => [D.mid(x.from), kg(x.kg)])
+              )
+            : ''
+        }
+      )
+    );
+    if (da)
+      jobs.push(() =>
+        T.timeChart(T.$('#c-kg'), {
+          h: 200,
+          fmt: v => nf(v, v % 1 ? 1 : 0),
+          label: 'Körpergewicht in kg',
+          series: [{ n: 'kg', c: 'var(--ink2)', pts: l.map(x => [x.from, x.kg]), dots: 1, r: 5 }]
+        })
+      );
+  }
   function alle(from) {
     const t = D.today(),
       h = [];
+    beides(from, h);
     fitness(from, h);
     const W = wochen(from, t).map(x => ({
         ...x,
@@ -284,6 +371,9 @@
         }))
       })
     );
+    gewicht(from, h);
+    // Der Rest steht zugeklappt darunter
+    const haupt = h.splice(0);
     // Trainingstage
     const by = new Map();
     for (const a of T.acts()) {
@@ -352,7 +442,7 @@
         })
       );
     }
-    return `<div class="figs">${h.join('')}</div>`;
+    return `<div class="figs">${haupt.join('')}</div><details class="rest"><summary>Trainingstage, Beine und Schlaf</summary><div class="figs">${h.join('')}</div></details>`;
   }
 
   /* ---------- Rad ---------- */
@@ -430,6 +520,7 @@
         })
       );
     }
+    fitness(from, h, 'ride');
     // Wochenstunden
     const W = wochen(from, t);
     if (W.length) {
@@ -445,10 +536,10 @@
             ['var(--ink)', 'geplant', 'o']
           ]),
           tab: T.table(
-            ['Woche ab', 'Rad', 'geplant'],
+            ['Woche ab', 'Rad', 'geplant', 'TSS'],
             W.slice()
               .reverse()
-              .map(x => [D.short(x.m), hh(x.w.ist.ride || 0), x.plan ? nf(x.plan, 1) + ' h' : '–'])
+              .map(x => [D.short(x.m), hh(x.w.ist.ride || 0), x.plan ? nf(x.plan, 1) + ' h' : '–', nf(x.w.tR)])
           )
         })
       );
@@ -686,21 +777,28 @@
   }
 
   /* ---------- Laufen und Schwimmen ---------- */
-  // Aus der Notiz: 1 ohne Schmerzen, 0 mit, null ohne Angabe
-  T.schmerzfrei = a => {
-    const x = (a.name || '') + ' ' + (a.txt || '');
-    return /ohne schmerz|schmerzfrei|👍/i.test(x) ? 1 : /weh|schmerz|👎|☠|leider nein/i.test(x) ? 0 : null;
+  T.schmerzfrei = a => T.laufWeh(a, T.days());
+  // Wie weit es bis zur Bedingung eines Termins ist, zum Beispiel 4 Wochen lang 3 Läufe ab 30 min
+  const laufZiel = function (e) {
+    if (!Array.isArray(e.lauf) || e.lauf.length !== 3 || !e.lauf.every(x => x > 0))
+      return `<p class="cond" style="margin:0 0 22px;max-width:78ch">${ic('flag')}<span>${esc(e.name)} am ${esc(D.mid(e.date))}. Bedingung: ${esc(e.info)}</span></p>`;
+    const z = T.laufZiel(T.acts(), T.days(), e.lauf.map(Number), D.today()),
+      j = z.jetzt;
+    return `<div class="panel lziel"><h3>${nf(z.da)} von ${nf(z.wochen)} Wochen schmerzfrei gelaufen</h3><p class="muted sm">${esc(e.name)} am ${esc(D.mid(e.date))}</p>
+  <div class="stufen" aria-hidden="true">${Array.from({ length: Math.min(12, z.wochen) }, (_, i) => `<i${i < z.da ? ' class="ok"' : ''}></i>`).join('')}</div>
+  <p>${j.weh ? 'Diese Woche hatte ein Lauf Schmerzen, deshalb zählt es wieder von vorn.' : `Diese Woche ${nf(j.gut)} von ${nf(z.n)} Läufen ab ${nf(z.min)} min.`}${j.warten ? ` ${j.warten === 1 ? 'Einer wartet' : `${nf(j.warten)} warten`} noch auf deine Angabe zu Schmerzen am Tag danach.` : ''}</p>${e.info ? T.mehr(e.info) : ''}</div>`;
   };
   function run(from) {
     const A = T.acts().filter(a => a.sport === 'run' && a.date >= from),
       h = [];
-    if (!A.length) return none('In diesem Zeitraum gibt es keinen Lauf.');
+    const K = T.events().find(e => e.bereich === 'run' && !e.done),
+      ziel = K ? laufZiel(K) : '';
+    if (!A.length) return ziel + none('In diesem Zeitraum gibt es keinen Lauf.');
     const dist = T.B.laufKm,
       schmerzfrei = T.schmerzfrei,
       good = A.filter(a => schmerzfrei(a) === 1),
       last = A[A.length - 1],
-      lg = good[good.length - 1],
-      K = T.events().find(e => e.bereich === 'run' && !e.done);
+      lg = good[good.length - 1];
     const cs = [
         ['var(--good)', 'keine'],
         ['var(--bad)', 'ja'],
@@ -714,7 +812,7 @@
         'Strecke je Lauf',
         {
           wide: 1,
-          info: 'Ob etwas wehgetan hat, liest die App aus deinen Notizen.',
+          info: 'Ob etwas wehgetan hat, sagt dein Tages-Check vom selben und vom nächsten Tag. Ohne Angabe liest die App deine Notiz.',
           legend: T.legend([
             ['var(--good)', 'ohne Schmerzen'],
             ['var(--bad)', 'mit Schmerzen'],
@@ -750,7 +848,7 @@
           ])
       )}</figure>`
     );
-    return `${K ? `<p class="cond" style="margin:0 0 22px;max-width:78ch">${ic('flag')}<span>${esc(K.name)} am ${esc(D.mid(K.date))}. Bedingung: ${esc(K.info)}</span></p>` : ''}<div class="figs">${h.join('')}</div>`;
+    return `${ziel}<div class="figs">${h.join('')}</div>`;
   }
   T.keinSchwimmen = () =>
     `<div class="empty"><h2>Noch keine Schwimmeinheit</h2><p style="margin-top:8px">Sobald eine Schwimmeinheit aufgezeichnet oder eingetragen ist, stehen hier Strecke, Tempo pro 100 m und Wochenmeter. Planen kannst du schon jetzt: Im Kalender „Einheit“ wählen und die Sportart auf Schwimmen stellen.</p><div class="row" style="margin-top:16px"><button type="button" class="btn" data-a="new" data-d="${D.today()}" data-s="swim">${ic('plus', 's')}Schwimmeinheit planen</button></div></div>`;

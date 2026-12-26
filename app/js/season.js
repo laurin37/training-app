@@ -1,4 +1,4 @@
-/* Saisonprofil: Fitness als Höhenprofil, Rennen als Fahnen, Blöcke als Maßstabsleiste */
+/* Saisonprofil: Rad-Fitness als Höhenprofil, Rennen als Fahnen, Blöcke als Maßstabsleiste */
 (function () {
   'use strict';
   const T = window.T,
@@ -41,7 +41,8 @@
   }
   T.season = function (el) {
     T.draw(el, w => {
-      const L = T.loadAll(),
+      const nur = T.loadAll('ride').length ? 'ride' : '', // Rennen und Blockziele gelten dem Rad, also auch das Profil
+        L = T.loadAll(nur),
         t = D.today(),
         small = w < 700;
       if (!L.length) {
@@ -95,7 +96,7 @@
         .filter(x => x.ftp && x.date >= x0)
         .reverse()) {
         const px = X(x.date),
-          py = Y(T.loadAt(x.date).c);
+          py = Y(T.loadAt(x.date, nur).c);
         s += `<path d="M${px} ${py - 6}l6.5 11h-13z" class="trig"/>`;
         if (lx - px > 54 && px > 26) {
           s += `<text x="${px}" y="${py + 22}" text-anchor="middle" class="tl">${T.nf(x.ftp)} W</text>`;
@@ -108,7 +109,7 @@
           .filter(e => e.date >= x0)
           .map(e => {
             const nm = nmOf(e),
-              l = T.loadAt(e.date),
+              l = T.loadAt(e.date, nur),
               dt = `${e.tent ? 'vsl. ' : ''}${D.short(e.date)}`;
             return { e, nm, dt, px: X(e.date), py: Y(l ? l.c : 0), tw: nm.length * 7.9 + dt.length * 7 + 6, A: e.prio === 'A' || e.done };
           });
@@ -133,7 +134,7 @@
           an = r > 0 ? 'start' : 'end';
         s += `<path d="M${f.px} ${f.py}V${y - 12}" class="pole"/><path d="M${f.px} ${y - 12}l${11 * r} 4.5 ${-11 * r} 4.5z" class="pen${f.A ? ' a' : ''}"/><text x="${tx}" y="${y - 2}" text-anchor="${an}" class="fl">${esc(f.nm)} <tspan class="fd">${esc(f.dt)}</tspan></text>`;
       });
-      const now = T.loadAt(t),
+      const now = T.loadAt(t, nur),
         nx = X(t),
         ny = Y(now.c);
       s += `<path d="M${nx} ${ny}V${base + 9}" class="nowl"/><circle cx="${nx}" cy="${ny}" r="7" class="nowd"/><text x="${nx + 7}" y="${base - 9}" class="nowt">Heute</text>`;
@@ -152,7 +153,7 @@
         const b = T.weekOf(B, p.d),
           x = ev.find(q => q.date <= p.d && (q.to || q.date) >= p.d);
         T.tip(e.clientX, r.top + 60, D.day(p.d) + p.d.slice(0, 4), [
-          ['var(--ride)', T.nf(p.c), p.fut ? 'Fitness (Prognose)' : 'Fitness'],
+          ['var(--ride)', T.nf(p.c), (nur ? 'Rad-Fitness' : 'Fitness') + (p.fut ? ' (Prognose)' : '')],
           ['', T.nf(p.f), 'Ermüdung'],
           ['', T.nf(T.formPct(p)) + ' %', 'Form'],
           ...(b ? [['', b.b.name, b.w ? b.w.t : '']] : []),

@@ -39,11 +39,12 @@ const URTEIL = {
   v = (w, x) => (x == null ? '–' : `${nf(x, w.d)}${w.u ? ' ' + w.u : ''}`);
 
 const L = E.loadAt(t),
+  R = E.radAt(t),
   wk = T.weekOf(E.blocks, t);
 zeile(`# Stand ${D.long(t)}`);
 if (L)
   zeile(
-    `Fitness ${nf(L.c)}, Ermüdung ${nf(L.f)}, Form ${nf(T.formPct(L))} %. FTP ${T.ftpAt(o.cfg, t, true)} W am Trainer, ${T.ftpAt(o.cfg, t, false)} W draußen.${wk ? ` ${wk.b.name}, Woche ${wk.i + 1} von ${wk.n}.` : ''}`
+    `Fitness ${nf(L.c)}, Ermüdung ${nf(L.f)}, Form ${nf(T.formPct(L))} % (alle Sportarten, Kraft geschätzt).${R ? ` Nur Rad: Fitness ${nf(R.c)}, Ermüdung ${nf(R.f)}, Form ${nf(T.formPct(R))} %.` : ''} FTP ${T.ftpAt(o.cfg, t, true)} W am Trainer, ${T.ftpAt(o.cfg, t, false)} W draußen.${wk ? ` ${wk.b.name}, Woche ${wk.i + 1} von ${wk.n}.` : ''}`
   );
 
 kopf(`Letzte ${wochen} Wochen gegen die ${wochen} Wochen davor`);
@@ -167,7 +168,7 @@ for (let i = 13; i >= 0; i--) {
       l
         .map(
           y =>
-            `${y.name} ${T.hm(y.sec)}${y.np ? ` NP ${y.np} W` : ''}${y.tss ? ` ${y.tss} TSS` : ''}${y.hr ? ` Puls ${y.hr} (${y.hrq} % gewertet)` : ''}${y.sport === 'gym' && y.sets ? ` ${y.sets} Sätze${y.leicht ? ', leicht' : ''}` : ''}${y.sport === 'gym' && y.txt ? ` „${y.txt.replace(/\s+/g, ' ')}“` : ''}`
+            `${y.name} ${T.hm(y.sec)}${y.np ? ` NP ${y.np} W` : ''}${y.tss ? ` ${y.tss} TSS` : ''}${y.hr ? ` Puls ${y.hr} (${y.hrq} % gewertet)` : ''}${y.sport === 'gym' && y.sets ? ` ${y.sets} Sätze${y.leicht ? ', leicht' : ''}${y.rpe ? `, Anstrengung ${y.rpe}/10` : ''}` : ''}${y.sport === 'gym' && y.txt ? ` „${y.txt.replace(/\s+/g, ' ')}“` : ''}`
         )
         .join(' + '),
     l = [];
@@ -180,6 +181,8 @@ for (let i = 13; i >= 0; i--) {
     c.legs != null ? `Beine ${c.legs}` : '',
     c.sleep != null ? `Schlaf ${nf(c.sleep, 1)} h` : '',
     c.stomach != null ? `Magen ${c.stomach}` : '',
+    c.krank ? 'krank' : '',
+    c.weh != null ? `Schmerzen ${T.WEH[c.weh] || c.weh}${c.wo ? ` (${c.wo})` : ''}` : '',
     c.gh ? `${c.gh} g KH/h` : '',
     c.felt === 1 ? 'schwerer als geplant' : c.felt === -1 ? 'leichter als geplant' : '',
     c.note || ''

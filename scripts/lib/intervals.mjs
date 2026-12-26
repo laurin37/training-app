@@ -312,6 +312,7 @@ export async function einheitenHolen(api, ordner, t, { voll = false, jetzt = new
     let o = T.actBase(a, cfg);
     if (!o.sec) continue;
     if (alt && alt.txt) o.txt = alt.txt;
+    if (alt && alt.rpe) o.rpe = alt.rpe;
     const umbenannt = () => {
       if (alt.name !== o.name && ordner.act.has(o.id)) ordner.schreib('act', o.id, Object.assign({}, alt, { name: o.name }));
     };
@@ -350,6 +351,7 @@ export async function einheitenHolen(api, ordner, t, { voll = false, jetzt = new
     if (vonHand) {
       const notiz = [vonHand.name === o.name ? '' : vonHand.name, vonHand.txt, o.txt].filter(Boolean);
       if (notiz.length) o.txt = notiz.join('\n');
+      if (vonHand.rpe) o.rpe = vonHand.rpe;
       ordner.loesch('act', vonHand.id);
       alle.splice(alle.indexOf(vonHand), 1);
       for (const p of [...ordner.plan.values()])

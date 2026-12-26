@@ -332,6 +332,7 @@
       ${rest ? `<p class="cond" style="margin:0">${ic('warn')}<span>${rest === 1 ? 'Ein Satz ist' : `${nf(rest)} Sätze sind`} nicht abgehakt und zähl${rest === 1 ? 't' : 'en'} nicht.</span></p>` : ''}
       ${best.length ? `<ul class="beste">${best.map(([n, b]) => `<li class="best">${ic('spark', 's')}<span><b>${esc(n)}</b>: ${K.satz(b.kg, b.r, n)}, ${b.t}</span></li>`).join('')}</ul>` : ''}
       <div class="f2">${L.gt ? '' : `<label class="fld">Name<input id="te-name" value="${esc(L.name)}" maxlength="60" required></label>`}<label class="fld">Dauer (Minuten)${T.zahlFeld('te-min', 1, 600, Math.round(sek / 60), 'required')}</label></div>
+      ${T.rpeFeld('te-rpe')}
       <label class="fld">Notiz<textarea id="te-txt" style="min-height:66px">${esc(L.txt || '')}</textarea></label>
       ${anders.length ? `<label class="sw"><input type="checkbox" id="te-plan"><span>Auch im Plan ändern <span class="muted sm">${esc(anders.join(', '))}</span></span></label>` : ''}
       <div class="row" style="justify-content:space-between"><button class="btn pri">Speichern</button><button type="button" class="btn dan" data-a="tweg">${ic('trash', 's')}Verwerfen</button></div></form>`
@@ -344,6 +345,7 @@
     if (!min) return;
     const a = K.fertig(L, feld.value === feld.defaultValue ? +f.dataset.sek : min * 60, T.$('#te-txt').value.trim());
     if (name) a.name = name;
+    if (T.rpeWert('te-rpe')) a.rpe = T.rpeWert('te-rpe');
     const alt = L,
       training = L.gt && { id: L.gt, plan: L.gp, name: L.name },
       p = [S.plan.get(L.p), training && K.imKalender(training, T.gymKal(), L.d)].find(x => x && !x.status),

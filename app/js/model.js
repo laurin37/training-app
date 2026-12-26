@@ -130,6 +130,15 @@
     if (sport === 'other') return h * 25;
     return 0;
   };
+  // Belastung einer Einheit oder eines Plans in TSS, für alle Sportarten vergleichbar. Kraft hat keine Leistung und keinen Schwellenwert:
+  // Dort zählt Dauer mal Anstrengung (rpe, 1 bis 10) zum Quadrat, eine Stunde am Anschlag wären 100. Ohne Angabe gilt 6, leicht 4
+  T.rpeTss = (sec, rpe) => ((sec || 0) / 3600) * rpe * rpe;
+  T.tssVon = a =>
+    a.sport !== 'gym'
+      ? a.tss || 0
+      : a.type === 'ruhe'
+        ? 0
+        : Math.round(T.rpeTss(a.sec == null ? a.dur : a.sec, a.rpe || (a.leicht || /\bleicht\b/i.test(a.title || '') ? 4 : 6)));
   T.commute = a =>
     a.sport_type === 'Ride' &&
     a.summary.distance > 0 &&
@@ -289,19 +298,34 @@
   };
 
   /* ---------- Fitness / Ermüdung / Form ---------- */
-  // Istwerte bis heute, danach Plan; ohne Tagesplan das Wochenziel des Blocks (52 TSS je Stunde)
-  T.load = function (acts, plans, blocks, today, end) {
+  // Istwerte bis heute, danach Plan; ohne Tagesplan das Wochenziel des Blocks (52 TSS je Stunde Rad), dazu die anderen Sportarten
+  // wie im Schnitt der letzten 6 Wochen. nur: allein diese Sportart zählt
+  T.load = function (acts, plans, blocks, today, end, nur) {
+    if (nur) [acts, plans] = [acts, plans].map(l => l.filter(x => x.sport === nur));
     if (!acts.length) return [];
     const day = {},
       start = acts.reduce((m, a) => (a.date < m ? a.date : m), acts[0].date),
       out = [];
-    for (const a of acts) if (a.sport !== 'gym') day[a.date] = (day[a.date] || 0) + (a.tss || 0);
+    for (const a of acts) day[a.date] = (day[a.date] || 0) + T.tssVon(a);
     const pl = {},
       has = {};
     for (const p of plans) {
       has[D.mon(p.date)] = 1;
-      if (p.sport !== 'gym' && p.status !== 'skipped') pl[p.date] = (pl[p.date] || 0) + (p.tss || 0);
+      if (p.status !== 'skipped') pl[p.date] = (pl[p.date] || 0) + T.tssVon(p);
     }
+    // Was heute noch ansteht, zählt zu dem dazu, was schon gemacht ist
+    const am = l => l.filter(x => x.date === today),
+      heute =
+        (day[today] || 0) +
+        T.sum(
+          T.matchDay(am(plans), am(acts)).rows.filter(r => T.stateOf(r.p, r.acts, today) === 'planned'),
+          r => T.tssVon(r.p)
+        ),
+      sonst =
+        T.sum(
+          acts.filter(a => a.sport !== 'ride' && a.date < today && a.date >= D.add(today, -42)),
+          T.tssVon
+        ) / 42;
     const wk = {};
     for (const b of blocks) for (const w of b.weeks || []) wk[w.from] = w;
     const SH = [0, 0.15, 0.16, 0.13, 0, 0.32, 0.24];
@@ -309,10 +333,12 @@
       f = 0;
     for (let d = start; d <= end; d = D.add(d, 1)) {
       let l;
-      if (d < today || (d === today && day[d])) l = day[d] || 0;
+      if (d < today) l = day[d] || 0;
+      else if (d === today && has[D.mon(d)]) l = heute;
+      else if (d === today && day[d]) l = day[d];
       else {
         const m = D.mon(d);
-        l = has[m] ? pl[d] || 0 : wk[m] ? wk[m].h * 52 * SH[D.dow(d)] : 0;
+        l = has[m] ? pl[d] || 0 : wk[m] ? wk[m].h * 52 * SH[D.dow(d)] + sonst : 0;
       }
       c += (l - c) * (1 - Math.exp(-1 / 42));
       f += (l - f) * (1 - Math.exp(-1 / 7));
@@ -342,6 +368,8 @@
       nach = am(D.add(d, 1)),
       o = [];
     if (am(d).some(q => q.sport === p.sport)) o.push(`Am ${D.day(d)} steht schon eine Einheit ${T.SP[p.sport]}.`);
+    if (hart(p) && am(d).some(q => q.sport === 'gym' && q.type === 'uk')) o.push('Am selben Tag ist Beintraining.');
+    if (p.type === 'uk' && am(d).some(hart)) o.push('Am selben Tag steht eine harte Radeinheit.');
     if (hart(p)) {
       if (vor.some(hart)) o.push('Am Vortag liegt schon eine harte Einheit.');
       if (nach.some(hart)) o.push('Am Tag danach folgt eine harte Einheit.');
@@ -350,6 +378,70 @@
     if (p.type === 'uk' && nach.some(q => hart(q) && ['vo2', 'test'].includes(q.type)))
       o.push('Am Tag danach steht VO2max oder ein Test an.');
     return o;
+  };
+
+  /* ---------- Ampel: Wie hart darf es heute sein? ---------- */
+  // Stellen für Schmerzen. Die ersten sechs zählen beim Laufen
+  T.STELLEN = ['Knöchel', 'Fuß', 'Wade', 'Knie', 'Oberschenkel', 'Hüfte', 'Rücken', 'Schulter', 'Arm', 'Brust', 'Andere'];
+  T.WEH = ['keine', 'leicht', 'mittel', 'stark'];
+  // l: was heute noch ansteht, c: Tages-Check, form: Form in % vom Vortag. Ergebnis { k: gruen | gelb | rot | offen, t } oder null,
+  // wenn nichts ansteht, wofür es darauf ankommt
+  T.ampel = function (l, c, form) {
+    c = c || {};
+    if (c.weh > 0 && c.wo === 'Brust')
+      return { k: 'rot', t: 'Heute kein hartes Training. Lass Beschwerden in der Brust ärztlich abklären.' };
+    const p = l.find(x => x.key) || l.find(x => x.type === 'uk') || (c.krank ? l[0] : null);
+    if (!p) return null;
+    const gym = p.sport === 'gym',
+      auf = [
+        c.legs > 3 ? 'schwere Beine' : '',
+        c.sleep != null && c.sleep < 7 ? 'wenig Schlaf' : '',
+        form < -30 ? 'hohe Ermüdung' : ''
+      ].filter(Boolean),
+      grund = auf.length ? auf.slice(0, -1).join(', ') + (auf.length > 1 ? ' und ' : '') + auf[auf.length - 1] : '';
+    if (c.krank)
+      return {
+        k: 'rot',
+        t: gym ? 'Du bist krank. Lass das Krafttraining heute aus.' : 'Du bist krank. Höchstens 60 min locker oder Pause.'
+      };
+    if (auf.length > 1) return { k: 'rot', t: `${T.gross(grund)}. ${gym ? 'Verschieb das Beintraining.' : 'Heute nur 60 min locker.'}` };
+    if (auf.length) return { k: 'gelb', t: `${T.gross(grund)}. ${gym ? 'Starte das Training leicht.' : 'Heute ein Satz weniger.'}` };
+    if (c.legs == null || c.sleep == null)
+      return { k: 'offen', t: 'Trag Beine und Schlaf ein, dann siehst du, wie hart es heute sein darf.' };
+    return { k: 'gruen', t: gym ? 'Trainier wie geplant.' : 'Wie geplant, wenn sich auch das Aufwärmen normal anfühlt.' };
+  };
+  T.gross = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+  /* ---------- Laufen ohne Schmerzen ---------- */
+  // Aus einem Tages-Check: 1 schmerzfrei, 0 Schmerzen, die das Laufen betreffen, null ohne Angabe
+  T.wehBein = c => (!c || c.weh == null ? null : c.weh > 0 && (!c.wo || T.STELLEN.indexOf(c.wo) < 6) ? 0 : 1);
+  // Der Tages-Check vom selben und vom nächsten Tag geht vor, sonst zählt die Notiz: 1 ohne Schmerzen, 0 mit, null ohne Angabe
+  T.laufWeh = function (a, days) {
+    const h = T.wehBein(days.get(a.date)),
+      x = (a.name || '') + ' ' + (a.txt || '');
+    if (h === 0 || T.wehBein(days.get(D.add(a.date, 1))) === 0) return 0;
+    return h === 1 || /ohne schmerz|schmerzfrei|👍/i.test(x) ? 1 : /weh|schmerz|👎|☠|leider nein/i.test(x) ? 0 : null;
+  };
+  // Wie viele Wochen in Folge das Ziel [Wochen, Läufe pro Woche, Minuten] geschafft ist. Ein Lauf zählt erst, wenn auch der Tag
+  // danach schmerzfrei war. Eine Woche mit Schmerzen beim Laufen zählt nicht. Die laufende Woche zählt mit, sobald sie voll ist
+  T.laufZiel = function (acts, days, [wochen, n, min], today) {
+    const L = acts.filter(a => a.sport === 'run' && a.date <= today),
+      woche = m => {
+        const l = L.filter(a => D.mon(a.date) === m),
+          lang = l.filter(a => a.sec >= min * 60 && T.laufWeh(a, days) === 1),
+          gut = lang.filter(a => T.wehBein(days.get(D.add(a.date, 1))) === 1);
+        return { gut: gut.length, warten: lang.length - gut.length, weh: l.some(a => T.laufWeh(a, days) === 0) };
+      },
+      m = D.mon(today),
+      jetzt = woche(m);
+    let da = !jetzt.weh && jetzt.gut >= n ? 1 : 0;
+    if (!jetzt.weh)
+      for (let i = 1; i <= wochen; i++) {
+        const w = woche(D.add(m, -7 * i));
+        if (w.weh || w.gut < n) break;
+        da++;
+      }
+    return { da: Math.min(da, wochen), wochen, n, min, jetzt };
   };
 
   /* ---------- Übergabe an Intervals.icu ---------- */

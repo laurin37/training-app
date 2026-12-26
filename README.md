@@ -33,6 +33,7 @@ Krafttraining planst, machst und siehst du ganz in der App, ohne Umweg über Int
 - **Pläne:** Unter „Kraft“ liegen beliebig viele Trainingspläne, einer ist aktiv. Den ersten legst du aus deinen letzten Trainings oder aus einer Vorlage an. Auch Claude kann im Daten-Repository Pläne schreiben und ändern.
 - **Training:** Das nächste steht oben, du startest oder überspringst es. Gewicht und Wiederholungen sind für jeden Satz vorausgefüllt: erst mehr Wiederholungen, dann mehr Gewicht. Nach jedem Haken läuft die Pause, die für diese Übung eingestellt ist.
 - **Entlastung:** „Leicht starten“ nimmt je Übung einen Satz und gut 10 % Gewicht weniger. Danach geht es vom letzten normalen Training aus weiter.
+- **Anstrengung:** Am Ende tippst du an, wie anstrengend es war. Daraus und aus der Dauer schätzt die App die Belastung, damit Kraft in Fitness, Ermüdung und Form mitzählt. Die Werte nur fürs Rad stehen unter „Fortschritt“, Rad.
 - **Schlechter Empfang:** Ein laufendes Training liegt auf dem Gerät, braucht kein Netz und übersteht einen Neustart der App.
 - **Bildschirm und Ton:** Während eines Trainings bleibt der Bildschirm an, am iPhone als App auf dem Home-Bildschirm ab iOS 18.4 und nicht im Stromsparmodus. Der Ton am Ende der Pause kommt nur, solange die App offen und das iPhone nicht stumm geschaltet ist.
 - **Rückblick:** Unter „Fortschritt“, Kraft stehen der Kalender deiner Trainings, Gewichte je Übung, Sätze pro Woche und Bestwerte. Unter „Analyse“, Kraft siehst du, was sich gegenüber den Wochen davor geändert hat.

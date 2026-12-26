@@ -182,6 +182,7 @@ export function beispiel({ dir = mkdtempSync(join(tmpdir(), 'training-')), t = h
             {
               ...{ date: d, start: '08:00', sport: 'gym', type: 'WeightTraining', name, src: 'ich' },
               ...{ sec: 3000 - 900 * leicht + ((n * 7) % 11) * 60, art: type, gp: 'zweier-split', gt },
+              ...(n % 3 ? { rpe: leicht ? 4 : 6 + (w % 3) } : {}), // nicht jedes Mal angegeben
               ...(leicht ? { leicht } : {}),
               ...(gt === 'uk1' ? { rir: [leicht ? '4 4' : '3 2 2', '–', '–', '–', '–'], txt: 'Tief genug, Knie ruhig' } : {})
             },

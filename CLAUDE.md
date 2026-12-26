@@ -53,7 +53,7 @@ Die Felder der Daten beschreibt `vorlage/CLAUDE.md`. Ändert sich dort etwas, be
 ## Keine Daten verlieren
 
 - **Formulare speichern nur, was sich darin geändert hat**, und zwar auf dem neuesten Stand aus `T.S`. Nie einen ganzen Eintrag aus den Feldern bauen: Ein anderes Gerät oder Claude kann ihn inzwischen geändert haben.
-- Ändern zwei Geräte dieselbe Datei, führt `vereinen` (`app/js/gh.js`) je Feld zusammen, `ftpHist` je Eintrag (`LISTEN`). Eine neue Liste, die mehrere Geräte ergänzen, gehört auch dorthin.
+- Ändern zwei Geräte dieselbe Datei, führt `vereinen` (`app/js/gh.js`) je Feld zusammen, `ftpHist` und `kgHist` je Eintrag (`LISTEN`). Eine neue Liste, die mehrere Geräte ergänzen, gehört auch dorthin.
 - Zahlen über `T.zahlFeld` und `T.feldZahl`, nie `type="number"`. Passt eine Eingabe nicht, bleibt der alte Wert, und der Grund steht unter dem Feld.
 - Ein laufendes Training liegt nach jeder Änderung in `localStorage` (`training.laeuft`) und kommt erst mit „Speichern“ in die Daten.
 - Eine unlesbare Datei überschreiben weder App noch Abgleich, und sie hält alles andere nicht auf.
@@ -70,6 +70,10 @@ Die Felder der Daten beschreibt `vorlage/CLAUDE.md`. Ändert sich dort etwas, be
 **Neue Kennzahl je Einheit:** in `TM.analyse` rechnen, in `T.actFull` übernehmen. Bestehende Einheiten haben sie erst nach einem neuen Import. Kommt sie aus dem Puls, gehört sie in `T.HRK`, damit sie nur aus gültigen Abschnitten entsteht.
 
 **Übung ohne Muskelgruppe:** Zeile in `REGELN` (`app/js/kraft.js`) mit Muster, Hauptmuskeln, Hilfsmuskeln und Schwere. Die erste passende gilt, Namen kommen deutsch und englisch vor. Von der Schwere hängt die Pause ab, die die App vorschlägt.
+
+**Belastung:** immer über `T.tssVon`, nie `a.tss` direkt summieren. Kraft hat keine TSS, dort zählt Dauer mal Anstrengung (`rpe`) zum Quadrat. `T.loadAt(d)` gilt für alle Sportarten, `T.loadAt(d, 'ride')` nur fürs Rad (Saisonprofil, Blockrückblick, Fortschritt Rad).
+
+**Ampel und Laufziel:** `T.ampel` und `T.laufZiel` in `app/js/model.js`, ohne Oberfläche und mit Tests in `test/metrics.test.mjs`.
 
 **Neue Ansicht oder neuer Knopf:** `data-a="name"` ins HTML, Funktion nach `T.ACT.name`.
 

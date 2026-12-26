@@ -352,7 +352,18 @@
       T.$('#dlg').close();
       T.moveTo(id, d);
     } else if (f.id === 'f-test') T.saveTest();
-    else if (f.id === 'f-cfg') {
+    else if (f.id === 'f-kg') {
+      const kg = T.feldZahl(T.$('#kg-neu')),
+        alt = S.cfg;
+      if (!kg) return;
+      document.activeElement.blur(); // sonst wartet das Diagramm, bis der Cursor das Feld verlässt
+      T.put('config', 'main', Object.assign({}, S.cfg, T.mitKg(kg))).catch(() => {});
+      T.toast('Gewicht eingetragen', () => {
+        T.put('config', 'main', Object.assign({}, S.cfg, { kg: alt.kg, kgHist: alt.kgHist })).catch(() => {});
+        T.refresh();
+      });
+      T.refresh();
+    } else if (f.id === 'f-cfg') {
       const o = {};
       let falsch = false;
       for (const [k, id] of Object.entries({ kg: 'kg', hfMax: 'hf', lthr: 'lt' })) {
@@ -363,7 +374,7 @@
       }
       if (falsch) return;
       if (!Object.keys(o).length) return T.toast('Nichts geändert');
-      T.put('config', 'main', Object.assign({}, S.cfg, o))
+      T.put('config', 'main', Object.assign({}, S.cfg, o, o.kg ? T.mitKg(o.kg) : {}))
         .then(() => T.toast('Gespeichert'))
         .catch(() => {});
       T.refresh();

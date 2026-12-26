@@ -12,7 +12,44 @@
 
   /* ---------- Tages-Check ---------- */
   const scale = (d, k, vals, cur) =>
-    `<fieldset class="scale">${vals.map(([v, l]) => `<label title="${esc(l)}"><input type="radio" name="${k}-${d}" data-k="${k}" value="${v}"${String(cur) === String(v) ? ' checked' : ''} aria-label="${esc(l)}">${esc(k === 'felt' ? l : v)}</label>`).join('')}</fieldset>`;
+    `<fieldset class="scale">${vals.map(([v, l]) => `<label title="${esc(l)}"><input type="radio" name="${k}-${d}" data-k="${k}" value="${v}"${String(cur) === String(v) ? ' checked' : ''} aria-label="${esc(l)}">${esc(k === 'felt' || k === 'weh' ? l : v)}</label>`).join('')}</fieldset>`;
+  // Warum die App heute von sich aus nach Schmerzen fragt. Leer: Die Frage bleibt zugeklappt
+  const nachfrage = d => {
+    const g = D.add(d, -1),
+      c = T.days().get(g) || {},
+      lauf = x => (T.actsBy().get(x) || []).some(a => a.sport === 'run');
+    return lauf(d)
+      ? 'nach dem Lauf'
+      : c.weh > 0
+        ? 'gestern war da etwas'
+        : lauf(g)
+          ? 'am Tag nach dem Lauf'
+          : c.krank
+            ? 'gestern warst du krank'
+            : '';
+  };
+  // Die Stelle vom letzten Mal ist vorausgewählt
+  const letzteStelle = d => {
+    for (let i = 1; i <= 30; i++) {
+      const c = T.days().get(D.add(d, -i));
+      if (c && c.weh > 0 && c.wo) return c.wo;
+    }
+    return '';
+  };
+  // Die Ampel für heute. Steht auf der Übersicht und auf der Seite des Tages, immer nur einmal
+  T.ampelZeile = function (d) {
+    const x = T.dayOf(d),
+      a =
+        d === D.today() &&
+        T.ampel(
+          x.rows.filter(r => r.p.type !== 'ruhe' && T.stateOf(r.p, r.acts, d) === 'planned').map(r => r.p),
+          T.days().get(d),
+          T.formPct(T.loadAt(D.add(d, -1)))
+        );
+    return a
+      ? `<p class="ampel ${a.k}">${ic({ gruen: 'check', offen: 'edit' }[a.k] || 'warn')}<span><b>${{ gruen: 'Grün', gelb: 'Gelb', rot: 'Rot', offen: 'Ampel' }[a.k]}:</b> ${esc(a.t)}</span></p>`
+      : '';
+  };
   // kurz: nur Beine und Schlaf, für Tage ohne Einheit
   T.checkForm = function (d, kurz) {
     const c = T.days().get(d) || {},
@@ -28,8 +65,18 @@
         ],
         c.legs
       )}</div>`,
-      schlaf = `<label class="fld">Schlaf in Stunden${T.zahlFeld('sl-' + d, 0, 14, c.sleep, 'data-k="sleep"')}</label>`;
-    if (kurz) return `<form class="form kurz" data-check="${d}" aria-label="Tages-Check">${beine}${schlaf}</form>`;
+      schlaf = `<label class="fld">Schlaf in Stunden${T.zahlFeld('sl-' + d, 0, 14, c.sleep, 'data-k="sleep"')}</label>`,
+      frag = nachfrage(d),
+      da = !!(c.krank || c.weh != null),
+      wo = c.wo || letzteStelle(d),
+      weh = `<details class="besch"${frag || da ? ' open' : ''}><summary>Krank oder Schmerzen?</summary><div class="form"><label class="sw"><input type="checkbox" data-k="krank"${c.krank ? ' checked' : ''}>Ich fühle mich krank</label>
+  <div class="fld"><span>Schmerzen${frag ? ` <small>${esc(frag)}</small>` : ''}</span>${scale(
+    d,
+    'weh',
+    T.WEH.map((n, i) => [i, n]),
+    c.weh
+  )}</div><label class="fld" data-wo${c.weh > 0 ? '' : ' hidden'}>Wo?<select data-k="wo"><option value="">Bitte wählen</option>${T.STELLEN.map(s => `<option value="${s}"${s === wo ? ' selected' : ''}>${s}</option>`).join('')}</select></label></div></details>`;
+    if (kurz) return `<form class="form kurz" data-check="${d}" aria-label="Tages-Check">${beine}${schlaf}${frag || da ? weh : ''}</form>`;
     return `<form class="form" data-check="${d}">${beine}
   <div class="f2">${schlaf}<label class="fld">KH pro Stunde (g)${T.zahlFeld('gh-' + d, 0, 150, c.gh, 'data-k="gh"')}</label></div>
   <div class="fld"><span>Magen <small>0 nichts · 1 Grummeln · 2 Beschwerden · 3 abgebrochen</small></span>${scale(
@@ -53,6 +100,7 @@
     ],
     c.felt == null ? '' : c.felt
   )}</div>
+  ${weh}
   <label class="fld">Notiz <small>nur wenn etwas auffällt</small><textarea id="nt-${d}" data-k="note">${esc(c.note || '')}</textarea></label></form>`;
   };
   // Jede Eingabe geht sofort in den Speicher des Geräts, gh.js fasst sie zu einem Commit zusammen.
@@ -64,9 +112,17 @@
     delete alt.id;
     if (!k || (x.type === 'radio' && !x.checked)) return;
     const o = Object.assign({}, alt),
-      v = x.type === 'radio' ? +x.value : x.dataset.bis ? T.feldZahl(x) : x.value.trim();
+      v = x.type === 'checkbox' ? +x.checked || '' : x.type === 'radio' ? +x.value : x.dataset.bis ? T.feldZahl(x) : x.value.trim();
     if (v || v === 0) o[k] = v;
     else delete o[k];
+    if (k === 'weh') {
+      // Die Stelle gehört zu den Schmerzen: Ohne sie fällt sie weg, sonst gilt die vorausgewählte
+      const wo = T.$('[data-wo]', f),
+        s = T.$('select', wo);
+      wo.hidden = !v;
+      if (!v) delete o.wo;
+      else if (!o.wo && s.value) o.wo = s.value;
+    }
     if (GH.gleich(alt, o)) return; // nur das Feld verlassen
     o.at = new Date().toISOString();
     T.put('day', d, o)
@@ -75,6 +131,8 @@
         if (h) h.textContent = 'Gespeichert';
       })
       .catch(() => {});
+    const z = T.$('[data-ampel]');
+    if (z) z.innerHTML = T.ampelZeile(z.dataset.ampel);
   };
 
   /* ---------- Leistungsverlauf ---------- */
@@ -267,6 +325,8 @@
       if (tr || (one && one.sets))
         rows.push(['Sätze', tr && tr.ex.length ? nf(T.sum(tr.ex, e => e.s)) : null, one && one.sets ? nf(one.sets) : null]);
       if (one && one.vol) rows.push(['Volumen', null, nf(one.vol) + ' kg']);
+      if (one && one.rpe) rows.push(['Anstrengung', null, nf(one.rpe) + ' von 10']);
+      rows.push(['Belastung (TSS)', p ? nf(T.tssVon(p)) : null, acts.length ? nf(s(T.tssVon)) + ' geschätzt' : null]);
       return rows;
     }
     if ((p && p.tss) || s(a => a.tss))
@@ -275,6 +335,7 @@
         p && p.tss ? nf(p.tss) : null,
         acts.length ? nf(s(a => a.tss)) + (acts.some(a => a.est) ? ' geschätzt' : '') : null
       ]);
+    if (one && one.rpe) rows.push(['Anstrengung', null, nf(one.rpe) + ' von 10']);
     const rd = (p ? p.sport : one.sport) === 'ride';
     if (rd && (q || (one && one.np))) rows.push(['NP', q ? nf(q.np) + ' W' : null, one && one.np ? nf(one.np) + ' W' : null]);
     if (rd && (q || (one && one.kj))) rows.push(['Arbeit', q ? nf(q.kj) + ' kJ' : null, one && one.kj ? nf(one.kj) + ' kJ' : null]);
@@ -349,7 +410,7 @@
   const FELT = { '-1': 'deutlich leichter als geplant', 0: 'wie geplant', 1: 'deutlich schwerer als geplant' };
   const side = function (p, acts) {
     const x = T.lastLike(p),
-      rule = !acts.length && p.key && (S.cfg.regeln || []).find(r => /^Ampel/.test(r));
+      rule = !acts.length && p.key && p.date !== D.today() && (S.cfg.regeln || []).find(r => /^Ampel/.test(r));
     let h = rule
       ? `<div class="panel"><h3 style="margin-bottom:8px">Vor dem Start</h3><p>${esc(rule.replace(/^[^:]*:\s*/, ''))}</p></div>`
       : '';
@@ -384,7 +445,7 @@
       units = [...x.rows.map(r => [r.p, r.acts]), ...x.extra.filter(a => !a.cm).map(a => [null, [a]])],
       cm = x.extra.filter(a => a.cm),
       c = T.days().get(d) || {};
-    el.innerHTML = `<section class="band"><div class="wrap">${T.calBar(D.long(d), [wk ? `${wk.b.name}, Woche ${wk.i + 1} von ${wk.n}` : '', l ? `Fitness ${nf(l.c)}, Form ${nf(T.formPct(l))} %${l.fut ? ' (Prognose)' : ''}` : ''].filter(Boolean).join(' · '))}<div class="two"><div>${T.evTag(d)}${units.map((u, i) => unit(u[0], u[1], i)).join('') || `<div class="empty"><h2>Frei</h2><p class="muted" style="margin-top:6px">An diesem Tag ist nichts geplant${d <= D.today() ? ' und es wurde keine Einheit aufgezeichnet' : ''}.</p></div>`}${d <= D.today() ? `<div class="row" style="margin-top:26px"><button type="button" class="btn q" data-a="log" data-d="${d}">${ic('plus', 's')}Einheit nachtragen</button></div>` : ''}${cm.length ? `<p class="muted" style="margin-top:20px">Alltagsfahrten: ${cm.map(a => `${hm(a.sec)}${a.km ? ', ' + nf(a.km, 1) + ' km' : ''}`).join(' · ')}</p>` : ''}</div>
+    el.innerHTML = `<section class="band"><div class="wrap">${T.calBar(D.long(d), [wk ? `${wk.b.name}, Woche ${wk.i + 1} von ${wk.n}` : '', l ? `Fitness ${nf(l.c)}, Form ${nf(T.formPct(l))} %${l.fut ? ' (Prognose)' : ''}` : ''].filter(Boolean).join(' · '))}<div class="two"><div>${T.evTag(d)}<div data-ampel="${d}">${T.ampelZeile(d)}</div>${units.map((u, i) => unit(u[0], u[1], i)).join('') || `<div class="empty"><h2>Frei</h2><p class="muted" style="margin-top:6px">An diesem Tag ist nichts geplant${d <= D.today() ? ' und es wurde keine Einheit aufgezeichnet' : ''}.</p></div>`}${d <= D.today() ? `<div class="row" style="margin-top:26px"><button type="button" class="btn q" data-a="log" data-d="${d}">${ic('plus', 's')}Einheit nachtragen</button></div>` : ''}${cm.length ? `<p class="muted" style="margin-top:20px">Alltagsfahrten: ${cm.map(a => `${hm(a.sec)}${a.km ? ', ' + nf(a.km, 1) + ' km' : ''}`).join(' · ')}</p>` : ''}</div>
   <div class="list" style="gap:20px">${d <= D.today() ? `<div class="panel"><div class="head"><h3>Tages-Check</h3><span class="muted sm" data-saved="${d}">${c.at ? 'Gespeichert' : ''}</span></div>${T.checkForm(d)}${c.rpe || c.reserve ? `<p class="muted sm" style="margin-top:12px">Aus dem alten Logbuch: ${esc([c.rpe ? 'RPE ' + c.rpe : '', c.reserve ? 'Reserve ' + c.reserve : ''].filter(Boolean).join(', '))}</p>` : ''}</div>` : ''}${units
     .filter(u => u[0])
     .map(u => side(u[0], u[1]))

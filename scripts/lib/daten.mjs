@@ -109,7 +109,8 @@ export function umgebung(o, t = heute()) {
     P = by(plans),
     c = new Map(),
     blocks = [...o.block.values()].sort((a, b) => a.n - b.n),
-    L = T.load(acts, plans, blocks, t, t),
+    [L, LR] = ['', 'ride'].map(nur => T.load(acts, plans, blocks, t, t, nur)),
+    am = (l, d) => (l.length ? l[Math.max(0, Math.min(l.length - 1, D.diff(l[0].d, d)))] : null),
     pc = new Map();
   const planOf = p => {
     if (!p.code) return null;
@@ -134,7 +135,8 @@ export function umgebung(o, t = heute()) {
       if (!c.has(d)) c.set(d, T.matchDay(P.get(d) || [], A.get(d) || []));
       return c.get(d);
     },
-    loadAt: d => (L.length ? L[Math.max(0, Math.min(L.length - 1, D.diff(L[0].d, d)))] : null),
+    loadAt: d => am(L, d),
+    radAt: d => am(LR, d),
     stepAt: (p, i) => {
       const q = planOf(p);
       if (!q) return null;

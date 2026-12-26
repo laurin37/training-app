@@ -123,6 +123,21 @@
     return x;
   };
 
+  // Anstrengung von 1 bis 10, freiwillig. Daraus rechnet T.tssVon die Belastung beim Krafttraining
+  T.rpeFeld = (id, wert) =>
+    `<div class="fld"><span>Wie anstrengend war es? <small>1 sehr leicht · 5 mittel · 10 alles gegeben</small></span><fieldset class="scale zehn">${Array.from(
+      { length: 10 },
+      (_, i) => i + 1
+    )
+      .map(
+        v => `<label><input type="radio" name="${id}" value="${v}"${+wert === v ? ' checked' : ''} aria-label="${v} von 10">${v}</label>`
+      )
+      .join('')}</fieldset></div>`;
+  T.rpeWert = id => {
+    const x = T.$$(`input[name="${id}"]`).find(y => y.checked);
+    return x ? +x.value : 0;
+  };
+
   /* ---------- Tooltip ---------- */
   const tip = () => T.$('#tip');
   T.tip = function (x, y, head, rows) {
