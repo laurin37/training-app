@@ -66,14 +66,26 @@ ${T.host.html(is)}</div>
         b ? { best: b } : {}
       )
     ).catch(() => {});
-    const hist = (c.ftpHist || [])
-      .filter(x => x.from !== d)
-      .concat({ from: d, in: f, out: Math.round(f * of), note: cp ? 'CP-Test' : 'Ramp' })
-      .sort((a, b) => (a.from < b.from ? -1 : 1));
-    await T.put('config', 'main', Object.assign({}, S.cfg, { ftpHist: hist, cp: cp || Math.round(b * c.ramp.cp) })).catch(() => {});
+    // Immer auf dem neuesten Stand aufsetzen: Ein anderes Gerät kann inzwischen auch einen Test eingetragen haben
+    const neu = { from: d, in: f, out: Math.round(f * of), note: cp ? 'CP-Test' : 'Ramp' },
+      cpNeu = cp || Math.round(b * c.ramp.cp),
+      am = () => (S.cfg.ftpHist || []).filter(x => x.from === d),
+      mit = l => ({
+        ftpHist: (S.cfg.ftpHist || [])
+          .filter(x => x.from !== d)
+          .concat(l)
+          .sort((a, b) => (a.from < b.from ? -1 : 1))
+      }),
+      vorher = am(),
+      cpAlt = S.cfg.cp;
+    await T.put('config', 'main', Object.assign({}, S.cfg, mit([neu]), { cp: cpNeu })).catch(() => {});
     T.toast(`FTP ab ${D.short(d)}: ${f} W`, async () => {
       await (alt ? T.put('test', id, alt) : T.del('test', id)).catch(() => {});
-      await T.put('config', 'main', Object.assign({}, S.cfg, { ftpHist: c.ftpHist, cp: c.cp })).catch(() => {});
+      // Nur zurücknehmen, was noch von diesem Eintrag stammt
+      const meiner = window.GH.gleich(am(), [neu]);
+      await T.put('config', 'main', Object.assign({}, S.cfg, meiner ? mit(vorher) : {}, S.cfg.cp === cpNeu ? { cp: cpAlt } : {})).catch(
+        () => {}
+      );
       T.refresh();
     });
     T.refresh();

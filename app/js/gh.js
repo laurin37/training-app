@@ -39,6 +39,22 @@
     all.set(b, kopf.length);
     return [...new Uint8Array(await crypto.subtle.digest('SHA-1', all))].map(x => x.toString(16).padStart(2, '0')).join('');
   };
+  // Listen, in denen jeder Eintrag für sich zählt, und das Feld, an dem er zu erkennen ist
+  const LISTEN = { ftpHist: 'from' };
+  // null: Die Einträge sind nicht eindeutig zuzuordnen, dann gilt die Liste als Ganzes
+  const nachFeld = (l, feld) => {
+    if (!Array.isArray(l) || l.some(x => !x || typeof x[feld] !== 'string')) return null;
+    const m = new Map(l.map(x => [x[feld], x]));
+    return m.size === l.length ? m : null;
+  };
+  const listeVereinen = (basis, meins, dort, feld) => {
+    const [b, m, d] = [basis || [], meins, dort].map(l => nachFeld(l, feld));
+    if (!b || !m || !d) return meins;
+    return [...new Set([...d.keys(), ...m.keys()])]
+      .sort()
+      .map(k => (gleich(m.get(k), b.get(k)) ? d.get(k) : m.get(k)))
+      .filter(Boolean);
+  };
   // Drei Stände zusammenführen: Felder, die ich geändert habe, gewinnen; alles andere kommt von dort
   const vereinen = (basis, meins, dort) => {
     if (meins === null) return null;
@@ -46,7 +62,7 @@
     const b = basis || {},
       o = {};
     for (const k of new Set([...Object.keys(dort), ...Object.keys(meins)])) {
-      const v = gleich(meins[k], b[k]) ? dort[k] : meins[k];
+      const v = gleich(meins[k], b[k]) ? dort[k] : Object.hasOwn(LISTEN, k) ? listeVereinen(b[k], meins[k], dort[k], LISTEN[k]) : meins[k];
       if (v !== undefined) o[k] = v;
     }
     return o;

@@ -52,6 +52,7 @@ Die Felder der Daten beschreibt `vorlage/CLAUDE.md`. Ändert sich dort etwas, be
 ## Keine Daten verlieren
 
 - **Formulare speichern nur, was sich darin geändert hat**, und zwar auf dem neuesten Stand aus `T.S`. Nie einen ganzen Eintrag aus den Feldern bauen: Ein anderes Gerät oder Claude kann ihn inzwischen geändert haben.
+- Ändern zwei Geräte dieselbe Datei, führt `vereinen` (`app/js/gh.js`) je Feld zusammen, `ftpHist` je Eintrag (`LISTEN`). Eine neue Liste, die mehrere Geräte ergänzen, gehört auch dorthin.
 - Zahlen über `T.zahlFeld` und `T.feldZahl`, nie `type="number"`. Passt eine Eingabe nicht, bleibt der alte Wert, und der Grund steht unter dem Feld.
 - Ein laufendes Training liegt nach jeder Änderung in `localStorage` (`training.laeuft`) und kommt erst mit „Speichern“ in die Daten.
 - Eine unlesbare Datei überschreiben weder App noch Abgleich, und sie hält alles andere nicht auf.

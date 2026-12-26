@@ -122,6 +122,21 @@ test('Zusammenführen: eigene Änderungen gewinnen, der Rest kommt von dort', ()
   assert.deepEqual(GH.vereinen(basis, { a: 9 }, null), { a: 9 });
 });
 
+test('Zusammenführen der FTP-Liste: je Tag, auch beim Löschen', () => {
+  const f = (from, w) => ({ from, in: w, out: w }),
+    [a, b, c, d] = [f('2027-01-01', 200), f('2027-02-01', 210), f('2027-03-01', 220), f('2027-04-01', 230)],
+    v = (basis, meins, dort) => GH.vereinen({ ftpHist: basis }, { ftpHist: meins }, { ftpHist: dort }).ftpHist;
+  assert.deepEqual(v([a], [a, d], [a, c]), [a, c, d]); // beide ergänzt, nach Datum sortiert
+  assert.deepEqual(v([a, b], [a], [a, b, c]), [a, c]); // hier gelöscht, dort ergänzt
+  assert.deepEqual(v([a, b], [a, b, c], [b]), [b, c]); // hier ergänzt, dort gelöscht
+  const b1 = f(b.from, 211),
+    b2 = f(b.from, 212);
+  assert.deepEqual(v([a, b], [a, b1], [a, b2, c]), [a, b1, c]); // derselbe Tag: die eigene Änderung
+  assert.deepEqual(v([a, b], [a, b, c], [a, b2]), [a, b2, c]);
+  assert.deepEqual(v(undefined, [a, c], [a, b]), [a, b, c]); // Stand davor unbekannt: nichts fällt weg
+  assert.deepEqual(v([a], [a, { in: 1 }], [a, c]), [a, { in: 1 }]); // ohne Datum nicht zuzuordnen: wie jedes andere Feld
+});
+
 test('Laden, mehrere Änderungen in einem Commit, Löschen', async () => {
   const w = welt(),
     d = w.neu();
