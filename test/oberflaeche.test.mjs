@@ -73,7 +73,7 @@ test('Zahlen mit Komma oder Punkt, Unmögliches wird nicht gespeichert und erkl�
 
 /* ---------- Übersicht ---------- */
 const HEUTIG = `plan/${HEUTE}-ride`, // die Einheit, die in den Beispieldaten heute ansteht
-  GANZ = ['legs', 'sleep', 'gh', 'stomach', 'felt', 'note'],
+  GANZ = ['legs', 'sleep', 'gh', 'stomach', 'felt', 'krank', 'weh', 'wo', 'note'],
   KURZ = ['legs', 'sleep'],
   gefragt = a => [...new Set(a.$$('.heute [data-k]').map(x => x.dataset.k))],
   ansicht = a => [a.T.ui.view, a.T.ui.mode, a.T.ui.date];
@@ -781,4 +781,67 @@ test('Abgelehnte Übertragung: der Grund steht ohne Adresse da', async () => {
   w.lege('meta/status', { verbunden: true, einheiten: { [id]: { hinweis } } });
   const a = await w.oeffne();
   assert.equal(a.T.icuNote({ id }), 'Zwift: zu viele Anfragen (429)');
+});
+
+/* ---------- Ampel, Schmerzen, Gewicht ---------- */
+test('Ampel steht über der Schlüsseleinheit und folgt dem Tages-Check sofort', async () => {
+  const w = welt();
+  w.lege(HEUTIG, { ...w.lies(HEUTIG), key: 1 });
+  const a = await w.oeffne();
+  assert.match(a.text('.ampel'), /Ampel: Trag Beine und Schlaf ein/);
+  a.tippe('#sl-' + HEUTE, '8');
+  a.klick(`input[name="legs-${HEUTE}"][value="2"]`);
+  assert.match(a.text('.ampel'), /^Grün: Wie geplant/);
+  a.klick('input[data-k="krank"]');
+  assert.match(a.text('.ampel'), /^Rot: Du bist krank/);
+  a.klick('input[data-k="krank"]');
+  await a.fertig();
+  assert.deepEqual(ohneZeit(w.lies('day/' + HEUTE)), { date: HEUTE, sleep: 8, legs: 2 });
+});
+
+test('Schmerzen: am Tag nach dem Lauf fragt die App nach, die Stelle vom letzten Mal ist gewählt', async () => {
+  const w = welt();
+  w.weg(HEUTIG);
+  w.lege('act/l1', { ...LAUF, date: '2027-03-09' });
+  w.lege('day/2027-03-05', { date: '2027-03-05', weh: 2, wo: 'Knöchel' });
+  const a = await w.oeffne();
+  assert.match(a.text('.heute'), /Schmerzen\s?am Tag nach dem Lauf/);
+  a.klick(`input[name="weh-${HEUTE}"][value="1"]`);
+  await a.fertig();
+  assert.deepEqual(ohneZeit(w.lies('day/' + HEUTE)), { date: HEUTE, weh: 1, wo: 'Knöchel' });
+  a.klick(`input[name="weh-${HEUTE}"][value="0"]`);
+  await a.fertig();
+  assert.deepEqual(ohneZeit(w.lies('day/' + HEUTE)), { date: HEUTE, weh: 0 });
+});
+
+test('Gewicht eintragen: gilt sofort, steht im Verlauf und lässt sich zurücknehmen', async () => {
+  const w = welt(),
+    vorher = w.lies('config/main');
+  w.lege('config/main', { ...vorher, kgHist: [{ from: '2027-03-01', kg: 73 }] });
+  const a = await w.oeffne();
+  a.T.go({ view: 'fortschritt', sport: 'alle', range: '12w' });
+  assert.ok(a.$('#c-beides svg'));
+  a.tippe('#kg-neu', '71,5');
+  a.klick('#f-kg .btn');
+  await a.fertig();
+  const c = w.lies('config/main');
+  assert.equal(c.kg, 71.5);
+  assert.deepEqual(c.kgHist, [{ from: '2027-03-01', kg: 73 }, { from: HEUTE, kg: 71.5 }]); // prettier-ignore
+  a.klick(a.$('#toast').querySelector('button'));
+  await a.fertig();
+  assert.equal(w.lies('config/main').kg, vorher.kg);
+});
+
+test('Eintrag von Hand mit Anstrengung: Beim Laufen ersetzt sie die Schätzung nach Dauer', async () => {
+  const w = welt(),
+    a = await w.oeffne();
+  a.T.logDlg({ d: HEUTE });
+  a.$('#g-sport').value = 'run';
+  a.tippe('#g-name', 'Lauf');
+  a.tippe('#g-dauer', '60');
+  a.klick('input[name="g-rpe"][value="5"]');
+  a.klick('#f-log .pri');
+  await a.fertig();
+  const [, o] = Object.entries(w.inhalt()).find(([p]) => p.startsWith('act/ich-'));
+  assert.deepEqual([o.sport, o.rpe, o.tss, o.est], ['run', 5, 25, 1]);
 });

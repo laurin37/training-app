@@ -40,7 +40,7 @@
     return [...new Uint8Array(await crypto.subtle.digest('SHA-1', all))].map(x => x.toString(16).padStart(2, '0')).join('');
   };
   // Listen, in denen jeder Eintrag für sich zählt, und das Feld, an dem er zu erkennen ist
-  const LISTEN = { ftpHist: 'from' };
+  const LISTEN = { ftpHist: 'from', kgHist: 'from' };
   // null: Die Einträge sind nicht eindeutig zuzuordnen, dann gilt die Liste als Ganzes
   const nachFeld = (l, feld) => {
     if (!Array.isArray(l) || l.some(x => !x || typeof x[feld] !== 'string')) return null;

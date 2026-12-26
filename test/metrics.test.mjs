@@ -124,3 +124,71 @@ test('Belastung: Kraft zählt über Dauer und Anstrengung, das Rad bleibt für s
   assert.deepEqual(letzte([plan, kraft], '', [gym, rad, { ...gym, id: 'g2', date: t, rpe: 5 }]), [86, 85]);
   assert.deepEqual(letzte([{ ...plan, status: 'skipped' }], '', [gym, rad]), [86, 0]);
 });
+test('Ampel: Beine, Schlaf, Ermüdung, Krankheit und Schmerzen in der Brust', () => {
+  const rad = { sport: 'ride', type: 'vo2', key: 1 },
+    uk = { sport: 'gym', type: 'uk' },
+    ga = { sport: 'ride', type: 'ga' },
+    k = (l, c, form = 0) => (T.ampel(l, c, form) || {}).k,
+    gut = { legs: 3, sleep: 7 };
+  assert.equal(k([rad], gut), 'gruen');
+  assert.equal(k([rad], undefined), 'offen');
+  assert.equal(k([rad], { legs: 2 }), 'offen');
+  assert.equal(k([rad], { legs: 4 }), 'gelb', 'was auffällt, zählt auch ohne die zweite Angabe');
+  assert.equal(k([rad], { legs: 4, sleep: 6.5 }), 'rot');
+  assert.equal(k([rad], gut, -31), 'gelb');
+  assert.match(T.ampel([uk], { legs: 4, sleep: 8 }, 0).t, /Schwere Beine\. Starte das Training leicht/);
+  assert.equal(k([ga], { legs: 5, sleep: 5 }), undefined, 'lockere Einheiten brauchen keine Ampel');
+  assert.equal(k([ga], { ...gut, krank: 1 }), 'rot');
+  assert.equal(k([], { ...gut, krank: 1 }), undefined);
+  assert.match(T.ampel([], { ...gut, weh: 1, wo: 'Brust' }, 0).t, /ärztlich abklären/);
+  assert.equal(k([rad], { ...gut, weh: 0, wo: 'Brust' }), 'gruen');
+});
+test('Beine und harte Radeinheit am selben Tag', () => {
+  const d = '2027-03-10',
+    rad = { id: 'r', sport: 'ride', type: 'sst', date: d },
+    uk = { id: 'u', sport: 'gym', type: 'uk', date: d },
+    by = l => new Map([[d, l]]);
+  assert.deepEqual(T.konflikte(uk, d, by([rad])), ['Am selben Tag steht eine harte Radeinheit.']);
+  assert.deepEqual(T.konflikte(rad, d, by([uk])), ['Am selben Tag ist Beintraining.']);
+  assert.deepEqual(T.konflikte(uk, d, by([{ ...rad, type: 'ga' }])), []);
+  assert.deepEqual(T.konflikte({ ...uk, type: 'ok' }, d, by([rad])), []);
+});
+test('Laufen ohne Schmerzen: Der Folgetag zählt mit, Schmerzen setzen zurück', () => {
+  const heute = '2027-03-10', // Mittwoch
+    lauf = date => ({ id: date, date, sport: 'run', sec: 1800, name: 'Lauf' }),
+    woche = m => [0, 2, 4].map(i => D.add(m, i)),
+    tage = [...woche('2027-02-22'), ...woche('2027-03-01')],
+    check = l => new Map(l.flatMap(d => [d, D.add(d, 1)]).map(d => [d, { date: d, weh: 0 }])),
+    ziel = (t, days) => T.laufZiel(t.map(lauf), days, [4, 3, 30], heute);
+  assert.equal(ziel(tage, check(tage)).da, 2);
+  const offen = check(tage);
+  offen.delete('2027-03-06');
+  assert.equal(ziel(tage, offen).da, 0, 'ohne Angabe am Folgetag ist die letzte Woche nicht voll');
+  const jetzt = [...tage, '2027-03-08'],
+    c = check(tage).set('2027-03-08', { weh: 0 });
+  assert.deepEqual(ziel(jetzt, c).jetzt, { gut: 0, warten: 1, weh: false });
+  assert.equal(ziel(jetzt, c.set('2027-03-09', { weh: 2, wo: 'Schulter' })).jetzt.gut, 1, 'die Schulter hat mit dem Laufen nichts zu tun');
+  assert.deepEqual(
+    [ziel(jetzt, c.set('2027-03-09', { weh: 1, wo: 'Knöchel' }))].map(z => [z.da, z.jetzt.weh]),
+    [[0, true]]
+  );
+  // Der Tages-Check geht der Notiz vor
+  const a = { ...lauf('2027-03-08'), txt: 'ohne Schmerzen' };
+  assert.equal(T.laufWeh(a, new Map()), 1);
+  assert.equal(T.laufWeh(a, new Map([['2027-03-08', { weh: 1 }]])), 0);
+});
+test('Ausdauer und Kraft im Vergleich', () => {
+  const tests = [
+      { date: '2027-01-01', ftp: 200 },
+      { date: '2027-02-10', ftp: 210 }
+    ],
+    reihe = kg => ({ l: kg.map((x, i) => ({ d: D.add('2027-01-20', 7 * i), n: 'Bankdrücken', a: {}, s: [[x, 8]] })) }),
+    q = T.B.beides(tests, [reihe([60, 60, 60, 60]), reihe([50, 50, 50, 50]), reihe([40, 40, 41, 41])], '2027-01-10');
+  assert.deepEqual([q.ur, Math.round(q.pr), q.uk, q.n], ['stärker', 5, 'gehalten', 3]);
+  assert.equal(q.rad[0][0], '2027-01-10', 'der Test davor ist der Ausgangspunkt');
+  assert.equal(q.kraft.length, 4);
+  assert.deepEqual(
+    [T.B.beides([], [], '2027-01-10')].map(x => [x.ur, x.uk]),
+    [[null, null]]
+  );
+});

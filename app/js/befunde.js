@@ -172,6 +172,39 @@
     const l = inA(E, r).filter(a => (!sport || a.sport === sport) && !a.cm && f(a) > 0);
     return l.length ? { v: sum(l.map(f)) / wk(r), n: l.length } : null;
   };
+  // Ausdauer und Kraft im selben Maß: Veränderung in % seit dem Anfang des Zeitraums.
+  // rad: FTP je Test gegen den letzten Test davor. kraft: je Woche der mittlere Wert aller Übungen, jede gegen ihren eigenen Anfang
+  B.beides = function (tests, reihen, from) {
+    const t = tests.filter(x => x.ftp > 0),
+      davor = t.filter(x => x.date <= from).pop(),
+      l = (davor ? [davor] : []).concat(t.filter(x => x.date > from)),
+      pz = (x, a) => (x / a - 1) * 100,
+      rad = l.length > 1 ? l.map((x, i) => [i || !davor ? x.date : from, pz(x.ftp, l[0].ftp)]) : [],
+      W = new Map(),
+      d = [];
+    for (const r of reihen) {
+      const q = T.K.trend(r.l);
+      if (!q || q.m !== 'kg' || !(q.a > 0)) continue;
+      d.push(q.p);
+      for (const x of r.l) {
+        const m = D.mon(x.d);
+        W.set(m, (W.get(m) || []).concat(pz(T.K.wert(x, 'kg'), q.a)));
+      }
+    }
+    const urteil = (v, eq) => (v == null ? null : v >= eq ? 'stärker' : v <= -eq ? 'schwächer' : 'gehalten'),
+      pr = rad.length ? rad[rad.length - 1][1] : null,
+      pk = d.length > 2 ? med(d) : null;
+    return {
+      ...{ rad, pr, ur: urteil(pr, 2), tests: l.length, pk, uk: urteil(pk, 3), n: d.length },
+      kraft:
+        pk == null
+          ? []
+          : [...W]
+              .sort((a, b) => (a[0] < b[0] ? -1 : 1))
+              .filter(x => x[1].length > 1)
+              .map(([m, v]) => [m, med(v)])
+    };
+  };
   B.WERTE = [
     { k: 'h150', sp: 'ride', n: 'Puls bei 150 W', u: 'bpm', d: 0, dir: -1, eq: 2, f: med, v: each(x => x.a.hr150), puls: 1 },
     {

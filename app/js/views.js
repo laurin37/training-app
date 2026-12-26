@@ -168,7 +168,7 @@
         .filter(r => r.p.type === 'ruhe' || aus(r))
         .map(r => (aus(r) ? 'Fällt aus: ' + r.p.title : [r.p.title, r.p.struct].filter(Boolean).join(': ')));
     if (!l.length && !ev.length && !sonst.length) sonst.push('Frei, nichts geplant.');
-    return `<div class="panel heute${voll ? '' : ' klein'}"><div class="two"><div><div class="head"><div><h2>Heute</h2><p class="muted">${esc(D.long(t).slice(0, -5))}</p></div><button type="button" class="btn q" data-a="day" data-d="${t}">Details</button></div>${T.evTag(t)}${l.join('')}${sonst.map(z => `<p class="sonst">${esc(z)}</p>`).join('')}</div>
+    return `<div class="panel heute${voll ? '' : ' klein'}"><div class="two"><div><div class="head"><div><h2>Heute</h2><p class="muted">${esc(D.long(t).slice(0, -5))}</p></div><button type="button" class="btn q" data-a="day" data-d="${t}">Details</button></div>${T.evTag(t)}<div data-ampel="${t}">${T.ampelZeile(t)}</div>${l.join('')}${sonst.map(z => `<p class="sonst">${esc(z)}</p>`).join('')}</div>
   <div>${voll ? '<h3 style="margin-bottom:12px">Tages-Check</h3>' : ''}${T.checkForm(t, !voll)}</div></div></div>`;
   };
   // Die letzten n erledigten Einheiten vor heute, die neueste zuerst

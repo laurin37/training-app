@@ -180,7 +180,7 @@
       o.push(
         fig('a-lw', `${viele(n[1], 'Lauf', 'Läufe')} in ${R.w} Wochen, davor ${nf(n[0])}`, 'Läufe je Woche', {
           legend: leg,
-          info: 'Ob etwas wehgetan hat, liest die App aus deinen Notizen.'
+          info: 'Ob etwas wehgetan hat, sagt dein Tages-Check vom selben und vom nächsten Tag. Ohne Angabe liest die App deine Notiz.'
         })
       );
       A.plot('a-lw', el =>

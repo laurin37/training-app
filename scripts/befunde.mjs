@@ -181,6 +181,8 @@ for (let i = 13; i >= 0; i--) {
     c.legs != null ? `Beine ${c.legs}` : '',
     c.sleep != null ? `Schlaf ${nf(c.sleep, 1)} h` : '',
     c.stomach != null ? `Magen ${c.stomach}` : '',
+    c.krank ? 'krank' : '',
+    c.weh != null ? `Schmerzen ${T.WEH[c.weh] || c.weh}${c.wo ? ` (${c.wo})` : ''}` : '',
     c.gh ? `${c.gh} g KH/h` : '',
     c.felt === 1 ? 'schwerer als geplant' : c.felt === -1 ? 'leichter als geplant' : '',
     c.note || ''

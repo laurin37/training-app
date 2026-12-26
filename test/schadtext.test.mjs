@@ -44,7 +44,9 @@ before(async () => {
   neu('event', 'alt', { name: 'Rennen', date: '2027-02-20', prio: 'B', dist: '50 km', goal: 'x', res: 'Dritter', info: 'Info', done: 1 });
   neu('event', 'lauf', { name: 'Lauf', bis: 'zum Lauf', date: '2027-04-20', prio: 'A', dist: '10 km', goal: 'x', info: 'Info', tent: 1 });
   neu('event', 'termin', { name: 'Termin', date: HEUTE, kind: 'termin', dist: 'Ort', info: 'Info' });
-  neu('day', HEUTE, { date: HEUTE, legs: 2, sleep: 7.5, stomach: 1, gh: 50, felt: 1, note: 'Notiz' });
+  neu('day', HEUTE, { date: HEUTE, legs: 2, sleep: 7.5, stomach: 1, gh: 50, felt: 1, note: 'Notiz', krank: 1, weh: 1, wo: 'Knöchel' });
+  neu('config', 'main', { kgHist: [{ from: '2027-02-01', kg: 73 }, { from: '2027-03-01', kg: 72 }] }); // prettier-ignore
+  neu('event', 'marke', { name: 'Entscheidung', date: '2027-05-31', kind: 'marke', bereich: 'run', info: 'Info', lauf: [4, 3, 30] });
   neu('meta', 'status', {
     ...{ verbunden: true, meldung: 'Meldung', einheitenMsg: 'Einheiten', geraete: 'MyWhoosh', ftp: [231, 241], nurStrava: ['2027-03-09'] },
     vermisst: { [fahrt.id]: '2026-01-01T10:00Z' },
