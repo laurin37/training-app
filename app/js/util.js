@@ -37,7 +37,15 @@
     send: '<path d="M12 19V6M6.5 11.5 12 6l5.5 5.5M5 21h14"/>',
     flag: '<path d="M6 21V4h11l-2.5 4L17 12H6"/>',
     spark: '<path d="M12 3.5 14 10l6.5 2-6.5 2-2 6.5L10 14l-6.5-2L10 10z"/>',
-    dl: '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>'
+    dl: '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>',
+    play: '<path d="M8 5v14l11-7z"/>',
+    skip: '<path d="M6 5v14l9-7zM18.5 5v14"/>',
+    up: '<path d="m5 15 7-7 7 7"/>',
+    down: '<path d="m5 9 7 7 7-7"/>',
+    mehr: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
+    ton: '<path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4zM15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/>',
+    stumm: '<path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4zM16 9.5l5 5M21 9.5l-5 5"/>'
   };
   T.ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${I[n] || I.other}</svg>`;
 
@@ -96,7 +104,7 @@
   T.zahlFeld = (id, von, bis, wert, mehr = '') =>
     `<input id="${id}" data-von="${von}" data-bis="${bis}" inputmode="decimal" autocomplete="off" value="${esc(String(wert == null ? '' : wert).replace('.', ','))}" ${mehr}>`;
   // Grund unter einem Feld, dessen Eingabe nicht passt. Ohne Grund verschwindet er wieder
-  T.feldFalsch = (e, grund) => {
+  T.feldFalsch = (e, grund, vor = 'Nicht gespeichert. ') => {
     let h = e.nextElementSibling;
     if (grund && !h) {
       h = document.createElement('small');
@@ -104,7 +112,7 @@
       h.setAttribute('role', 'alert');
       e.after(h);
     }
-    if (h) h.textContent = grund ? 'Nicht gespeichert. ' + grund : '';
+    if (h) h.textContent = grund ? vor + grund : '';
     e.setAttribute('aria-invalid', !!grund);
   };
   // Liest ein Zahlenfeld wie T.zahl

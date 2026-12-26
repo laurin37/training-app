@@ -3,11 +3,11 @@
 // damit niemand aus Versehen Einheiten, Tages-Checks oder selbst geprüften Puls löscht.
 import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
-import { D, Ordner, T, TM, heute } from './lib/daten.mjs';
+import { D, K, Ordner, T, TM, heute } from './lib/daten.mjs';
 
 const ARTEN = {
   ride: ['ga', 'lang', 'sst', 'dur', 'vo2', 'test', 'rekom', 'race', 'frei', 'ruhe'],
-  gym: ['ok', 'uk', 'kraft', 'ruhe'],
+  gym: [...K.ARTEN, 'ruhe'],
   run: ['lauf', 'ga', 'lang', 'test', 'race', 'ruhe'],
   swim: ['schwimm', 'test', 'race', 'ruhe']
 };
@@ -17,7 +17,8 @@ const WENIGE = 3, // so viele Einträge darf ein Zweig löschen, mehr ist eher e
   INHALT = {
     act: ['date', 'sec', 'np', 'hrOk', 'ex', 'txt'],
     day: ['legs', 'sleep', 'stomach', 'gh', 'felt', 'note'],
-    test: ['date', 'best', 'cp', 'ftp']
+    test: ['date', 'best', 'cp', 'ftp'],
+    gym: ['name', 'tage']
   };
 // Dateien, die es auf main gibt und die hier fehlen oder anders sind: [[Pfad, Inhalt auf main]].
 // Ohne Git oder ohne main (Beispieldaten, Kopie) gibt es nichts zu vergleichen.
@@ -30,7 +31,7 @@ function anders(pfad) {
         .filter(Boolean);
   try {
     const basis = git('merge-base', 'HEAD', 'origin/main').trim(),
-      ordner = ['act', 'arch', 'day', 'test', 'trace'];
+      ordner = ['act', 'arch', 'day', 'gym', 'test', 'trace'];
     return {
       alle: new Set(liste('ls-tree', '-r', '-z', '--name-only', basis)),
       dateien: liste('diff', '-z', '--name-only', '--no-renames', '--diff-filter=DM', '--relative', basis, '--', ...ordner).map(f => {
@@ -70,7 +71,7 @@ function verluste(pfad, o) {
     } else if (!alt) continue;
     else if (art === 'act') einheit(id, alt);
     else if (art === 'day') tag(alt.date || id, alt);
-    else if (art === 'test') leerer('test', alt, o.test.get(id)) && weg.add(f);
+    else if (art === 'test' || art === 'gym') leerer(art, alt, o[art].get(id)) && weg.add(f);
     // Im Archiv zählt der Inhalt. Gibt es auf main auch eine einzelne Datei, gilt die
     else if (id.startsWith('acts')) for (const x of alt.items || []) alle.has(`act/${x.id}.json`) || einheit(x.id, x);
     else if (id.startsWith('days')) for (const x of alt.items || []) alle.has(`day/${x.date}.json`) || tag(x.date, x);
@@ -82,15 +83,99 @@ function verluste(pfad, o) {
   return { fehler, hinweise: l.length && l.length <= WENIGE ? [`gegenüber main fehlt oder ist leerer: ${text}`] : [] };
 }
 
+/* ---------- Trainingspläne für Kraft ---------- */
+// Die App liest auch Unvollständiges und nimmt dann übliche Werte. Hier fällt alles auf, was sie dabei ersetzen würde
+const ZEIT = /^\d{4}-\d\d-\d\d(T\d\d:\d\d(:\d\d)?)?$/,
+  zeitOk = x => typeof x === 'string' && ZEIT.test(x) && D.ok(x.slice(0, 10)),
+  zahl = (z, von, bis) => typeof z === 'number' && z >= von && z <= bis,
+  ganz = (z, von, bis) => Number.isInteger(z) && z >= von && z <= bis,
+  // Felder einer Übung: wann sie stimmen, und was hineingehört. Nur s und w müssen da sein
+  FELDER = {
+    s: [z => ganz(z, 1, 20), 'die Zahl der Sätze'],
+    w: [z => Array.isArray(z) && z.length === 2 && z.every(x => ganz(x, 1, 600)) && z[0] <= z[1], 'die Wiederholungen von und bis: [6, 8]'],
+    p: [z => z === 0 || ganz(z, 20, 1200), 'die Pause in Sekunden, 3 Minuten sind 180'],
+    kg: [z => zahl(z, 0, 1000), 'das Gewicht in kg'],
+    ab: [zeitOk, 'der Tag, ab dem kg gilt, zum Beispiel 2027-01-31'],
+    st: [z => zahl(z, 0.1, 50), 'die Steigerung in kg'],
+    auf: [z => ganz(z, 0, 4), 'die Zahl der Aufwärmsätze, höchstens 4'],
+    rir: [z => ganz(z, 0, 5), 'die Reserve, höchstens 5']
+  };
+function trainingsplaene(o, t) {
+  const fehler = [],
+    hinweise = [],
+    plaene = [...o.gym.values()].map(K.plan),
+    verlauf = K.verlauf(o.acts(), K.namen(plaene)),
+    // Aktiv ist einer, dazu die, die schon für später bereitstehen
+    aktiv = tag => K.aktiv(plaene, tag + 'T23:59'),
+    gilt = p => p === aktiv(t) || p.seit > t,
+    doppelt = l => [...new Set(l.filter((x, i) => l.indexOf(x) !== i))];
+  for (const [id, roh] of o.gym) {
+    const w = `gym/${id}.json`,
+      plan = plaene.find(p => p.id === id);
+    if (!roh.name) fehler.push(`${w}: name fehlt`);
+    if (roh.seit != null && !zeitOk(roh.seit)) fehler.push(`${w}: seit ist kein Zeitpunkt wie 2027-01-31T18:30`);
+    if (!Array.isArray(roh.tage) || roh.tage.length !== plan.tage.length) {
+      fehler.push(`${w}: tage muss eine Liste von Trainings sein`);
+      continue;
+    }
+    for (const x of doppelt(roh.tage.map(x => x.id))) fehler.push(`${w}: Die id „${x == null ? 'leer' : x}“ steht bei mehreren Trainings`);
+    for (const x of doppelt(plan.tage.map(x => K.key(x.name)))) fehler.push(`${w}: Zwei Trainings heißen „${x}“`);
+    for (const { i, ex, name } of plan.tage) {
+      const x = roh.tage[i],
+        wo = `${w}, ${name}`;
+      if (!x.id || !x.name) fehler.push(`${wo}: id und name braucht jedes Training`);
+      if (!K.ARTEN.includes(x.type)) fehler.push(`${wo}: type muss ${K.ARTEN.join(', ')} sein`);
+      if (!Array.isArray(x.ex) || x.ex.length !== ex.length) {
+        fehler.push(`${wo}: ex muss eine Liste von Übungen sein`);
+        continue;
+      }
+      for (const e of ex) {
+        const y = x.ex[e.i],
+          hier = `${wo}, ${e.n}`;
+        if (!y.n) fehler.push(`${wo}: Übung ${e.i + 1} hat keinen Namen (n)`);
+        for (const [k, [ok, was]] of Object.entries(FELDER))
+          if ((y[k] != null || k === 's' || k === 'w') && !ok(y[k])) fehler.push(`${hier}: ${k} ist ${was}`);
+        if (gilt(plan) && y.kg != null && y.ab == null && verlauf.has(K.key(e.n)))
+          hinweise.push(`${hier}: kg zählt nur beim ersten Mal. Soll es jetzt gelten, setz ab auf den Tag, ab dem`);
+      }
+      for (const n of doppelt(ex.map(e => K.key(e.n)))) hinweise.push(`${wo}: „${n}“ steht zweimal darin`);
+    }
+    if (!gilt(plan)) continue;
+    const namen = [...new Set(plan.tage.flatMap(x => x.ex.map(e => e.n)))],
+      fremd = namen.filter(n => !K.uebung(n).haupt.length),
+      neu = verlauf.size ? namen.filter(n => !verlauf.has(K.key(n))) : [];
+    if (fremd.length) hinweise.push(`${w}: Muskeln unbekannt, die Sätze zählen zu keiner Muskelgruppe: ${fremd.join(', ')}`);
+    if (neu.length) hinweise.push(`${w}: noch nie gemacht: ${neu.join(', ')}. Hießen sie bisher anders, trag den alten Namen in alt ein`);
+  }
+  // Kommende Krafttrainings im Kalender erkennt die App am Namen des Trainings
+  if (plaene.length)
+    for (const p of o.plan.values()) {
+      const a = p.sport === 'gym' && p.type !== 'ruhe' && !p.status && D.ok(p.date) && p.date >= t && aktiv(p.date);
+      if (a && !a.tage.some(x => K.passt(p, x)))
+        hinweise.push(`plan/${p.id}.json: „${p.title}“ steht nicht in „${a.name}“ (${a.tage.map(x => x.name).join(', ')})`);
+    }
+  const a = aktiv(t),
+    n =
+      a &&
+      K.naechstes(
+        a,
+        o.acts(),
+        o.plaene().filter(p => p.sport === 'gym'),
+        t
+      );
+  return { fehler, hinweise, stand: a ? `Kraft: aktiv ist „${a.name}“${n ? `, als Nächstes ${n.tag.name}` : ''}` : '' };
+}
+
 export function pruefen(pfad, t = heute()) {
   const o = new Ordner(pfad),
     fehler = o.fehler.map(([f, m]) => `${f}: kein gültiges JSON (${m})`),
     hinweise = [],
     cfg = o.cfg;
   if (!cfg) return { fehler: fehler.concat('config/main.json fehlt'), hinweise, kommend: [] };
-  const v = verluste(pfad, o);
-  fehler.push(...v.fehler);
-  hinweise.push(...v.hinweise);
+  const v = verluste(pfad, o),
+    kraft = trainingsplaene(o, t);
+  fehler.push(...v.fehler, ...kraft.fehler);
+  hinweise.push(...v.hinweise, ...kraft.hinweise);
   for (const [id, a] of o.act) if (!D.ok(a.date)) fehler.push(`act/${id}.json: date fehlt oder ist kein echter Tag`);
   const plaene = o.plaene(),
     by = new Map();
@@ -130,11 +215,11 @@ export function pruefen(pfad, t = heute()) {
   for (const p of kommend.filter(p => p.sport === 'ride')) wochen.set(D.mon(p.date), (wochen.get(D.mon(p.date)) || 0) + (p.dur || 0));
   for (const [m, s] of wochen)
     if (cfg.maxH && s / 3600 > cfg.maxH) hinweise.push(`Woche ab ${D.short(m)}: ${T.hh(s)} Rad, mehr als dein Limit von ${cfg.maxH} h`);
-  return { fehler, hinweise, kommend };
+  return { fehler, hinweise, kommend, kraft: kraft.stand };
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === import.meta.filename) {
-  const { fehler, hinweise, kommend } = pruefen(process.argv[2] || '.');
+  const { fehler, hinweise, kommend, kraft } = pruefen(process.argv[2] || '.');
   for (const p of kommend)
     console.log(
       [
@@ -145,6 +230,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === import.meta.filename) {
         ' ' + p.title + (p.key ? ' (Schlüsseleinheit)' : '')
       ].join(' ')
     );
+  if (kraft) console.log(kraft);
   for (const h of hinweise) console.log('Hinweis: ' + h);
   for (const f of fehler) console.log('FEHLER:  ' + f);
   console.log(fehler.length ? `${fehler.length} Fehler` : 'Alles in Ordnung.');

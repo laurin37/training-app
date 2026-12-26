@@ -21,6 +21,7 @@ before(async () => {
   // Beispieldaten um alles ergänzen, was die App sonst noch anzeigen kann
   neu('plan', plan.id, { alt: [{ t: 'Ersatz', code: plan.code, in: 1 }], cond: 'Bedingung', feel: 'Gefühl', was: HEUTE });
   neu('plan', HEUTE + '-ride', { cond: 'Bedingung' });
+  neu('plan', HEUTE + '-gym', { date: HEUTE, sport: 'gym', type: 'uk', title: 'Unterkörper 2', dur: 3300 });
   neu('plan', HEUTE + '-swim', { date: HEUTE, sport: 'swim', type: 'schwimm', title: 'Technik', status: 'skipped' });
   neu('plan', '2027-03-09-swim', {
     date: '2027-03-09',
@@ -105,12 +106,38 @@ const ZEIGE = {
   bearbeiten: () => app.T.editDlg(plan.id),
   eintrag: () => app.T.logDlg({ a: app.T.acts().find(a => a.id === kraft.id), d: HEUTE }),
   gemacht: () => app.T.logDlg({ p: app.T.plans().find(p => p.sport === 'gym' && p.date > HEUTE), d: HEUTE }),
-  verschieben: () => app.T.moveDlg(plan.id)
+  verschieben: () => app.T.moveDlg(plan.id),
+  // Krafttraining: Übersicht, Plan mit seinen Fenstern und ein laufendes Training
+  trainings: () => app.T.go({ view: 'kraft' }),
+  trainingsplan: () => app.T.go({ view: 'kraftplan', gp: GP }),
+  planname: () => app.T.ACT.gname(knopf({ p: GP })),
+  planneu: () => app.T.ACT.gneu(knopf({})),
+  planTraining: () => app.T.ACT.gtag(knopf({ i: 1 })),
+  planUebung: () => app.T.ACT.gueb(knopf({ i: 1, e: 1 })),
+  laeuft: () => training(),
+  laeuftLeiste: () => training(() => app.T.go({ view: 'daten' })),
+  laeuftMehr: () => training(() => app.T.ACT.tmehr(knopf({ d: 0 }))),
+  laeuftTausch: () => training(() => app.T.ACT.ttausch(knopf({ d: 0 }))),
+  laeuftEnde: () => training(() => app.T.ACT.tende()),
+  laeuftFrei: () => training(null, { id: '2027-03-12-gym' })
 };
+const GP = 'zweier-split',
+  knopf = dataset => ({ dataset }),
+  // Beginnt ein Training, hakt den ersten Satz ab und öffnet, was f aufmacht. Geprüft wird, solange es läuft
+  training = (f, wahl = { p: GP, t: app.T.gymPlans().find(p => p.id === GP).tage[1].id }) => {
+    app.T.ACT.gstart(knopf(wahl));
+    if (wahl.p) app.klick('[data-a="tsatz"]');
+    if (f) f();
+    const gift = !!app.$('[data-gift]');
+    app.T.ACT.tweg();
+    return gift;
+  };
 const TAGE = ['heute', 'fahrt', 'kraft', 'lauf', 'geplant', 'ausgefallen'],
+  LAEUFT = ['laeuft', 'laeuftLeiste', 'laeuftMehr', 'laeuftTausch', 'laeuftEnde'],
   WO = {
-    act: ['start', 'woche', 'monat', ...TAGE, 'puls', 'rad', 'gym', 'laufen', 'schwimmen', 'eintrag', 'gemacht'],
-    plan: ['start', 'woche', 'monat', ...TAGE, 'rad', 'bearbeiten', 'eintrag', 'gemacht', 'verschieben'],
+    act: ['start', 'woche', 'monat', ...TAGE, 'puls', 'rad', 'gym', 'laufen', 'schwimmen', 'eintrag', 'gemacht', 'trainings'],
+    plan: ['start', 'woche', 'monat', ...TAGE, 'rad', 'bearbeiten', 'eintrag', 'gemacht', 'verschieben', 'trainings', 'laeuftFrei'],
+    gym: ['start', 'heute', 'kraft', 'gym', 'trainings', 'trainingsplan', 'planname', 'planTraining', 'planUebung', ...LAEUFT],
     config: ['start', 'geplant', 'rad', 'daten'],
     day: ['start', 'heute', 'fahrt', 'rad'],
     block: ['start', 'woche', 'monat', 'geplant'],
@@ -135,8 +162,8 @@ async function suche(sammlung, liste, wo) {
   S[k] = k === 'cfg' ? gift(alt) : new Map([...alt].map(([id, x]) => [id, gift(x)]));
   S.v++;
   for (const v of wo) {
-    await ZEIGE[v]();
-    if (app.$('[data-gift]')) funde.push(`${sammlung}: ${liste.map(w => w.join('.')).join(', ')} in „${v}“`);
+    const gift = await ZEIGE[v]();
+    if (gift === true || app.$('[data-gift]')) funde.push(`${sammlung}: ${liste.map(w => w.join('.')).join(', ')} in „${v}“`);
   }
   S[k] = alt;
   S.v++;
@@ -158,6 +185,15 @@ for (const s of Object.keys(WO))
     for (const l of s === 'insight' ? [felder(s)] : felder(s).map(w => [w])) funde.push(...(await suche(s, l, WO[s])));
     assert.deepEqual(funde, []);
   });
+test('Auch im Trainingsplan und im laufenden Training steht der Verlauf nur als Text', async () => {
+  const kraftfelder = felder('act').filter(w =>
+      ['name', 'date', 'start', 'ex', 'k', 'rir', 'gt', 'gp', 'art', 'sets', 'vol'].includes(w[0])
+    ),
+    funde = [];
+  assert.ok(kraftfelder.length > 10);
+  for (const w of kraftfelder) funde.push(...(await suche('act', [w], ['trainingsplan', 'planneu', 'planUebung', ...LAEUFT])));
+  assert.deepEqual(funde, []);
+});
 test('Auch die Analyse zeigt Texte nur als Text', async () => {
   const texte = ['name', 'title', 'txt', 'note', 'goal', 'sum', 'titel', 'text', 'start', 'type'],
     funde = [];

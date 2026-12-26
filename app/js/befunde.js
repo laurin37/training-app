@@ -92,7 +92,7 @@
 
   /* ---------- Radeinheiten mit Umständen und Ergebnissen ---------- */
   const tss = (E, d) => sum((E.actsBy.get(d) || []).filter(a => a.sport !== 'gym').map(a => a.tss || 0));
-  const legDay = (E, d) => (E.actsBy.get(d) || []).some(a => a.sport === 'gym' && /unter|bein|leg/i.test(a.name));
+  const legDay = (E, d) => (E.actsBy.get(d) || []).some(a => a.sport === 'gym' && (a.art === 'uk' || /unter|bein|leg/i.test(a.name)));
   const inR = (d, r) => d >= r[0] && d <= r[1];
   // Blöcke mit hoher Trittfrequenz zwischen 14 und 25 Minuten: dort zeigt sich, ob die Kadenz hält
   B.longBlocks = function (E, a, p) {
@@ -264,6 +264,18 @@
       one: (E, r) => {
         const l = inA(E, r).filter(a => a.sport === 'gym');
         return l.length ? { v: l.length / wk(r), n: l.length } : null;
+      }
+    },
+    {
+      k: 'saetze',
+      n: 'Kraftsätze pro Woche',
+      u: '',
+      d: 0,
+      dir: 0,
+      eq: 4,
+      one: (E, r) => {
+        const l = inA(E, r).filter(a => a.sport === 'gym' && a.sets);
+        return l.length ? { v: sum(l.map(a => a.sets)) / wk(r), n: l.length } : null;
       }
     }
   ];

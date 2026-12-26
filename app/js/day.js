@@ -263,7 +263,10 @@
       q = p && T.planOf(p),
       rows = [['Dauer', p ? hm(p.dur) : null, acts.length ? hm(s(a => a.sec)) : null]];
     if ((p && p.sport === 'gym') || (one && one.sport === 'gym')) {
-      if (one && one.sets) rows.push(['Sätze', null, nf(one.sets)], ['Volumen', null, nf(one.vol) + ' kg']);
+      const tr = p && T.trainingZu(p);
+      if (tr || (one && one.sets))
+        rows.push(['Sätze', tr && tr.ex.length ? nf(T.sum(tr.ex, e => e.s)) : null, one && one.sets ? nf(one.sets) : null]);
+      if (one && one.vol) rows.push(['Volumen', null, nf(one.vol) + ' kg']);
       return rows;
     }
     if ((p && p.tss) || s(a => a.tss))
@@ -309,7 +312,7 @@
       ['So soll es sich anfühlen', p && p.feel],
       ['Wofür', p && p.goal]
     ].filter(x => x[1]);
-    return `<article class="unit ${sp}" id="u-${esc(p ? p.id : main.id)}"><div class="uh"><span class="tile">${ic(sp)}</span><div><h2>${esc(p ? p.title : main.name || T.SP[sp])}</h2><p class="muted">${esc([p ? T.TY[p.type] || T.SP[sp] : 'ungeplant', p && p.key ? 'Schlüsseleinheit' : '', p && sp === 'ride' ? (p.in === 0 ? 'draußen' : 'indoor') : '', p && p.was ? 'verschoben vom ' + D.day(p.was) : '', has ? `${main.start} Uhr` + (p && main.name && main.name !== p.title ? `, aufgezeichnet als „${main.name}“` : '') : ''].filter(Boolean).join(' · '))}</p></div>${v ? `<span class="st ${v.k === 'ok' ? 'ok' : 'warn'}">${ic(v.k === 'ok' ? 'check' : 'warn')}${esc(v.t)}</span>` : T.badge(st)}</div>
+    return `<article class="unit ${sp}" id="u-${esc(p ? p.id : main.id)}"><div class="uh"><span class="tile">${ic(sp)}</span><div><h2>${esc(p ? p.title : main.name || T.SP[sp])}</h2><p class="muted">${esc([p ? T.TY[p.type] || T.SP[sp] : main.gt ? T.TY[main.art] : 'ungeplant', has && main.leicht && !(p && T.K.sollLeicht(p, main)) ? 'leicht' : '', p && p.key ? 'Schlüsseleinheit' : '', p && sp === 'ride' ? (p.in === 0 ? 'draußen' : 'indoor') : '', p && p.was ? 'verschoben vom ' + D.day(p.was) : '', has ? `${main.start} Uhr` + (p && main.name && main.name !== p.title && !T.K.passt(p, main) ? `, aufgezeichnet als „${main.name}“` : '') : ''].filter(Boolean).join(' · '))}</p></div>${v ? `<span class="st ${v.k === 'ok' ? 'ok' : 'warn'}">${ic(v.k === 'ok' ? 'check' : 'warn')}${esc(v.t)}</span>` : T.badge(st)}</div>
   ${p && p.why && st === 'skipped' ? `<p class="muted" style="margin-top:10px">${esc(p.why)}</p>` : ''}${p && p.cond && !has ? `<p class="cond">${ic('warn')}<span>${esc(p.cond)}</span></p>` : ''}
   ${sp !== 'gym' ? `<div class="plot" data-plot="${i}"></div>${has ? `<div data-pb="${i}"></div>` : ''}` : ''}
   <div style="margin-top:14px;max-width:560px">${T.table(
@@ -317,14 +320,7 @@
     rows.filter(r => (p && r[1]) || (has && r[2])).map(r => [r[0], ...(p ? [r[1] || '–'] : []), ...(has ? [r[2] || '–'] : [])])
   )}</div>
   ${sp === 'ride' ? T.ivTable(p, has ? main : null) : ''}
-  ${
-    main && main.ex
-      ? `<div style="margin-top:16px">${T.table(
-          ['Übung', 'Bester Satz', 'Alle Sätze (kg × Wdh.)'],
-          main.ex.map((e, k) => [e[0], `${nf(e[2], e[2] % 1 ? 1 : 0)} kg × ${e[3]}`, (main.k || [])[k] || ''])
-        )}</div>`
-      : ''
-  }
+  ${main && main.ex ? `<div style="margin-top:16px">${T.gymSaetze(main, true)}</div>` : ''}${sp === 'gym' && st === 'planned' ? T.gymGeplant(p) : ''}
   ${main && main.txt ? `<p class="muted" style="margin-top:12px">Notiz zur Aufzeichnung: ${T.br(main.txt)}</p>` : ''}
   ${acts
     .filter(T.icuFehlt)
@@ -340,7 +336,7 @@
   };
   // Letzte vergleichbare Einheit und Ampel vor Schlüsseleinheiten
   T.lastLike = function (p) {
-    const k = x => (String(x.title).match(/(Ober|Unter)körper \d/) || [''])[0],
+    const k = x => (T.trainingZu(x) || {}).id || (String(x.title).match(/(Ober|Unter)körper \d/) || [''])[0],
       l = T.plans().filter(
         x => x.id !== p.id && x.sport === p.sport && x.type === p.type && x.date < p.date && (p.sport !== 'gym' || k(x) === k(p))
       );
@@ -357,7 +353,7 @@
     let h = rule
       ? `<div class="panel"><h3 style="margin-bottom:8px">Vor dem Start</h3><p>${esc(rule.replace(/^[^:]*:\s*/, ''))}</p></div>`
       : '';
-    if (!x) return h;
+    if (!x || (!acts.length && T.trainingZu(p))) return h; // beim geplanten Training steht das letzte Mal schon an jeder Übung
     const a = x.a,
       i = a.iv && a.iv[a.iv.length - 1],
       R = [
@@ -376,12 +372,7 @@
     return (
       h +
       `<div class="panel ${p.sport}"><h3>Letztes Mal: <button type="button" class="lnk" data-a="day" data-d="${x.p.date}">${esc(D.day(x.p.date))}</button></h3><p class="muted" style="margin:2px 0 8px">${esc(x.p.title)}</p>${
-        a.ex
-          ? T.table(
-              ['Übung', 'Bester Satz'],
-              a.ex.map(e => [e[0], `${nf(e[2], e[2] % 1 ? 1 : 0)} kg × ${e[3]}`])
-            )
-          : T.table(['', ''], R).replace(/<thead>.*?<\/thead>/, '')
+        a.ex ? T.gymSaetze(a) : T.table(['', ''], R).replace(/<thead>.*?<\/thead>/, '')
       }</div>`
     );
   };

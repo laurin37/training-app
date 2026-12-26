@@ -21,7 +21,7 @@ npm run format    Prettier, Einstellungen in .prettierrc.json
 
 Der lokale Server ahmt die GitHub-Schnittstelle nach (`scripts/lib/ghlokal.mjs`) und schreibt in den gewählten Ordner. Mit `node scripts/dev.mjs <ordner>` nimmt er einen anderen, zum Ausprobieren am besten eine Kopie.
 
-Ein Push auf `main` testet und stellt die App bereit (`.github/workflows/seite.yml`). Pull Requests laufen durch dieselben Tests, online geht die App erst nach dem Zusammenführen. Änderungen an `scripts/` und `app/js/{metrics,model,befunde}.js` wirken sofort auch auf den Abgleich, weil der Workflow im Daten-Repository dieses Repository auscheckt.
+Ein Push auf `main` testet und stellt die App bereit (`.github/workflows/seite.yml`). Pull Requests laufen durch dieselben Tests, online geht die App erst nach dem Zusammenführen. Änderungen an `scripts/` und `app/js/{metrics,model,kraft,befunde}.js` wirken sofort auch auf den Abgleich, weil der Workflow im Daten-Repository dieses Repository auscheckt.
 
 ## Aufbau
 
@@ -31,16 +31,20 @@ Gewöhnliche Skripte in fester Reihenfolge (siehe `app/index.html`), jedes in ei
 | --- | --- |
 | `app/js/metrics.js` (`TM`) | Workout-Text lesen, NP, TSS, Zonen, Bestwerte, Entkopplung, Pulsprüfung (`hrAuto`, `mark`, `hrStats`) |
 | `app/js/model.js` (`T`) | Datenmodell: Einheit aus Rohdaten (`actFull`, `actPuls`), Zuordnung Plan zu Einheit, Fitness und Form, Text für Intervals.icu |
+| `app/js/kraft.js` (`T.K`) | Krafttraining ohne Oberfläche: Übungen und Muskeln, Trainingspläne lesen, Verlauf, Vorschlag fürs nächste Mal, Bestwerte, Vorlagen |
 | `app/js/befunde.js` (`T.B`) | Statistik für die Analyse, ohne Oberfläche |
 | `app/js/util.js` | Text, Symbole, Diagramme (`timeChart`, `weekBars`, `dotChart`), Tabellen, Hinweise, Zahlenfelder (`zahlFeld`, `feldZahl`) |
 | `app/js/gh.js` (`GH`) | Speicher über die GitHub-Schnittstelle: lesen, zusammenführen, Zwischenspeicher, ein Commit je Schub (10 s nach der letzten Änderung, spätestens nach 60 s, beim Verlassen der App sofort) |
 | `app/js/store.js` | Zustand `T.S`, `T.put`, `T.del`, abgeleitete Listen (`T.acts()`, `T.plans()`, `T.env()`) |
 | `app/js/host.js` | Alles, was mit GitHub zu tun hat: Anmeldung, Automatik, Stand der Übertragung |
 | `season.js`, `views.js`, `day.js`, `puls.js`, `eintragen.js`, `progress.js`, `analyse.js`, `daten.js` | die Ansichten |
+| `kraftplan.js`, `kraftverlauf.js` | Bereich „Kraft“ mit Plan-Editor, Rückblick unter „Fortschritt“ |
+| `training.js` | laufendes Krafttraining: Sätze abhaken, Pausentimer, wacher Bildschirm, Abschluss |
 | `app/js/app.js` | Navigation, Klicks (`data-a="…"` ruft `T.ACT[…]`), Zeichnen |
+| `app/sw.js` | Start ohne Netz und bei schwachem Empfang |
 | `scripts/abgleich.mjs`, `scripts/lib/intervals.mjs` | Austausch mit Intervals.icu |
 | `scripts/pruefen.mjs`, `scripts/befunde.mjs` | Pläne prüfen und mit `main` vergleichen, Auswertungen als Text (beides nutzt Claude im Daten-Repository) |
-| `test/dom.mjs` | kleiner Ersatz für den Browser: `oeffne` startet die ganze App in Node, zum Klicken und Tippen, auch auf mehreren Geräten |
+| `test/dom.mjs` | kleiner Ersatz für den Browser: `oeffne` startet die ganze App in Node, zum Klicken und Tippen, auch auf mehreren Geräten. `test/welt.mjs` legt ein Daten-Repository mit den Beispieldaten dazu an |
 | `vorlage/` | Startinhalt für das Daten-Repository |
 
 Die Felder der Daten beschreibt `vorlage/CLAUDE.md`. Ändert sich dort etwas, beide `CLAUDE.md` und die Datei im Daten-Repository anpassen.
@@ -49,10 +53,11 @@ Die Felder der Daten beschreibt `vorlage/CLAUDE.md`. Ändert sich dort etwas, be
 
 - **Formulare speichern nur, was sich darin geändert hat**, und zwar auf dem neuesten Stand aus `T.S`. Nie einen ganzen Eintrag aus den Feldern bauen: Ein anderes Gerät oder Claude kann ihn inzwischen geändert haben.
 - Zahlen über `T.zahlFeld` und `T.feldZahl`, nie `type="number"`. Passt eine Eingabe nicht, bleibt der alte Wert, und der Grund steht unter dem Feld.
+- Ein laufendes Training liegt nach jeder Änderung in `localStorage` (`training.laeuft`) und kommt erst mit „Speichern“ in die Daten.
 - Eine unlesbare Datei überschreiben weder App noch Abgleich, und sie hält alles andere nicht auf.
 - Der Abgleich löscht eine Einheit erst, wenn sie in Intervals.icu mindestens 45 Minuten fehlt, höchstens drei auf einmal und nie eine mit geprüftem Puls.
-- `scripts/pruefen.mjs` lässt keinen Zweig durch, in dem mehr als drei Einheiten, Tages-Checks, Tests oder Verläufe fehlen oder geprüfter Puls anders ist.
-- Einen Fehler zuerst in einem Test nachstellen: Speicher in `test/gh.test.mjs`, Import in `test/intervals.test.mjs`, Oberfläche in `test/oberflaeche.test.mjs`.
+- `scripts/pruefen.mjs` lässt keinen Zweig durch, in dem mehr als drei Einheiten, Tages-Checks, Tests, Trainingspläne oder Verläufe fehlen oder geprüfter Puls anders ist.
+- Einen Fehler zuerst in einem Test nachstellen: Speicher in `test/gh.test.mjs`, Import in `test/intervals.test.mjs`, Oberfläche in `test/oberflaeche.test.mjs`, Kraft in `test/{kraft,kraftplan,training}.test.mjs`.
 
 ## Häufige Aufgaben
 
@@ -61,6 +66,8 @@ Die Felder der Daten beschreibt `vorlage/CLAUDE.md`. Ändert sich dort etwas, be
 **Neuer Zusammenhang:** Wert je Fahrt in `B.rides` berechnen (`x` Einfluss, `y` Ergebnis) und in `B.X` oder `B.Y` benennen, mit den Satzteilen für den Klartext.
 
 **Neue Kennzahl je Einheit:** in `TM.analyse` rechnen, in `T.actFull` übernehmen. Bestehende Einheiten haben sie erst nach einem neuen Import. Kommt sie aus dem Puls, gehört sie in `T.HRK`, damit sie nur aus gültigen Abschnitten entsteht.
+
+**Übung ohne Muskelgruppe:** Zeile in `REGELN` (`app/js/kraft.js`) mit Muster, Hauptmuskeln, Hilfsmuskeln und Schwere. Die erste passende gilt, Namen kommen deutsch und englisch vor. Von der Schwere hängt die Pause ab, die die App vorschlägt.
 
 **Neue Ansicht oder neuer Knopf:** `data-a="name"` ins HTML, Funktion nach `T.ACT.name`.
 

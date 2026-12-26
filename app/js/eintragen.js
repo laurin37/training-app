@@ -92,6 +92,9 @@
       delete o.tss;
       delete o.est;
       o = T.actGym(o, saetze);
+      // Was hier nicht steht, bleibt: Trainingsplan und Art, die Reserve nur bei unveränderten Sätzen
+      for (const k of ['gp', 'gt', 'art', 'leicht', ...(alt && String(alt.k) === String(o.k) ? ['rir'] : [])])
+        if (alt && alt[k] != null) o[k] = alt[k];
     }
     T.$('#dlg').close();
     await T.put('act', id, o).catch(() => {});

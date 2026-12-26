@@ -262,12 +262,14 @@ export const alsAktivitaet = x => ({
 });
 const minuten = s => +String(s).slice(0, 2) * 60 + +String(s).slice(3, 5);
 // Dieselbe Einheit aus einer anderen Quelle, z. B. aus der Zeit mit Strava. Von Hand eingetragen ist der Beginn oft nur geschätzt.
+// Krafttraining läuft in der App und nebenbei auf der Uhr: Überschneiden sich die Zeiten, ist es dasselbe, auch bei anderer Dauer.
+const zugleich = (a, b) => minuten(a.start) < minuten(b.start) + b.sec / 60 && minuten(b.start) < minuten(a.start) + a.sec / 60;
 export const gleich = (a, b) =>
   b.id !== a.id &&
   b.date === a.date &&
   b.sport === a.sport &&
   !(Math.abs(minuten(b.start) - minuten(a.start)) > (b.src === 'ich' && !a.cm ? 180 : 6)) &&
-  Math.abs(b.sec - a.sec) <= Math.max(300, 0.15 * a.sec);
+  (Math.abs(b.sec - a.sec) <= Math.max(300, 0.15 * a.sec) || (a.sport === 'gym' && b.src === 'ich' && zugleich(a, b)));
 const KANAL = {
   time: 'time',
   watts: 'watts',

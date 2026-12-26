@@ -506,137 +506,6 @@
     return `<div class="figs">${h.join('')}</div>`;
   }
 
-  /* ---------- Kraft ---------- */
-  const mode = n => /Raise|Crunch|Hanging/i.test(n);
-  function gym(from) {
-    const A = T.acts().filter(a => a.sport === 'gym' && a.date >= from && a.ex),
-      h = [];
-    if (!A.length) return none('In diesem Zeitraum gibt es keine Krafteinheit mit eingetragenen Übungen.');
-    const by = new Map();
-    for (const a of A)
-      for (const e of a.ex) {
-        const n = e[0];
-        if (n === 'Unknown') continue;
-        if (!by.has(n)) by.set(n, []);
-        by.get(n).push({
-          d: a.date,
-          sets: e[1],
-          kg: e[2],
-          reps: e[3],
-          rm: e[4],
-          v: +(a.name.match(/\d/) || [0])[0],
-          k: (a.k || [])[a.ex.indexOf(e)]
-        });
-      }
-    // Gleicher Name, andere Ausführung: nach Einheit 1/2 trennen, wenn die Gewichte klar auseinanderliegen; Ausreißer weglassen
-    for (const [n, v] of [...by]) {
-      const g = [1, 2].map(k => v.filter(x => x.v === k));
-      if (g[0].length > 1 && g[1].length > 1) {
-        const m = g.map(l => med(l.map(x => x.kg)));
-        if (Math.min(...m) > 0 && Math.max(...m) / Math.min(...m) > 1.15) {
-          by.delete(n);
-          g.forEach((l, k) => by.set(`${n}, Einheit ${k + 1}`, l));
-        }
-      }
-    }
-    for (const [n, v] of by) {
-      const m = med(v.map(x => x.kg));
-      if (m > 0)
-        by.set(
-          n,
-          v.filter(x => x.kg <= 2.5 * m)
-        );
-    }
-    const list = [...by].filter(([, v]) => v.length >= 3 && v.some(x => x.kg > 0)).sort((a, b) => b[1].length - a[1].length);
-    const cur = list.some(l => l[0] === T.ui.ex) ? T.ui.ex : (list.find(l => /Deadlift|Squat/i.test(l[0])) || list[0] || [])[0];
-    if (cur) {
-      const v = by.get(cur),
-        a = v[0],
-        b = v[v.length - 1],
-        mx = v.reduce((m, x) => (x.rm > m.rm ? x : m), v[0]);
-      h.push(
-        `<figure class="fig wide gym"><div class="head"><h3>${esc(cur)}: bester Satz zuletzt ${nf(b.kg, b.kg % 1 ? 1 : 0)} kg × ${nf(b.reps)}</h3><label class="fld" style="grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px">Übung<select data-a-change="ex">${list.map(([n, x]) => `<option${n === cur ? ' selected' : ''} value="${esc(n)}">${esc(n)} (${x.length}×)</option>`).join('')}</select></label></div><p class="muted sm">Geschätzte Maximalkraft für eine Wiederholung aus dem besten Satz (Epley). Erste Einheit: ${nf(a.kg, a.kg % 1 ? 1 : 0)} kg × ${nf(a.reps)}. Bestwert am ${D.short(mx.d)}: ${nf(mx.kg, mx.kg % 1 ? 1 : 0)} kg × ${nf(mx.reps)}.</p><div class="plot" id="c-ex"></div>${T.tab(
-          ['Datum', 'Alle Sätze (kg × Wdh.)', 'Geschätztes Maximum'],
-          v
-            .slice()
-            .reverse()
-            .map(x => [D.mid(x.d), x.k || `${x.kg} × ${x.reps}`, x.rm ? nf(x.rm) + ' kg' : '–'])
-        )}</figure>`
-      );
-      jobs.push(() =>
-        T.timeChart(T.$('#c-ex'), {
-          h: 230,
-          unit: 'kg',
-          label: cur + ', geschätztes Maximum',
-          series: [
-            {
-              n: 'geschätztes Maximum',
-              c: col('gym'),
-              pts: v.filter(x => x.rm).map(x => [x.d, x.rm, `${nf(x.kg)} kg × ${x.reps}`]),
-              dots: 1,
-              lab: [0, v.filter(x => x.rm).length - 1]
-            }
-          ]
-        })
-      );
-    }
-    const W = weeks(A[0].date, D.today()).map(m => {
-        const l = A.filter(a => a.date >= m && a.date <= D.add(m, 6));
-        return {
-          x: m,
-          v: [
-            T.sum(
-              l.filter(a => /ober|ok/i.test(a.name)),
-              a => a.sets
-            ),
-            T.sum(
-              l.filter(a => /unter|uk/i.test(a.name)),
-              a => a.sets
-            )
-          ],
-          n: l.length
-        };
-      }),
-      full = W.filter(x => x.n);
-    h.push(
-      fig(
-        'c-sets',
-        `${nf(T.sum(full, x => x.v[0] + x.v[1]) / full.length)} Sätze pro Woche im Schnitt`,
-        'Gezählte Arbeitssätze je Woche. Weniger Beinsätze vor harten Radwochen sind Absicht.',
-        {
-          legend: T.legend([
-            ['var(--gym)', 'Oberkörper'],
-            ['color-mix(in oklab,var(--gym) 45%,var(--paper))', 'Unterkörper']
-          ])
-        }
-      )
-    );
-    jobs.push(() =>
-      T.weekBars(T.$('#c-sets'), {
-        h: 230,
-        label: 'Sätze pro Woche',
-        cols: ['var(--gym)', 'color-mix(in oklab,var(--gym) 45%,var(--paper))'],
-        names: ['Oberkörper', 'Unterkörper'],
-        rows: W
-      })
-    );
-    const rows = list.map(([n, v]) => {
-      const a = v[0],
-        b = v[v.length - 1],
-        p = a.rm && b.rm ? (b.rm / a.rm - 1) * 100 : null;
-      return [
-        n,
-        `${nf(a.kg, a.kg % 1 ? 1 : 0)} kg × ${a.reps}`,
-        `${nf(b.kg, b.kg % 1 ? 1 : 0)} kg × ${b.reps}`,
-        p == null ? '–' : Math.abs(p) < 3 ? 'gehalten' : `${sign(p)} %`
-      ];
-    });
-    h.push(
-      `<figure class="fig"><h3>Alle Übungen ab drei Einheiten</h3><p class="muted sm">Bester Satz der ersten und der letzten Einheit. Bei „Assisted Chin-Up“ und „Wide Pull-Up“ steht das eingetragene Zusatz- oder Hilfsgewicht.</p>${T.table(['Übung', 'Am Anfang', 'Zuletzt', 'Veränderung'], rows)}</figure>`
-    );
-    return `<div class="figs">${h.join('')}</div>`;
-  }
-
   /* ---------- Laufen und Schwimmen ---------- */
   const schmerzfrei = a => {
     const x = (a.name || '') + ' ' + (a.txt || '');
@@ -746,7 +615,7 @@
       first = (T.acts()[0] || {}).date || t,
       from = r === 'all' ? first : (x => (x < first ? first : x))(D.add(t, -R[r][1]));
     jobs = [];
-    const body = { ride, gym, run, swim }[sp](from);
+    const body = { ride, gym: T.progKraft, run, swim }[sp](from, jobs);
     el.innerHTML = `<section class="band"><div class="wrap"><div><h1>Fortschritt</h1><div class="row" style="margin-top:18px;justify-content:space-between"><div class="seg" role="group" aria-label="Sportart">${['ride', 'gym', 'run', 'swim'].map(k => `<button type="button" data-a="sport" data-s="${k}" aria-pressed="${k === sp}">${T.SP[k]}</button>`).join('')}</div><div class="seg" role="group" aria-label="Zeitraum">${Object.keys(
       R
     )
@@ -755,6 +624,5 @@
     for (const j of jobs) j();
     jobs = [];
   };
-  T.med = med;
-  T.sign = sign;
+  Object.assign(T, { med, sign, fig });
 })();

@@ -7,11 +7,13 @@ const require = createRequire(import.meta.url);
 globalThis.TM = require('../../app/js/metrics.js');
 export const TM = globalThis.TM;
 export const T = require('../../app/js/model.js');
+require('../../app/js/kraft.js');
 require('../../app/js/befunde.js');
 export const GH = require('../../app/js/gh.js');
 export const D = T.D;
+export const K = T.K;
 
-export const SAMMLUNGEN = ['config', 'plan', 'act', 'day', 'block', 'event', 'test', 'insight', 'coach', 'arch', 'meta'];
+export const SAMMLUNGEN = ['config', 'plan', 'gym', 'act', 'day', 'block', 'event', 'test', 'insight', 'coach', 'arch', 'meta'];
 
 export function heute(jetzt = new Date(), zone = 'Europe/Berlin') {
   return new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(jetzt);

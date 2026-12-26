@@ -2,7 +2,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { D, Ordner, T, TM, heute } from '../scripts/lib/daten.mjs';
+import { D, K, Ordner, T, TM, heute } from '../scripts/lib/daten.mjs';
 
 const zufall = s => () => {
   s = (s * 1664525 + 1013904223) >>> 0;
@@ -13,6 +13,68 @@ const CODE = {
   lang: 'Warmup\n- 10m ramp 45-65% 90rpm\n\nMain Set\n- 130m 66% 88rpm\n\nCooldown\n- 10m 50% 85rpm',
   sst: 'Warmup\n- 15m ramp 45-75% 90rpm\n\nMain Set 3x\n- 15m 90% 88rpm\n- 5m 50% 90rpm\n\nCooldown\n- 10m 50% 85rpm',
   vo2: 'Warmup\n- 15m ramp 45-75% 90rpm\n\nMain Set 5x\n- 4m 112% 92rpm\n- 4m 50% 90rpm\n\nCooldown\n- 10m 50% 85rpm'
+};
+// Krafttraining montags und freitags, vier Trainings im Wechsel: [Kennung, Name, Art, Übungen]. Übung: Name, Sätze, Wdh. von–bis,
+// Pause, Startgewicht, Steigerung und was der Plan sonst noch sagt
+const KRAFT = [
+  [
+    'ok1',
+    'Oberkörper 1',
+    'ok',
+    [
+      ['Bankdrücken', 3, [6, 8], 180, 60, 2.5, { auf: 2 }],
+      ['Rudern am Kabel', 3, [8, 10], 150, 50, 2.5, { info: 'Sitz 4, enger Griff' }],
+      ['Schulterdrücken', 3, [8, 10], 180, 32.5, 1.25],
+      ['Klimmzüge', 3, [6, 10], 180, 0, 2.5],
+      ['Seitheben', 3, [12, 15], 120, 8, 1]
+    ]
+  ],
+  [
+    'uk1',
+    'Unterkörper 1',
+    'uk',
+    [
+      ['Kniebeuge', 3, [6, 8], 180, 80, 5, { auf: 3, rir: 2 }],
+      ['Rumänisches Kreuzheben', 3, [8, 10], 150, 70, 5, { alt: ['Romanian Deadlift'] }],
+      ['Beinstrecker', 3, [10, 12], 120, 45, 2.5],
+      ['Wadenheben stehend', 3, [10, 12], 120, 60, 5],
+      ['Crunches am Kabel', 3, [10, 15], 120, 30, 2.5]
+    ]
+  ],
+  [
+    'ok2',
+    'Oberkörper 2',
+    'ok',
+    [
+      ['Schrägbankdrücken mit Kurzhanteln', 3, [8, 10], 150, 22, 2],
+      ['Latzug', 3, [8, 10], 150, 55, 2.5],
+      ['Klimmzüge mit Unterstützung', 3, [6, 8], 150, 30, 5],
+      ['Bizepscurls', 3, [10, 12], 120, 12, 1],
+      ['Trizepsdrücken am Kabel', 3, [10, 12], 120, 25, 2.5]
+    ]
+  ],
+  [
+    'uk2',
+    'Unterkörper 2',
+    'uk',
+    [
+      ['Kreuzheben', 3, [4, 6], 180, 90, 5, { auf: 2 }],
+      ['Beinpresse', 3, [8, 10], 150, 120, 10],
+      ['Beinbeuger liegend', 3, [10, 12], 120, 35, 2.5],
+      ['Wadenheben sitzend', 3, [12, 15], 120, 40, 2.5],
+      ['Beinheben hängend', 3, [8, 12], 120, 0, 1]
+    ]
+  ]
+];
+// Sätze beim k-ten Mal: erst mehr Wiederholungen, dann mehr Gewicht. In der Entlastungswoche ein Satz und eine Stufe weniger
+const saetze = ([n, s, [von, bis], , kg, st], k, leicht) => {
+  const wdh = [von, von + 1, bis][k % 3],
+    last = kg + (K.hilfe(n) ? -1 : 1) * (kg ? st * (Math.floor(k / 3) - leicht) : 0);
+  return Array.from({ length: s - leicht }, (_, i) => ({
+    exercise_name: n,
+    weight: last,
+    reps: leicht ? von : k % 3 === 2 || !i ? wdh : wdh - 1
+  }));
 };
 const NAME = { ga: 'Grundlage 1:15', lang: 'Lange Fahrt 2:30', sst: 'Sweet Spot 3 × 15 min', vo2: 'VO2max 5 × 4 min' };
 
@@ -82,6 +144,19 @@ export function beispiel({ dir = mkdtempSync(join(tmpdir(), 'training-')), t = h
       goal: 'Grundlage und Sweet Spot ausbauen.',
       weeks: [0, 1, 2, 3].map(i => ({ from: D.add(mo, b * 28 + i * 7), h: i === 3 ? 5 : 8, t: i === 3 ? 'Entlastung' : 'Aufbau' }))
     });
+  o.schreib('gym', 'zweier-split', {
+    name: 'Zweier-Split',
+    seit: mo + 'T07:00',
+    info: 'Oberkörper und Unterkörper im Wechsel',
+    aus: [[D.add(mo, 9) + 'T18:20:00', 'uk2']],
+    tage: KRAFT.map(([id, name, type, ex]) => ({
+      ...{ id, name, type },
+      ...(id === 'uk2' ? { info: 'Nicht am Tag vor einer harten Radeinheit' } : {}),
+      // Das Startgewicht der ersten Übung steht noch im Plan. Es gilt längst nicht mehr, seitdem zählt der Verlauf
+      ex: ex.map(([n, s, w, p, kg, st, mehr], i) => ({ n, s, w, p, st, ...(kg && !i ? { kg, ab: mo + 'T07:00' } : {}), ...mehr }))
+    }))
+  });
+  o.schreib('gym', 'ganzkoerper', { ...K.VORLAGEN[1], seit: D.add(mo, -90) + 'T07:00' });
   o.schreib('event', 'rennen', {
     name: 'Frühjahrsrennen',
     bis: 'zum Frühjahrsrennen',
@@ -95,24 +170,22 @@ export function beispiel({ dir = mkdtempSync(join(tmpdir(), 'training-')), t = h
   for (let d = mo, n = 0; d <= D.add(t, 13); d = D.add(d, 1), n++) {
     const art = { 1: 'vo2', 2: 'ga', 3: 'sst', 5: 'lang', 6: 'ga' }[D.dow(d)];
     if ([0, 4].includes(D.dow(d))) {
-      const u = D.dow(d) === 0 ? 'Oberkörper 1' : 'Unterkörper 1';
-      o.schreib('plan', `${d}-gym`, {
-        date: d,
-        sport: 'gym',
-        type: D.dow(d) ? 'uk' : 'ok',
-        title: u,
-        dur: 3300,
-        struct: '3 Übungen, je 3 Sätze'
-      });
+      const w = Math.floor(n / 7),
+        [gt, name, type, ex] = KRAFT[(w % 2 ? 0 : 2) + (D.dow(d) ? 1 : 0)],
+        leicht = +(w % 4 === 3 && w < 11); // die laufende Woche bleibt normal
+      o.schreib('plan', `${d}-gym`, { date: d, sport: 'gym', type, title: name + (leicht ? ', leicht' : ''), dur: 3300 - 900 * leicht });
       if (d < t)
         o.schreib(
           'act',
           `g${n}`,
           T.actGym(
-            { date: d, start: '08:00', sport: 'gym', type: 'WeightTraining', name: u, sec: 3300, src: 'ich' },
-            ['Kniebeuge', 'Rudern', 'Bankdrücken'].flatMap((e, i) =>
-              [8, 8, 7].map(w => ({ exercise_name: e, weight: 60 + i * 5 + Math.floor(n / 14) * 2.5, reps: w }))
-            )
+            {
+              ...{ date: d, start: '08:00', sport: 'gym', type: 'WeightTraining', name, src: 'ich' },
+              ...{ sec: 3000 - 900 * leicht + ((n * 7) % 11) * 60, art: type, gp: 'zweier-split', gt },
+              ...(leicht ? { leicht } : {}),
+              ...(gt === 'uk1' ? { rir: [leicht ? '4 4' : '3 2 2', '–', '–', '–', '–'], txt: 'Tief genug, Knie ruhig' } : {})
+            },
+            ex.flatMap((e, i) => saetze(e, (w >> 1) + (i % 3), leicht))
           )
         );
     }
