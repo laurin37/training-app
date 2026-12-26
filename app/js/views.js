@@ -194,6 +194,66 @@
       .slice(0, n)
       .map(p => T.ses({ p, acts: [] }, { wann: wieWeit(t, p.date) }));
   const wieWeit = (t, d) => ({ '-1': 'Gestern', 1: 'Morgen' })[D.diff(t, d)] || D.day(d);
+  // Kennzahl mit kleinem Verlauf, führt zum großen Diagramm unter „Fortschritt“
+  const kennzahl = (id, name, wert, klein) =>
+    `<button type="button" class="kz" data-a="kurve" data-z="${id}"><span>${name}</span><b class="num">${wert}</b><small>${klein}</small><i id="k-${id}"></i></button>`;
+  const kurven = function (el, t) {
+    const W = Array.from({ length: 12 }, (_, i) => D.add(D.mon(t), 7 * (i - 11))),
+      tage = Array.from({ length: 29 }, (_, i) => D.add(t, 3 * (i - 28))),
+      seit = (S.cfg.ftpHist || []).reduce((m, f) => (f.from < m ? f.from : m), t),
+      zeig = (id, v, bars) => T.spark(T.$('#k-' + id, el), { v, bars, h: 36 });
+    zeig(
+      'c-ftp',
+      tage.map(d => (d >= seit ? T.ftpAt(S.cfg, d, true) : null))
+    );
+    zeig(
+      'c-fit',
+      tage.map(d => (T.loadAt(d) || {}).c)
+    );
+    zeig(
+      'c-form',
+      tage.map(d => (T.loadAt(d) ? T.formPct(T.loadAt(d)) : null))
+    );
+    zeig(
+      'c-vol',
+      W.map(m => T.weekStat(m).ist.ride || 0),
+      1
+    );
+  };
+  // Die Woche als Säulen, der Strich zeigt das Geplante
+  const woche = function (t) {
+    const tage = Array.from({ length: 7 }, (_, i) => {
+        const d = D.add(D.mon(t), i),
+          x = T.dayOf(d),
+          l = x.rows
+            .filter(r => r.p.type !== 'ruhe' && T.stateOf(r.p, r.acts, t) !== 'skipped')
+            .map(r => ({ sport: r.p.sport, soll: r.p.dur || 0, ist: T.sum(r.acts, a => a.sec), n: r.p.title }))
+            .concat(x.extra.filter(a => !a.cm).map(a => ({ sport: a.sport, soll: 0, ist: a.sec, n: a.name || T.SP[a.sport] })));
+        return { d, l, ist: T.sum(l, e => e.ist), soll: T.sum(l, e => e.soll) };
+      }),
+      max = Math.max(3600, ...tage.flatMap(x => [x.ist, x.soll])),
+      pz = v => ((v / max) * 100).toFixed(1) + '%',
+      w = T.weekStat(D.mon(t));
+    return `<section class="band" style="background:var(--soft)"><div class="head"><h2>Diese Woche</h2><button type="button" class="btn q" data-a="cal" data-m="woche" data-d="${t}">Zum Kalender</button></div>
+  <div class="wbar">${tage
+    .map(({ d, l, ist, soll }) => {
+      const da = ist || soll;
+      return `<button type="button" data-a="day" data-d="${d}"${d === t ? ' class="heut"' : ''} aria-label="${esc(`${D.day(d)}: ${l.map(e => e.n).join(', ') || 'frei'}${da ? `, ${hm(da)} ${ist ? 'gemacht' : 'geplant'}` : ''}`)}"><span class="s"><small class="num" style="bottom:${pz(Math.max(ist, soll))}">${da ? hh(da) : ''}</small><span class="${ist ? 'ist' : 'ist leer'}" style="height:${pz(ist)}">${l
+        .filter(e => e.ist)
+        .map(e => `<i class="${e.sport}" style="flex-grow:${Math.round(e.ist)}"></i>`)
+        .join(
+          ''
+        )}</span>${soll ? `<span class="soll" style="height:${pz(soll)}"></span>` : ''}</span><span class="sy">${[...new Set(l.map(e => e.sport))].map(k => `<span class="${k}">${ic(k)}</span>`).join('')}</span><b>${D.WD[(new Date(d + 'T12:00').getDay() + 6) % 7]}</b></button>`;
+    })
+    .join('')}</div>
+  <p class="muted sm" style="margin-top:12px">${[w.ses ? `${w.d} von ${w.ses} Einheiten` : '', `${nf(w.tI)}${w.tS ? ' von ' + nf(w.tS) : ''} TSS`, 'Strich: geplant'].filter(Boolean).join(' · ')}</p></section>`;
+  };
+  const termin = (e, t) => {
+    const n = D.diff(t, e.date),
+      mehr = [e.dist, e.goal && 'Ziel: ' + e.goal, !e.goal || e.kind ? e.info : ''].filter(Boolean).map(esc).join('<br>'),
+      zeile = `<span><b>${esc(e.name)}</b><small>${[`${e.tent ? 'voraussichtlich ' : ''}${D.mid(e.date)}`, /[ABC]/.test(e.prio) ? e.prio + '-Rennen' : ''].filter(Boolean).map(esc).join(' · ')}</small></span><span class="in num">${n > 0 ? `<b>${n}</b> ${n === 1 ? 'Tag' : 'Tage'}` : '<b>jetzt</b>'}</span>`;
+    return `<li>${mehr ? `<details><summary>${zeile}</summary><p>${mehr}</p></details>` : `<div class="ohne">${zeile}</div>`}</li>`;
+  };
   T.viewStart = function (el) {
     const t = D.today(),
       c = S.cfg,
@@ -205,24 +265,23 @@
       fp = T.formPct(L),
       wk = T.weekOf(T.blocks(), t),
       ft = T.ftpAt(c, t, true),
-      fh = c.ftpHist || [],
-      pf = [...fh].reverse().find(f => f.in !== ft),
       w = T.weekStat(D.mon(t)),
+      termine = T.events().filter(e => !e.done && (e.to || e.date) >= t),
       co = [...S.coach.values()].filter(x => x.art === 'stand').sort((a, b) => (a.date < b.date ? 1 : -1))[0];
-    el.innerHTML = `<section class="hero"><div class="top"><div><h1>${A ? (n === 0 ? `Heute: ${esc(A.name)}` : `Noch ${n} ${n === 1 ? 'Tag' : 'Tage'} bis ${esc(A.bis || A.name)}`) : 'Dein Training'}</h1><p>${wk ? `${esc(wk.b.name)}, Woche ${wk.i + 1} von ${wk.n}${wk.w ? ': ' + esc(wk.w.t) : ''}.` : ''}${A && A.goal ? ` Ziel: ${esc(A.goal)}.` : ''}</p></div>
-  <dl class="kpi"><div><dt>FTP</dt><dd>${nf(ft)} W<small>${nf(ft / c.kg, 2)} W/kg${pf ? `, ${ft >= pf.in ? '+' : ''}${nf(ft - pf.in)} W zum letzten Test` : ''}</small></dd></div><div><dt>Fitness</dt><dd>${L ? nf(L.c) : '–'}<small>${L && L4 ? `${L.c >= L4.c ? '+' : '−'}${nf(Math.abs(L.c - L4.c))} in 4 Wochen` : ''}</small></dd></div><div><dt>Form</dt><dd>${fp > 0 ? '+' : fp < 0 ? '−' : ''}${nf(Math.abs(fp))} %<small>${T.formText(fp)}</small></dd></div><div><dt>Rad diese Woche</dt><dd>${hh(w.ist.ride || 0)}<small>${w.soll.ride ? `geplant ${hh(w.soll.ride)}` : 'nichts geplant'}</small></dd></div></dl></div><div id="season"></div></section>
+    el.innerHTML = `<section class="hero"><div class="top"><div><h1>${A ? (n === 0 ? `Heute: ${esc(A.name)}` : `Noch ${n} ${n === 1 ? 'Tag' : 'Tage'} bis ${esc(A.bis || A.name)}`) : 'Dein Training'}</h1>${wk ? `<p>${esc(wk.b.name)}, Woche ${wk.i + 1} von ${wk.n}${wk.w ? ': ' + esc(wk.w.t) : ''}</p>` : ''}</div>
+  <div class="kzs">${kennzahl('c-ftp', 'FTP', nf(ft) + ' W', nf(ft / c.kg, 2) + ' W/kg')}${kennzahl('c-fit', 'Fitness', L ? nf(L.c) : '–', L && L4 ? `${L.c >= L4.c ? '+' : '−'}${nf(Math.abs(L.c - L4.c))} in 4 Wochen` : '')}${kennzahl('c-form', 'Form', `${fp > 0 ? '+' : fp < 0 ? '−' : ''}${nf(Math.abs(fp))} %`, T.formText(fp))}${kennzahl('c-vol', 'Rad diese Woche', hh(w.ist.ride || 0), w.soll.ride ? `von ${hh(w.soll.ride)}` : 'nichts geplant')}</div></div><div id="season"></div></section>
   <section class="band"><div class="wrap">${heute(t)}
-  <div class="paar"><div><h2>Zuletzt</h2>${zuletzt(t, 3).join('') || '<p class="muted">Noch keine Einheit.</p>'}</div><div><h2>Als Nächstes</h2>${naechste(t, 3).join('') || '<p class="muted">Nichts geplant. Leg im Kalender eine Einheit an oder bitte Claude um den nächsten Block.</p>'}</div></div>
-  ${co ? `<div class="panel"><div class="head"><h3>${esc(co.titel)}</h3><span class="muted sm">${esc(D.mid(co.date))}</span></div><p>${T.br(co.text)}</p></div>` : ''}</div></section>
-  <section class="band" style="background:var(--soft)"><div class="head"><h2>Diese Woche</h2><button type="button" class="btn q" data-a="cal" data-m="woche" data-d="${t}">Zum Kalender</button></div><div class="wk auto" style="--soft:var(--land)">${Array.from({ length: 7 }, (_, i) => T.dayCard(D.add(D.mon(t), i))).join('')}</div><div style="margin-top:18px;max-width:640px">${T.weekMeters(D.mon(t))}</div></section>
-  <section class="band"><div class="head"><h2>Rennen und Termine</h2></div><ul class="evl">${T.events()
-    .filter(e => !e.done && (e.to || e.date) >= t)
-    .map(
-      e =>
-        `<li><div><h3>${esc(e.name)}</h3><p class="muted">${[/[ABC]/.test(e.prio) ? e.prio + '-Rennen' : '', `${e.tent ? 'voraussichtlich ' : ''}${D.mid(e.date)}`].filter(Boolean).map(esc).join(', ')}</p></div><p class="in num">${D.diff(t, e.date) > 0 ? `<b>${D.diff(t, e.date)}</b> ${D.diff(t, e.date) === 1 ? 'Tag' : 'Tage'}` : '<b>jetzt</b>'}</p><p>${[e.dist, e.goal && 'Ziel: ' + e.goal, !e.goal || e.kind ? e.info : ''].filter(Boolean).map(esc).join('<br>')}</p></li>`
-    )
-    .join('')}</ul></section>`;
+  ${co ? `<details class="panel hinw"><summary><span>${esc(co.titel)}<small>Hinweis vom ${esc(D.short(co.date))}</small></span></summary><p>${T.br(co.text)}</p></details>` : ''}
+  <div class="paar"><div><h2>Zuletzt</h2>${zuletzt(t, 3).join('') || '<p class="muted">Noch keine Einheit.</p>'}</div><div><h2>Als Nächstes</h2>${naechste(t, 3).join('') || '<p class="muted">Nichts geplant. Leg im Kalender eine Einheit an oder bitte Claude um den nächsten Block.</p>'}</div></div></div></section>
+  ${woche(t)}
+  ${termine.length ? `<section class="band"><h2 style="margin-bottom:12px">Rennen und Termine</h2><ul class="evl">${termine.map(e => termin(e, t)).join('')}</ul></section>` : ''}`;
     T.season(T.$('#season', el));
+    kurven(el, t);
+  };
+  T.ACT.kurve = b => {
+    T.go({ view: 'fortschritt', sport: 'ride' });
+    const f = T.$('#' + b.dataset.z);
+    if (f) f.closest('figure').scrollIntoView({ block: 'start' });
   };
 
   /* ---------- Kalender ---------- */

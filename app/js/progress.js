@@ -19,8 +19,7 @@
   const R = { '12w': ['12 Wochen', 84], '6m': ['6 Monate', 183], all: ['Alles', 0] };
   const col = s => `var(--${s})`;
   let jobs = []; // Diagramme, die nach dem Einsetzen gezeichnet werden
-  const fig = (id, title, sub, body, wide) =>
-    `<figure class="fig${wide ? ' wide' : ''}"><h3>${esc(title)}</h3><p class="muted sm">${esc(sub)}</p>${body.legend || ''}<div class="plot" id="${id}"></div>${body.after || ''}</figure>`;
+  const fig = T.fig;
   const none = t => `<p class="muted" style="padding:18px 0">${esc(t)}</p>`;
 
   /* Linien über Dauer-Kategorien (Leistungskurve) */
@@ -109,14 +108,18 @@
         fig(
           'c-ftp',
           `FTP ${f0 !== f1 ? `von ${nf(f0.ftp)} auf ` : ''}${nf(f1.ftp)} W${f0 !== f1 ? ` in ${wk} Wochen` : ''}`,
-          `${nf(f1.ftp / c.kg, 2)} W/kg am Trainer. ${exp ? `Im realistischen Verlauf wären es am ${D.short(f1.date)} ${nf(exp)} W; bis zum ${D.mid(goal[0])} fehlen ${nf(goal[1] - f1.ftp)} W, also etwa ${nf(need, 0)} W pro Block.` : ''}`,
+          `${nf(f1.ftp / c.kg, 2)} W/kg am Trainer`,
           {
+            wide: 1,
+            info: exp
+              ? `Im realistischen Verlauf wären es am ${D.short(f1.date)} ${nf(exp)} W. Bis zum ${D.mid(goal[0])} fehlen ${nf(goal[1] - f1.ftp)} W, also etwa ${nf(need, 0)} W pro Block.`
+              : '',
             legend: T.legend([
               [col('ride'), 'gemessen', 'l'],
               [col('ink'), 'realistisch', 'd'],
               ['color-mix(in srgb,var(--ink) 22%,transparent)', 'konservativ bis optimistisch']
             ]),
-            after: T.tab(
+            tab: T.table(
               ['Datum', 'Test', 'Beste Minute', 'FTP', 'CP', 'W/kg', 'Anmerkung'],
               T.tests()
                 .filter(x => x.kind !== 'ref')
@@ -130,8 +133,7 @@
                   x.note || ''
                 ])
             )
-          },
-          1
+          }
         )
       );
       jobs.push(() =>
@@ -169,13 +171,14 @@
         fig(
           'c-fit',
           `Fitness ${nf(n.c)}${n.c < mx.c - 1 ? `, Höchstwert ${nf(mx.c)} am ${D.short(mx.d)}` : ', so hoch wie nie in diesem Zeitraum'}`,
-          'Fitness ist der Belastungsschnitt über etwa 6 Wochen, Ermüdung der über eine Woche. Beide in TSS pro Tag, eigene Rechnung der App.',
+          '',
           {
+            info: 'Fitness ist der Belastungsschnitt über etwa 6 Wochen, Ermüdung der über eine Woche. Beide in TSS pro Tag, eigene Rechnung der App.',
             legend: T.legend([
               [col('ride'), 'Fitness', 'l'],
               ['var(--ink2)', 'Ermüdung', 'l']
             ]),
-            after: T.tab(
+            tab: T.table(
               ['Woche ab', 'Fitness', 'Ermüdung', 'Form'],
               weeks(from, t)
                 .slice(-26)
@@ -203,12 +206,9 @@
         L12 = L.filter(x => x.d > D.add(t, -84)),
         deep = L12.filter(x => T.formPct(x) < -30).length;
       h.push(
-        fig(
-          'c-form',
-          `Form ${sign(fp)} %: ${T.formText(fp)}`,
-          `${fp > 20 ? 'So viel Frische kostet auf Dauer Fitness. ' : ''}Aufbauwochen liegen meist zwischen −10 und −30\u00a0%. In den letzten ${Math.round(L12.length / 7)} Wochen lagst du an ${deep} ${deep === 1 ? 'Tag' : 'Tagen'} darunter.`,
-          {}
-        )
+        fig('c-form', `Form ${sign(fp)} %: ${T.formText(fp)}`, 'Grün: üblich in Aufbauwochen', {
+          info: `${fp > 20 ? 'So viel Frische kostet auf Dauer Fitness. ' : ''}Aufbauwochen liegen meist zwischen −10 und −30\u00a0%. In den letzten ${Math.round(L12.length / 7)} Wochen lagst du an ${deep} ${deep === 1 ? 'Tag' : 'Tagen'} darunter.`
+        })
       );
       jobs.push(() =>
         T.timeChart(T.$('#c-form'), {
@@ -248,21 +248,17 @@
         sp = ['ride', 'gym', 'run', 'swim', 'other'].filter(s => W.some(x => x.w.ist[s])),
         best = W.reduce((m, x) => ((x.w.ist.ride || 0) > (m.w.ist.ride || 0) ? x : m), W[0]);
       h.push(
-        fig(
-          'c-vol',
-          `Im Schnitt ${hh(avg)} Rad pro Woche`,
-          `Schnitt der letzten ${full.length} vollen Wochen mit Radtraining. Stärkste Woche ab ${D.short(best.m)} mit ${hh(best.w.ist.ride || 0)}. Der Strich zeigt das geplante Rad-Volumen.`,
-          {
-            legend: T.legend([...sp.map(s => [col(s), T.SP[s]]), ['var(--ink)', 'Rad geplant', 'o']]),
-            after: T.tab(
-              ['Woche ab', ...sp.map(s => T.SP[s]), 'Rad geplant', 'TSS'],
-              W.slice()
-                .reverse()
-                .map(x => [D.short(x.m), ...sp.map(s => hh(x.w.ist[s] || 0)), x.plan ? nf(x.plan, 1) + ' h' : '–', nf(x.w.tI)])
-            )
-          },
-          1
-        )
+        fig('c-vol', `Im Schnitt ${hh(avg)} Rad pro Woche`, `Letzte ${full.length} volle Wochen mit Radtraining`, {
+          wide: 1,
+          info: `Stärkste Woche ab ${D.short(best.m)} mit ${hh(best.w.ist.ride || 0)}. Der Strich zeigt das geplante Rad-Volumen.`,
+          legend: T.legend([...sp.map(s => [col(s), T.SP[s]]), ['var(--ink)', 'Rad geplant', 'o']]),
+          tab: T.table(
+            ['Woche ab', ...sp.map(s => T.SP[s]), 'Rad geplant', 'TSS'],
+            W.slice()
+              .reverse()
+              .map(x => [D.short(x.m), ...sp.map(s => hh(x.w.ist[s] || 0)), x.plan ? nf(x.plan, 1) + ' h' : '–', nf(x.w.tI)])
+          )
+        })
       );
       jobs.push(() =>
         T.weekBars(T.$('#c-vol'), {
@@ -295,10 +291,10 @@
           fig(
             'c-int',
             `${nf(pc[0])} % locker, ${nf(pc[1])} % mittel, ${nf(pc[2])} % hart`,
-            `Zeit nach Watt in den letzten ${Math.min(8, Z.length)} Wochen mit Leistungsdaten.${c.zielVerteilung ? ` Dein Ziel: ${c.zielVerteilung}.` : ''}`,
+            `Letzte ${Math.min(8, Z.length)} Wochen${c.zielVerteilung ? `, Ziel: ${c.zielVerteilung}` : ''}`,
             {
               legend: T.legend(cs.map((q, i) => [q, nm[i]])),
-              after: T.tab(
+              tab: T.table(
                 ['Woche ab', 'locker', 'mittel', 'hart'],
                 Z.slice()
                   .reverse()
@@ -359,10 +355,11 @@
           up != null && up > 0
             ? `Beste 20 Minuten: ${nf(last.v[i20])} W, ${nf(up)} W mehr als in den Blöcken davor`
             : `Beste 20 Minuten: ${nf(allv[i20])} W`,
-          `Beste Durchschnittsleistung je Dauer und Block. Fahrten draußen sind durch ${nf(of, 2)} geteilt, damit sie zum Trainer passen. Lange Dauern sind oft Trainingsvorgaben, keine Maximaltests.`,
+          '',
           {
+            info: `Beste Durchschnittsleistung je Dauer und Block. Fahrten draußen sind durch ${nf(of, 2)} geteilt, damit sie zum Trainer passen. Lange Dauern sind oft Trainingsvorgaben, keine Maximaltests.`,
             legend: T.legend(cur.map((x, i) => [cs[i], x.b.name, 'l'])),
-            after: T.tab(
+            tab: T.table(
               ['Dauer', ...cur.map(x => x.b.name), 'Bestwert', 'W/kg'],
               BD.map((d, i) => [
                 lab[i],
@@ -394,13 +391,14 @@
         fig(
           'c-hr',
           `Puls bei 150 W: ${nf(b)} statt ${nf(a)} Schläge`,
-          `Median der letzten ${Math.min(6, H.length - cut)} Messungen gegen die ersten ${cut}. Weniger Puls bei gleicher Leistung heißt bessere Grundlage. Gleichmäßige Stücke zwischen Minute 10 und 35, nur Fahrten am Trainer und nur gültige Pulsdaten.`,
+          `Letzte ${Math.min(6, H.length - cut)} gegen die ersten ${cut} Messungen`,
           {
+            info: 'Verglichen sind die Mediane. Weniger Puls bei gleicher Leistung heißt bessere Grundlage. Gleichmäßige Stücke zwischen Minute 10 und 35, nur Fahrten am Trainer und nur gültige Pulsdaten.',
             legend: T.legend([
               [col('ride'), 'einzelne Fahrt'],
               ['var(--ink2)', 'Median der letzten 5', 'l']
             ]),
-            after: T.tab(
+            tab: T.table(
               ['Datum', 'Einheit', 'Puls @ 150 W'],
               H.slice()
                 .reverse()
@@ -432,19 +430,15 @@
     if (E.length >= 3) {
       const g = E.filter(a => a.dec < 5).length;
       h.push(
-        fig(
-          'c-dec',
-          `Entkopplung in ${g} von ${E.length} Fahrten unter 5 %`,
-          'Wie stark der Puls im gleichmäßigen Teil gegenüber der Leistung wegläuft, nur aus gültigen Pulsdaten. Unter 5 % gilt die Grundlage für diese Dauer als stabil. Große Punkte: mehr als 2 Stunden.',
-          {
-            after: T.tab(
-              ['Datum', 'Einheit', 'Gewertete Minuten', 'Entkopplung'],
-              E.slice()
-                .reverse()
-                .map(x => [D.mid(x.date), x.name, x.decMin, nf(x.dec, 1) + ' %'])
-            )
-          }
-        )
+        fig('c-dec', `Entkopplung in ${g} von ${E.length} Fahrten unter 5 %`, 'Große Punkte: über 2 Stunden', {
+          info: 'Wie stark der Puls im gleichmäßigen Teil gegenüber der Leistung wegläuft, nur aus gültigen Pulsdaten. Unter 5 % gilt die Grundlage für diese Dauer als stabil.',
+          tab: T.table(
+            ['Datum', 'Einheit', 'Gewertete Minuten', 'Entkopplung'],
+            E.slice()
+              .reverse()
+              .map(x => [D.mid(x.date), x.name, x.decMin, nf(x.dec, 1) + ' %'])
+          )
+        })
       );
       jobs.push(() =>
         T.timeChart(T.$('#c-dec'), {
@@ -484,14 +478,7 @@
       }),
       top = lg.reduce((m, x) => (x.a && (!m || x.a.sec > m.sec) ? x.a : m), null);
     if (top) {
-      h.push(
-        fig(
-          'c-long',
-          `Längste Fahrt: ${hh(top.sec)} am ${D.short(top.date)}`,
-          'Längste Einheit pro Woche.' + (c.zielLang ? ' ' + c.zielLang : ''),
-          {}
-        )
-      );
+      h.push(fig('c-long', `Längste Fahrt: ${hh(top.sec)} am ${D.short(top.date)}`, 'Je Woche die längste', { info: c.zielLang }));
       jobs.push(() =>
         T.weekBars(T.$('#c-long'), {
           h: 220,
@@ -533,15 +520,16 @@
       fig(
         'c-run',
         `${good.length} von ${A.length} Läufen ohne Schmerzen${lg ? `, zuletzt am ${D.short(lg.date)}` : ''}`,
-        'Strecke je Lauf. Ob etwas wehgetan hat, liest die App aus deinen Notizen.',
+        'Strecke je Lauf',
         {
+          wide: 1,
+          info: 'Ob etwas wehgetan hat, liest die App aus deinen Notizen.',
           legend: T.legend([
             ['var(--good)', 'ohne Schmerzen'],
             ['var(--bad)', 'mit Schmerzen'],
             ['var(--run)', 'keine Angabe']
           ])
-        },
-        1
+        }
       )
     );
     jobs.push(() =>
@@ -624,5 +612,5 @@
     for (const j of jobs) j();
     jobs = [];
   };
-  Object.assign(T, { med, sign, fig });
+  Object.assign(T, { med, sign });
 })();

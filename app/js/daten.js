@@ -17,8 +17,8 @@
       is = S.owner !== false;
     el.innerHTML = `<section class="band"><div class="wrap"><h1>Daten und Verbindungen</h1><div class="two"><div class="wrap">
 ${T.host.html(is)}</div>
-  <div class="wrap"><div class="panel"><h2>Deine Werte</h2><form class="form" id="f-cfg" style="margin-top:14px"><div class="f2"><label class="fld">Gewicht (kg)${T.zahlFeld('v-kg', 40, 150, c.kg)}</label><label class="fld">HFmax${T.zahlFeld('v-hf', 120, 230, c.hfMax)}</label><label class="fld">Schwellenpuls${T.zahlFeld('v-lt', 100, 210, c.lthr)}</label></div><button class="btn">Speichern</button></form><p class="muted sm" style="margin-top:12px">Diese Werte gelten nur in der App. In Intervals.icu trägst du sie getrennt ein.</p></div>
-  <div class="panel"><h2>Neuer Test</h2><p class="muted" style="margin:4px 0 14px">Aus der besten Minute im Ramp-Test wird die FTP: Faktor ${nf(c.ramp.ftp, 3)}.</p><form class="form" id="f-test"><div class="f2"><label class="fld">Datum<input type="date" id="t-date" value="${t}" required></label><label class="fld">Beste Minute (W)${T.zahlFeld('t-best', 100, 700, null, 'placeholder="370"')}</label><label class="fld">oder CP (W)${T.zahlFeld('t-cp', 100, 500)}</label></div><p class="b" id="t-out"></p><button class="btn">Übernehmen</button></form></div>
+  <div class="wrap"><div class="panel"><h2>Deine Werte</h2><form class="form" id="f-cfg" style="margin-top:14px"><div class="f2"><label class="fld">Gewicht (kg)${T.zahlFeld('v-kg', 40, 150, c.kg)}</label><label class="fld">HFmax${T.zahlFeld('v-hf', 120, 230, c.hfMax)}</label><label class="fld">Schwellenpuls${T.zahlFeld('v-lt', 100, 210, c.lthr)}</label></div><button class="btn">Speichern</button></form><p class="muted sm" style="margin-top:12px">Gilt nur hier, nicht in Intervals.icu.</p></div>
+  <div class="panel"><h2>Neuer Test</h2><p class="muted" style="margin:4px 0 14px">FTP = beste Minute im Ramp-Test × ${nf(c.ramp.ftp, 3)}</p><form class="form" id="f-test"><div class="f2"><label class="fld">Datum<input type="date" id="t-date" value="${t}" required></label><label class="fld">Beste Minute (W)${T.zahlFeld('t-best', 100, 700, null, 'placeholder="370"')}</label><label class="fld">oder CP (W)${T.zahlFeld('t-cp', 100, 500)}</label></div><p class="b" id="t-out"></p><button class="btn">Übernehmen</button></form></div>
   <div class="panel"><h2>Zonen</h2><p class="muted" style="margin:4px 0 10px">FTP ${nf(fi)} W am Trainer, ${nf(fo)} W draußen.</p>${T.table(
     ['Zone', '% FTP', 'Trainer (W)', 'Draußen (W)', 'Puls'],
     (c.zonen || []).map(z => [
@@ -31,7 +31,7 @@ ${T.host.html(is)}</div>
     'nw'
   )}</div>
   ${T.host.claude()}
-  <div class="panel"><h2>Sicherung</h2><p style="margin:4px 0 14px">Alle Pläne, Einheiten mit Verlauf, Checks und Werte als eine Datei. Einspielen ergänzt nur, was hier fehlt.</p><div class="row"><button type="button" class="btn" data-a="export"${laedt ? ' disabled' : ''}>${ic('dl', 's')}Alles herunterladen</button>${is ? '<button type="button" class="btn q" data-a="einspielen">Sicherung einspielen</button>' : ''}</div><p id="sich-out" class="b" style="margin-top:12px" role="status">${esc(sagt)}</p></div></div></div></div></section>`;
+  <div class="panel"><h2>Sicherung</h2><p style="margin:4px 0 14px">Alles in einer Datei. Einspielen ergänzt nur, was hier fehlt.</p><div class="row"><button type="button" class="btn" data-a="export"${laedt ? ' disabled' : ''}>${ic('dl', 's')}Alles herunterladen</button>${is ? '<button type="button" class="btn q" data-a="einspielen">Sicherung einspielen</button>' : ''}</div><p id="sich-out" class="b" style="margin-top:12px" role="status">${esc(sagt)}</p></div></div></div></div></section>`;
   };
   T.testOut = () => {
     const c = S.cfg,

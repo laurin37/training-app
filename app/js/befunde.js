@@ -161,7 +161,7 @@
   const checks = k => (E, r) => [...E.days.values()].filter(c => inR(c.date, r) && c[k] != null).map(c => +c[k]);
   const wk = r => (D.diff(r[0], r[1]) + 1) / 7,
     inA = (E, r) => E.acts.filter(a => inR(a.date, r));
-  // dir: +1 mehr ist besser, -1 weniger ist besser, 0 ohne Wertung; eq: darunter gilt es als unverändert
+  // dir: +1 mehr ist besser, -1 weniger ist besser, 0 ohne Wertung; eq: darunter gilt es als unverändert; saeule: Summe je Woche
   B.WERTE = [
     { k: 'h150', n: 'Puls bei 150 W', u: 'bpm', d: 0, dir: -1, eq: 2, f: med, v: each(x => x.a.hr150), puls: 1 },
     {
@@ -206,6 +206,7 @@
     },
     {
       k: 'h',
+      saeule: 1,
       n: 'Rad pro Woche',
       u: 'h',
       d: 1,
@@ -218,6 +219,7 @@
     },
     {
       k: 'tss',
+      saeule: 1,
       n: 'Belastung pro Woche',
       u: 'TSS',
       d: 0,
@@ -244,6 +246,7 @@
     },
     {
       k: 'hard',
+      saeule: 1,
       n: 'Über FTP pro Woche',
       u: 'min',
       d: 0,
@@ -256,6 +259,7 @@
     },
     {
       k: 'gym',
+      saeule: 1,
       n: 'Krafteinheiten pro Woche',
       u: '',
       d: 1,
@@ -268,6 +272,7 @@
     },
     {
       k: 'saetze',
+      saeule: 1,
       n: 'Kraftsätze pro Woche',
       u: '',
       d: 0,
@@ -280,6 +285,22 @@
     }
   ];
   // urteil: besser, schlechter, gleich, offen (Unterschied noch nicht sicher), duenn (zu wenig Daten), kein (kein neuer Bestwert), mehr, weniger
+  // Derselbe Wert in Abschnitten von so vielen Tagen, für die kleine Kurve dazu. null: in dem Abschnitt nichts gemessen
+  B.verlauf = function (E, w, von, bis, tage) {
+    const o = [];
+    for (let d = von; d <= bis; d = D.add(d, tage)) {
+      const e = D.add(d, tage - 1),
+        r = [d, e < bis ? e : bis];
+      if (w.one) {
+        const x = w.one(E, r);
+        o.push(x ? x.v : null);
+      } else {
+        const l = w.v(E, r);
+        o.push(l.length ? (w.max ? Math.max(...l) : w.f(l)) : null);
+      }
+    }
+    return o;
+  };
   B.changes = function (E, jetzt, davor) {
     return B.WERTE.map(w => {
       let a,
@@ -417,13 +438,14 @@
 
   /* ---------- Zusammenhänge ---------- */
   B.X = {
+    // kurz: Name in der Farbtafel
     form: { n: 'Form am Vorabend', u: '%', je: 'Je frischer du startest' },
-    t3: { n: 'Belastung in den 3 Tagen davor', u: 'TSS', je: 'Je mehr Belastung in den 3 Tagen davor' },
-    t1: { n: 'Belastung am Vortag', u: 'TSS', je: 'Je mehr Belastung am Vortag' },
+    t3: { n: 'Belastung in den 3 Tagen davor', kurz: 'Belastung 3 Tage', u: 'TSS', je: 'Je mehr Belastung in den 3 Tagen davor' },
+    t1: { n: 'Belastung am Vortag', kurz: 'Belastung Vortag', u: 'TSS', je: 'Je mehr Belastung am Vortag' },
     legs: { n: 'Beine', u: '', je: 'Je schwerer die Beine' },
     sleep: { n: 'Schlaf', u: 'h', je: 'Je länger der Schlaf', d: 1 },
-    uk: { n: 'Beintraining am Vortag', u: '', bin: 1, je: 'Nach Beintraining am Vortag' },
-    gh: { n: 'Kohlenhydrate pro Stunde', u: 'g', je: 'Je mehr Kohlenhydrate pro Stunde' },
+    uk: { n: 'Beintraining am Vortag', kurz: 'Beintraining Vortag', u: '', bin: 1, je: 'Nach Beintraining am Vortag' },
+    gh: { n: 'Kohlenhydrate pro Stunde', kurz: 'Kohlenhydrate', u: 'g', je: 'Je mehr Kohlenhydrate pro Stunde' },
     min: { n: 'Dauer der Fahrt', u: 'min', je: 'Je länger die Fahrt' },
     start: { n: 'Startzeit', u: 'Uhr', je: 'Je später am Tag' }
   };
@@ -431,6 +453,7 @@
     // up/dn: Satzteil nach „Je mehr …, desto …“; jaUp/jaDn: nach „Nach Beintraining am Vortag …“
     legs: {
       n: 'Beine am selben Tag',
+      kurz: 'Beine',
       u: '',
       achse: 'Beine: 1 frisch, 5 schwer',
       up: 'schwerer die Beine',
@@ -440,6 +463,7 @@
     },
     legs1: {
       n: 'Beine am Tag danach',
+      kurz: 'Beine danach',
       u: '',
       achse: 'Beine am Folgetag: 1 frisch, 5 schwer',
       up: 'schwerer die Beine am Tag danach',
@@ -449,6 +473,7 @@
     },
     h150: {
       n: 'Puls bei 150 W',
+      kurz: 'Puls 150 W',
       u: 'bpm',
       up: 'höher der Puls bei 150 W',
       dn: 'niedriger der Puls bei 150 W',
@@ -466,6 +491,7 @@
     },
     kad: {
       n: 'Kadenzverlust in langen Blöcken',
+      kurz: 'Kadenz',
       u: 'rpm',
       achse: 'Kadenz Ende minus Anfang (rpm)',
       up: 'besser hältst du die Kadenz',
@@ -475,6 +501,7 @@
     },
     felt: {
       n: 'Gefühl gegen Plan',
+      kurz: 'Gefühl',
       u: '',
       achse: '−1 leichter, 1 schwerer als geplant',
       up: 'schwerer fühlt es sich an als geplant',
@@ -525,7 +552,7 @@
     const top = o
       .filter(q => q.n >= 10 && q.p < 0.1 && Math.abs(q.r) >= 0.4 && q.var >= 5)
       .sort((a, b) => a.p - b.p || Math.abs(b.r) - Math.abs(a.r));
-    return { all: o.length, top, zufall: Math.round(o.length * 0.1) };
+    return { l: o, all: o.length, top, zufall: Math.round(o.length * 0.1) };
   };
   B.say = q => {
     const X = B.X[q.xk],
