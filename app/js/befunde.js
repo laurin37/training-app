@@ -161,11 +161,22 @@
   const checks = k => (E, r) => [...E.days.values()].filter(c => inR(c.date, r) && c[k] != null).map(c => +c[k]);
   const wk = r => (D.diff(r[0], r[1]) + 1) / 7,
     inA = (E, r) => E.acts.filter(a => inR(a.date, r));
-  // dir: +1 mehr ist besser, -1 weniger ist besser, 0 ohne Wertung; eq: darunter gilt es als unverändert; saeule: Summe je Woche
+  // dir: +1 mehr ist besser, -1 weniger ist besser, 0 ohne Wertung; eq: darunter gilt es als unverändert; saeule: Summe je Woche;
+  // sp: Sportart, unter der die Analyse den Wert zeigt, alle = für jede Sportart wichtig
+  // Strecke eines Laufs, notfalls aus der Notiz
+  B.laufKm = a => {
+    const m = (a.txt || '').match(/(\d+(?:,\d+)?)\s*km/);
+    return a.km || (m ? parseFloat(m[1].replace(',', '.')) : null);
+  };
+  const jeWoche = (sport, f) => (E, r) => {
+    const l = inA(E, r).filter(a => (!sport || a.sport === sport) && !a.cm && f(a) > 0);
+    return l.length ? { v: sum(l.map(f)) / wk(r), n: l.length } : null;
+  };
   B.WERTE = [
-    { k: 'h150', n: 'Puls bei 150 W', u: 'bpm', d: 0, dir: -1, eq: 2, f: med, v: each(x => x.a.hr150), puls: 1 },
+    { k: 'h150', sp: 'ride', n: 'Puls bei 150 W', u: 'bpm', d: 0, dir: -1, eq: 2, f: med, v: each(x => x.a.hr150), puls: 1 },
     {
       k: 'wps',
+      sp: 'ride',
       n: 'Watt je Herzschlag im Sweet Spot',
       u: '',
       d: 2,
@@ -175,9 +186,10 @@
       v: each(x => B.sweet(x).map(i => i[2] / i[3])),
       puls: 1
     },
-    { k: 'dec', n: 'Entkopplung', u: '%', d: 1, dir: -1, eq: 0.8, f: med, v: each(x => x.a.dec), puls: 1 },
+    { k: 'dec', sp: 'ride', n: 'Entkopplung', u: '%', d: 1, dir: -1, eq: 0.8, f: med, v: each(x => x.a.dec), puls: 1 },
     {
       k: 'kad',
+      sp: 'ride',
       n: 'Kadenzverlust in langen Blöcken',
       u: 'rpm',
       d: 0,
@@ -186,14 +198,15 @@
       f: med,
       v: each((x, E) => B.longBlocks(E, x.a, x.p).map(i => i[6] - i[5]))
     },
-    { k: 'b300', n: 'Beste 5 Minuten', u: 'W', d: 0, dir: 1, eq: 3, max: 1, v: each((x, E) => bestOf(E, 300)(x.a)) },
-    { k: 'b1200', n: 'Beste 20 Minuten', u: 'W', d: 0, dir: 1, eq: 3, max: 1, v: each((x, E) => bestOf(E, 1200)(x.a)) },
-    { k: 'b3600', n: 'Beste Stunde', u: 'W', d: 0, dir: 1, eq: 3, max: 1, v: each((x, E) => bestOf(E, 3600)(x.a)) },
-    { k: 'legs', n: 'Beine (1 frisch, 5 schwer)', u: '', d: 1, dir: -1, eq: 0.4, f: mean, v: checks('legs') },
-    { k: 'sleep', n: 'Schlaf', u: 'h', d: 1, dir: 1, eq: 0.4, f: mean, v: checks('sleep') },
-    { k: 'gh', n: 'Kohlenhydrate pro Stunde', u: 'g', d: 0, dir: 1, eq: 5, f: med, v: checks('gh') },
+    { k: 'b300', sp: 'ride', n: 'Beste 5 Minuten', u: 'W', d: 0, dir: 1, eq: 3, max: 1, v: each((x, E) => bestOf(E, 300)(x.a)) },
+    { k: 'b1200', sp: 'ride', n: 'Beste 20 Minuten', u: 'W', d: 0, dir: 1, eq: 3, max: 1, v: each((x, E) => bestOf(E, 1200)(x.a)) },
+    { k: 'b3600', sp: 'ride', n: 'Beste Stunde', u: 'W', d: 0, dir: 1, eq: 3, max: 1, v: each((x, E) => bestOf(E, 3600)(x.a)) },
+    { k: 'legs', sp: 'alle', n: 'Beine (1 frisch, 5 schwer)', u: '', d: 1, dir: -1, eq: 0.4, f: mean, v: checks('legs') },
+    { k: 'sleep', sp: 'alle', n: 'Schlaf', u: 'h', d: 1, dir: 1, eq: 0.4, f: mean, v: checks('sleep') },
+    { k: 'gh', sp: 'ride', n: 'Kohlenhydrate pro Stunde', u: 'g', d: 0, dir: 1, eq: 5, f: med, v: checks('gh') },
     {
       k: 'plan',
+      sp: 'alle',
       n: 'Geplante Einheiten gemacht',
       u: '%',
       d: 0,
@@ -206,6 +219,7 @@
     },
     {
       k: 'h',
+      sp: 'ride',
       saeule: 1,
       n: 'Rad pro Woche',
       u: 'h',
@@ -217,8 +231,28 @@
         return l.length ? { v: sum(l.map(a => a.sec)) / 3600 / wk(r), n: l.length } : null;
       }
     },
+    { k: 'std', sp: 'alle', saeule: 1, n: 'Training pro Woche', u: 'h', d: 1, dir: 0, eq: 0.5, one: jeWoche('', a => a.sec / 3600) },
+    {
+      k: 'tage',
+      sp: 'alle',
+      saeule: 1,
+      n: 'Trainingstage pro Woche',
+      u: '',
+      d: 1,
+      dir: 0,
+      eq: 0.4,
+      one: (E, r) => {
+        const n = new Set(
+          inA(E, r)
+            .filter(a => !a.cm)
+            .map(a => a.date)
+        ).size;
+        return n ? { v: n / wk(r), n } : null;
+      }
+    },
     {
       k: 'tss',
+      sp: 'alle',
       saeule: 1,
       n: 'Belastung pro Woche',
       u: 'TSS',
@@ -232,6 +266,7 @@
     },
     {
       k: 'easy',
+      sp: 'ride',
       n: 'Anteil locker (bis 75 % FTP)',
       u: '%',
       d: 0,
@@ -246,6 +281,7 @@
     },
     {
       k: 'hard',
+      sp: 'ride',
       saeule: 1,
       n: 'Über FTP pro Woche',
       u: 'min',
@@ -259,6 +295,7 @@
     },
     {
       k: 'gym',
+      sp: 'gym',
       saeule: 1,
       n: 'Krafteinheiten pro Woche',
       u: '',
@@ -272,6 +309,7 @@
     },
     {
       k: 'saetze',
+      sp: 'gym',
       saeule: 1,
       n: 'Kraftsätze pro Woche',
       u: '',
@@ -282,7 +320,32 @@
         const l = inA(E, r).filter(a => a.sport === 'gym' && a.sets);
         return l.length ? { v: sum(l.map(a => a.sets)) / wk(r), n: l.length } : null;
       }
-    }
+    },
+    {
+      k: 'vol',
+      sp: 'gym',
+      saeule: 1,
+      n: 'Bewegtes Gewicht pro Woche',
+      u: 't',
+      d: 1,
+      dir: 0,
+      eq: 0.5,
+      one: jeWoche('gym', a => (a.vol || 0) / 1000)
+    },
+    { k: 'lauf', sp: 'run', saeule: 1, n: 'Läufe pro Woche', u: '', d: 1, dir: 0, eq: 0.3, one: jeWoche('run', () => 1) },
+    {
+      k: 'lkm',
+      sp: 'run',
+      saeule: 1,
+      n: 'Laufstrecke pro Woche',
+      u: 'km',
+      d: 1,
+      dir: 0,
+      eq: 1,
+      one: jeWoche('run', a => B.laufKm(a) || 0)
+    },
+    { k: 'schw', sp: 'swim', saeule: 1, n: 'Schwimmeinheiten pro Woche', u: '', d: 1, dir: 0, eq: 0.3, one: jeWoche('swim', () => 1) },
+    { k: 'skm', sp: 'swim', saeule: 1, n: 'Schwimmstrecke pro Woche', u: 'km', d: 1, dir: 0, eq: 0.3, one: jeWoche('swim', a => a.km || 0) }
   ];
   // urteil: besser, schlechter, gleich, offen (Unterschied noch nicht sicher), duenn (zu wenig Daten), kein (kein neuer Bestwert), mehr, weniger
   // Derselbe Wert in Abschnitten von so vielen Tagen, für die kleine Kurve dazu. null: in dem Abschnitt nichts gemessen
@@ -519,16 +582,62 @@
       jaDn: 'gibt es weniger Magenprobleme'
     }
   };
-  B.pair = function (E, xk, yk, r) {
+  // Zwei Sichten: jede Fahrt mit ihren Umständen oder jeder Tag mit Tages-Check, egal in welcher Sportart
+  B.FAHRT = { X: B.X, Y: B.Y, l: E => E.rides.filter(q => q.first) };
+  B.TAG = {
+    X: {
+      form: B.X.form,
+      t1: B.X.t1,
+      t3: B.X.t3,
+      h1: { n: 'Trainingszeit am Vortag', kurz: 'Trainingszeit Vortag', u: 'h', d: 1, je: 'Je länger das Training am Vortag' },
+      uk: B.X.uk,
+      sleep: B.X.sleep
+    },
+    Y: {
+      legs: B.Y.legs,
+      sleep: {
+        n: 'Schlaf',
+        u: 'h',
+        d: 1,
+        up: 'länger der Schlaf',
+        dn: 'kürzer der Schlaf',
+        jaUp: 'ist der Schlaf länger',
+        jaDn: 'ist der Schlaf kürzer'
+      },
+      felt: B.Y.felt
+    },
+    l: E => E.tage || (E.tage = B.tage(E))
+  };
+  B.tage = E =>
+    [...E.days.values()]
+      .filter(c => c.date <= E.today && ['legs', 'sleep', 'felt'].some(k => c[k] != null))
+      .map(c => {
+        const y = D.add(c.date, -1),
+          l = E.loadAt(y);
+        return {
+          a: { date: c.date, name: '' },
+          x: {
+            form: l ? T.formPct(l) : null,
+            t1: tss(E, y),
+            t3: tss(E, y) + tss(E, D.add(y, -1)) + tss(E, D.add(y, -2)),
+            h1: sum((E.actsBy.get(y) || []).filter(a => !a.cm).map(a => a.sec)) / 3600,
+            uk: legDay(E, y) ? 1 : 0,
+            sleep: c.sleep
+          },
+          y: { legs: c.legs, sleep: c.sleep, felt: c.felt }
+        };
+      });
+  B.pair = function (E, xk, yk, r, art = B.FAHRT) {
     if (xk === yk) return null;
-    const pts = E.rides
-        .filter(q => q.first && (!r || inR(q.a.date, r)) && q.x[xk] != null && q.y[yk] != null)
+    const pts = art
+        .l(E)
+        .filter(q => (!r || inR(q.a.date, r)) && q.x[xk] != null && q.y[yk] != null)
         .map(q => ({ x: +q.x[xk], y: +q.y[yk], a: q.a })),
       n = pts.length,
       vx = new Set(pts.map(p => Math.round(p.x * 10))).size,
       vy = new Set(pts.map(p => p.y)).size,
-      o = { xk, yk, pts, n };
-    const bin = B.X[xk].bin,
+      o = { xk, yk, pts, n, art };
+    const bin = art.X[xk].bin,
       few = bin && Math.min(pts.filter(p => p.x).length, pts.filter(p => !p.x).length) < 3;
     if (n < 8 || vx < (bin ? 2 : 4) || vy < 2 || few) return Object.assign(o, { why: n < 8 ? 'wenig' : few ? 'gruppe' : 'gleich' });
     const x = pts.map(p => p.x),
@@ -542,11 +651,11 @@
     return o;
   };
   // Alle Paare prüfen, die auffälligen nach vorn
-  B.pairs = function (E, r) {
+  B.pairs = function (E, r, art = B.FAHRT) {
     const o = [];
-    for (const xk in B.X)
-      for (const yk in B.Y) {
-        const q = B.pair(E, xk, yk, r);
+    for (const xk in art.X)
+      for (const yk in art.Y) {
+        const q = B.pair(E, xk, yk, r, art);
         if (q && q.r != null) o.push(q);
       }
     const top = o
@@ -555,8 +664,8 @@
     return { l: o, all: o.length, top, zufall: Math.round(o.length * 0.1) };
   };
   B.say = q => {
-    const X = B.X[q.xk],
-      Y = B.Y[q.yk];
+    const X = q.art.X[q.xk],
+      Y = q.art.Y[q.yk];
     return X.bin ? `${X.je} ${q.r > 0 ? Y.jaUp : Y.jaDn}` : `${X.je}, desto ${q.r > 0 ? Y.up : Y.dn}`;
   };
   // Wie belastbar ist ein Unterschied? p aus dem Permutationstest, n = Zahl der Messungen

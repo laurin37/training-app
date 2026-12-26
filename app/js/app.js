@@ -17,7 +17,7 @@
     // Am Handy ist unten Platz für fünf. „Daten“ steht dort oben rechts
     LEISTEN = { nav: () => true, tabs: k => k !== 'daten', oben: k => k === 'daten' },
     BEREICH = { training: 'kraft', kraftplan: 'kraft' }; // Ansichten innerhalb eines Bereichs
-  T.ui = { view: 'start', mode: 'woche', date: D.today(), sport: 'ride', range: '6m' };
+  T.ui = { view: 'start', mode: 'woche', date: D.today(), sport: 'alle', range: '6m' };
   const main = T.$('#main');
 
   /* ---------- Adresse und Navigation ---------- */

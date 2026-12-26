@@ -97,14 +97,19 @@ const ZEIGE = {
   lauf: () => tag('2027-03-08'),
   geplant: () => tag(plan.date),
   ausgefallen: () => tag('2027-03-09'),
+  alle: () => fortschritt('alle'),
   rad: () => fortschritt('ride'),
   gym: () => fortschritt('gym'),
   laufen: () => fortschritt('run'),
   schwimmen: () => fortschritt('swim'),
-  analyse: () => app.T.go({ view: 'analyse', ana: 'ueber' }),
-  anaPuls: () => app.T.go({ view: 'analyse', ana: 'puls' }),
-  anaEinheiten: () => app.T.go({ view: 'analyse', ana: 'einheiten' }),
-  anaEinfluss: () => app.T.go({ view: 'analyse', ana: 'einfluss' }),
+  analyse: () => app.T.go({ view: 'analyse', sport: 'alle' }),
+  anaRad: () => app.T.go({ view: 'analyse', sport: 'ride', ana: 'ueber' }),
+  anaPuls: () => app.T.go({ view: 'analyse', sport: 'ride', ana: 'puls' }),
+  anaEinheiten: () => app.T.go({ view: 'analyse', sport: 'ride', ana: 'einheiten' }),
+  anaEinfluss: () => app.T.go({ view: 'analyse', sport: 'ride', ana: 'einfluss' }),
+  anaKraft: () => app.T.go({ view: 'analyse', sport: 'gym' }),
+  anaLauf: () => app.T.go({ view: 'analyse', sport: 'run' }),
+  anaSchwimm: () => app.T.go({ view: 'analyse', sport: 'swim' }),
   daten: () => app.T.go({ view: 'daten' }),
   bearbeiten: () => app.T.editDlg(plan.id),
   eintrag: () => app.T.logDlg({ a: app.T.acts().find(a => a.id === kraft.id), d: HEUTE }),
@@ -138,14 +143,14 @@ const GP = 'zweier-split',
 const TAGE = ['heute', 'fahrt', 'kraft', 'lauf', 'geplant', 'ausgefallen'],
   LAEUFT = ['laeuft', 'laeuftLeiste', 'laeuftMehr', 'laeuftTausch', 'laeuftEnde'],
   WO = {
-    act: ['start', 'woche', 'monat', ...TAGE, 'puls', 'rad', 'gym', 'laufen', 'schwimmen', 'eintrag', 'gemacht', 'trainings'],
-    plan: ['start', 'woche', 'monat', ...TAGE, 'rad', 'bearbeiten', 'eintrag', 'gemacht', 'verschieben', 'trainings', 'laeuftFrei'],
+    act: ['start', 'woche', 'monat', ...TAGE, 'puls', 'alle', 'rad', 'gym', 'laufen', 'schwimmen', 'eintrag', 'gemacht', 'trainings'],
+    plan: ['start', 'woche', 'monat', ...TAGE, 'alle', 'rad', 'bearbeiten', 'eintrag', 'gemacht', 'verschieben', 'trainings', 'laeuftFrei'],
     gym: ['start', 'heute', 'kraft', 'gym', 'trainings', 'trainingsplan', 'planname', 'planTraining', 'planUebung', ...LAEUFT],
-    config: ['start', 'geplant', 'rad', 'daten'],
-    day: ['start', 'heute', 'fahrt', 'rad'],
+    config: ['start', 'geplant', 'alle', 'rad', 'daten'],
+    day: ['start', 'heute', 'fahrt', 'alle', 'rad'],
     block: ['start', 'woche', 'monat', 'geplant'],
-    event: ['start', 'woche', 'monat', 'rad', 'laufen'],
-    test: ['start', 'rad', 'daten'],
+    event: ['start', 'woche', 'monat', 'alle', 'rad', 'laufen'],
+    test: ['start', 'alle', 'rad', 'daten'],
     insight: ['analyse'],
     coach: ['start', 'heute'],
     meta: ['start', 'geplant', 'fahrt', 'daten']
@@ -205,9 +210,12 @@ test('Auch die Analyse zeigt Texte nur als Text', async () => {
       ...(await suche(
         s,
         felder(s).filter(w => texte.includes(w.at(-1))),
-        ['analyse', 'anaPuls', 'anaEinheiten', 'anaEinfluss']
+        ['analyse', 'anaRad', 'anaPuls', 'anaEinheiten', 'anaEinfluss', 'anaKraft', 'anaLauf', 'anaSchwimm']
       ))
     );
+  const uebungen = felder('act').filter(w => w[0] === 'ex');
+  assert.ok(uebungen.length);
+  for (const w of uebungen) funde.push(...(await suche('act', [w], ['anaKraft'])));
   funde.push(...(await suche('meta', felder('meta'), ['analyse']))); // steht dort unter „Das fällt auf“
   assert.deepEqual(funde, []);
 });

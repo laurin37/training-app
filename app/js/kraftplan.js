@@ -1,4 +1,4 @@
-/* Kraft: nächstes Training, Kalender der Krafttrainings, Trainingspläne anlegen und bearbeiten.
+/* Kraft: nächstes Training, Trainingspläne anlegen und bearbeiten.
    Gerechnet wird in kraft.js, das laufende Training steht in training.js */
 (function () {
   'use strict';
@@ -91,31 +91,6 @@
     ${warnung.map(w => `<p class="cond">${ic('warn')}<span>${esc(w)}</span></p>`).join('')}
     <div class="row">${t.ex.length ? T.startKnopf(t) : ''}${t.ex.length && !T.laeuft() ? `<button type="button" class="btn q" data-a="gstart" data-p="${esc(t.plan)}" data-t="${esc(t.id)}" data-leicht="${leicht ? 0 : 1}">${leicht ? 'Normal starten' : 'Leicht starten'}</button>` : ''}${dran ? `<button type="button" class="btn q" data-a="gskip" data-p="${esc(t.plan)}" data-t="${esc(t.id)}">${ic('skip', 's')}Überspringen</button>` : ''}</div></details>`;
   };
-  const monat = function (f) {
-    const heute = D.today(),
-      von = D.mon(f),
-      ende = D.add(D.addM(f, 1), -1),
-      l = T.gymActs().filter(a => a.date >= f && a.date <= ende),
-      { w, n } = K.haeufig(T.acts(), heute);
-    let h = D.WD.map(x => `<div class="wh">${x}</div>`).join('');
-    for (let d = von; d <= ende || D.dow(d); d = D.add(d, 1)) {
-      if (d < f || d > ende) {
-        h += '<div></div>';
-        continue;
-      }
-      const x = T.dayOf(d),
-        gemacht = l.filter(a => a.date === d),
-        geplant = x.rows.filter(r => r.p.sport === 'gym' && T.stateOf(r.p, r.acts, heute) === 'planned').map(r => r.p.title),
-        namen = gemacht.length ? gemacht.map(a => a.name) : geplant;
-      h += namen.length
-        ? `<button type="button" class="kt ${gemacht.length ? 'ja' : 'soll'}${d === heute ? ' heute' : ''}" data-a="day" data-d="${d}" aria-label="${esc(`${D.long(d)}: ${namen.join(', ')}, ${gemacht.length ? 'gemacht' : 'geplant'}`)}">${+d.slice(8)}<span>${esc(K.kurz(namen[0]))}</span></button>`
-        : `<div class="kt${d === heute ? ' heute' : ''}">${+d.slice(8)}</div>`;
-    }
-    const saetze = T.sum(l, a => a.sets);
-    return `<div class="head eng"><h2>${D.ML[+f.slice(5, 7) - 1]} ${f.slice(0, 4)}</h2><div class="row"><button type="button" class="ib" data-a="gmonat" data-n="-1" aria-label="Monat zurück">${ic('left')}</button><button type="button" class="ib" data-a="gmonat" data-n="1" aria-label="Monat weiter">${ic('right')}</button></div></div>
-    <div class="kmo gym">${h}</div><p style="margin-top:12px">${viele(l.length, 'Training', 'Trainings')} in diesem Monat${saetze ? `, ${viele(saetze, 'Satz', 'Sätze')}` : ''}.${w > 1 ? ` Im Schnitt ${nf(n / w, 1)} pro Woche in den letzten ${w} Wochen.` : ''}</p><p class="muted sm">Gefüllt: gemacht. Umrandet: geplant.</p>
-    <div class="row" style="margin-top:12px"><button type="button" class="btn q" data-a="gauswertung">${ic('prog', 's')}Gewichte und Sätze im Verlauf</button></div>`;
-  };
   const plaene = (l, aktiv) =>
     `<div class="head"><h2>Trainingspläne</h2></div><ul class="plaene">${[aktiv, ...l.filter(p => p !== aktiv)]
       .map(
@@ -141,7 +116,7 @@
           `<div class="empty"><h2>Noch kein Training im Plan</h2><div class="row" style="margin-top:14px"><button type="button" class="btn pri" data-a="gplan" data-p="${esc(p.id)}">${ic('edit', 's')}Plan bearbeiten</button></div></div>`
         : `<div class="panel"><h2>Leg deinen Trainingsplan an</h2><p style="margin:8px 0 14px">Nimm deine letzten Trainings, eine Vorlage oder fang leer an. Du kannst auch Claude im Daten-Repository um einen Plan bitten.</p><button type="button" class="btn pri" data-a="gneu">${ic('plus', 's')}Plan anlegen</button></div>`
     }<div class="row">${frei}</div></div>
-    <div class="list" style="gap:clamp(20px,2.6vw,36px)"><div class="panel">${monat(T.ui.gm || D.first(heute))}</div>${l.length ? `<div class="panel">${plaene(l, p)}</div>` : ''}</div></div></div></section>`;
+    <div class="list" style="gap:clamp(20px,2.6vw,36px)">${l.length ? `<div class="panel">${plaene(l, p)}</div>` : ''}</div></div></div></section>`;
   };
 
   /* ---------- Plan bearbeiten ---------- */
@@ -427,8 +402,6 @@
       });
       T.go({}, true);
     },
-    gmonat: b => T.go({ gm: D.addM(T.ui.gm || D.first(D.today()), +b.dataset.n) }, true),
-    gauswertung: () => T.go({ view: 'fortschritt', sport: 'gym' }),
     gplan: b => T.go({ view: 'kraftplan', gp: b.dataset.p }),
     gneu: neuDlg,
     gaktiv: b => T.gymAendern(b.dataset.p, o => void (o.seit = D.now()), 'Der Plan ist jetzt aktiv') && T.go({}, true),

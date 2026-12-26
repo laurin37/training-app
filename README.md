@@ -35,7 +35,7 @@ Krafttraining planst, machst und siehst du ganz in der App, ohne Umweg über Int
 - **Entlastung:** „Leicht starten“ nimmt je Übung einen Satz und gut 10 % Gewicht weniger. Danach geht es vom letzten normalen Training aus weiter.
 - **Schlechter Empfang:** Ein laufendes Training liegt auf dem Gerät, braucht kein Netz und übersteht einen Neustart der App.
 - **Bildschirm und Ton:** Während eines Trainings bleibt der Bildschirm an, am iPhone als App auf dem Home-Bildschirm ab iOS 18.4 und nicht im Stromsparmodus. Der Ton am Ende der Pause kommt nur, solange die App offen und das iPhone nicht stumm geschaltet ist.
-- **Rückblick:** Wie oft du trainierst, zeigt der Kalender unter „Kraft“. Gewichte je Übung, Sätze pro Woche und Muskel und Bestwerte stehen unter „Fortschritt“.
+- **Rückblick:** Unter „Fortschritt“, Kraft stehen der Kalender deiner Trainings, Gewichte je Übung, Sätze pro Woche und Bestwerte. Unter „Analyse“, Kraft siehst du, was sich gegenüber den Wochen davor geändert hat.
 
 ## Kosten
 

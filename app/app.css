@@ -2687,9 +2687,6 @@ body:has(#laeuft:not([hidden], .pause)) main {
   border-radius: 0 4px 4px 0;
   overflow: hidden;
 }
-.spur.soll {
-  --c: var(--ride);
-}
 .spur em {
   position: absolute;
   inset: 0 auto 0 0;
@@ -2698,6 +2695,36 @@ body:has(#laeuft:not([hidden], .pause)) main {
 }
 .spur.soll i {
   position: relative;
+}
+/* Davor und jetzt untereinander */
+.spur.zwei {
+  display: grid;
+  gap: 2px;
+  height: 18px;
+}
+.muskeln strong small {
+  font-size: 13px;
+  font-weight: 400;
+}
+/* Mehr nach rechts, weniger nach links */
+.spur.mitte {
+  background: linear-gradient(var(--ink2), var(--ink2)) center / 1.5px 100% no-repeat;
+}
+.spur.mitte i {
+  position: absolute;
+  left: 50%;
+}
+.spur.mitte i.minus {
+  left: auto;
+  right: 50%;
+  border-radius: 4px 0 0 4px;
+  background: var(--other);
+}
+.muskeln .lnk {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  min-height: 44px;
+  text-align: left;
 }
 .urteile {
   display: grid;

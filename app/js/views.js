@@ -279,7 +279,7 @@
     kurven(el, t);
   };
   T.ACT.kurve = b => {
-    T.go({ view: 'fortschritt', sport: 'ride' });
+    T.go({ view: 'fortschritt', sport: ['c-fit', 'c-form'].includes(b.dataset.z) ? 'alle' : 'ride' });
     const f = T.$('#' + b.dataset.z);
     if (f) f.closest('figure').scrollIntoView({ block: 'start' });
   };
