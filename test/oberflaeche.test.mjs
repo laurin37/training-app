@@ -180,6 +180,39 @@ test('Übersicht: Kennzahl führt zum Diagramm, die Woche zum Tag', async () => 
   assert.ok(a.$('#c-fit'));
 });
 
+test('Kalender: ein Klick irgendwo auf den Tag öffnet ihn, die Einheit darin sich selbst', async () => {
+  const a = await welt().oeffne();
+  for (const [mode, feld] of [
+    ['woche', '.dayc'],
+    ['monat', '.mc']
+  ]) {
+    const auf = () => a.T.go({ view: 'kalender', mode, date: HEUTE });
+    auf();
+    const n = a.$$(feld).length;
+    assert.ok(n >= 7);
+    for (let i = 0; i < n; i++) {
+      auf();
+      const z = a.$$(feld)[i],
+        d = z.dataset.drop;
+      a.klick(z);
+      assert.deepEqual(ansicht(a), ['kalender', 'tag', d]);
+    }
+    auf();
+    const e = a.$$('[data-drop] button').find(x => x.dataset.id),
+      { id, d } = e.dataset,
+      tag = a.T.ACT.day;
+    let gewaehlt;
+    a.T.ACT.day = b => {
+      gewaehlt = b.dataset.id;
+      tag(b);
+    };
+    a.klick(e);
+    a.T.ACT.day = tag;
+    assert.deepEqual([...ansicht(a), gewaehlt], ['kalender', 'tag', d, id]);
+    assert.equal(a.T.ui.back, mode, 'zurück geht es in dieselbe Ansicht');
+  }
+});
+
 test('Analyse: vier Bereiche, Diagramme gezeichnet, Farbtafel zeigt das gewählte Paar', async () => {
   const a = await welt().oeffne();
   a.T.go({ view: 'analyse' });

@@ -332,7 +332,12 @@
     export: () => T.exportAll()
   });
   document.addEventListener('click', e => {
-    const b = e.target.closest('[data-a]');
+    let b = e.target.closest('[data-a]');
+    if (!b) {
+      // Freie Fläche eines Tages im Kalender: zählt wie der Knopf mit dem Datum
+      const z = e.target.closest('[data-drop]');
+      b = z && z.querySelector('[data-a="day"]');
+    }
     if (!b || b.disabled || !ACT[b.dataset.a]) return;
     e.preventDefault();
     ACT[b.dataset.a](b);
