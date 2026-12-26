@@ -91,6 +91,7 @@
       return `<div class="empty"><h2>Noch kein Krafttraining in diesem Zeitraum</h2><p style="margin-top:8px">Starte ein Training unter „Kraft“ oder trag ein altes nach. Danach stehen hier Gewichte, Sätze und Bestwerte.</p><div class="row" style="margin-top:16px"><button type="button" class="btn" data-a="go" data-v="kraft">${T.ic('gym', 's')}Zum Krafttraining</button></div></div>`;
     const namen = K.namen(T.gymPlans()),
       reihen = K.reihen(K.verlauf(A, namen)),
+      ohne = A.some(a => a.leicht) ? ' Bewusst leichte Trainings sind nicht dabei.' : '',
       gewaehlt = reihen.find(r => r.n === T.ui.ex) || reihen.find(r => r.l.length > 3 && K.uebung(r.l[0].n).schwer === 3) || reihen[0],
       S = schnitt(T.gymActs(), A[0].date, heute),
       inW = T.gymActs().filter(a => a.date >= S.von && a.date <= S.bis),
@@ -149,7 +150,7 @@
           .join(
             ''
           )}</ul>${M.fremd ? `<p class="muted sm" style="margin-top:8px">${viele(M.fremd, 'Satz gehört', 'Sätze gehören')} zu Übungen, deren Muskeln die App nicht kennt.</p>` : ''}</figure>
-      <figure class="fig wide"><h3>Alle Übungen</h3><p class="muted sm">Bester Satz am Anfang und am Ende des Zeitraums. Rechts die Entwicklung vom Schnitt der ersten zu dem der letzten Trainings (je höchstens drei): bei Gewichten das geschätzte Maximum, sonst Wiederholungen oder Zusatzgewicht. Tippe auf eine Übung, dann steht ihr Verlauf oben.</p>
+      <figure class="fig wide"><h3>Alle Übungen</h3><p class="muted sm">Bester Satz am Anfang und am Ende des Zeitraums. Rechts die Entwicklung vom Schnitt der ersten zu dem der letzten Trainings (je höchstens drei): bei Gewichten das geschätzte Maximum, sonst Wiederholungen oder Zusatzgewicht.${ohne} Tippe auf eine Übung, dann steht ihr Verlauf oben.</p>
         <ul class="ueb wahl breit">${reihen
           .map(r => {
             const m = K.mass(r.l),

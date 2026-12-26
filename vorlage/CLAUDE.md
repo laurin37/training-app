@@ -76,7 +76,8 @@ Ein Trainingsplan ist eine Datei in `gym/`, zum Beispiel `gym/zweier-split.json`
 - **Gewichte rechnet die App aus dem Verlauf:** erst mehr Wiederholungen bis zur oberen Grenze, dann `st` mehr. Soll etwas anderes gelten, setz `kg` und dazu `ab` mit dem heutigen Tag. Nach dem nächsten Training zählt wieder der Verlauf
 - **Übungen heißen so wie in seinem Verlauf**, sonst fangen sie von vorn an. Bekommt eine einen neuen Namen, gehört der alte in `alt: ["Bench Press"]`. Ein anderes Gerät oder ein anderer Griff ist eine andere Übung
 - `aus`: was er in der App übersprungen hat, `[[Zeit, id]]`. Stehen lassen
-- **Im Kalender** heißt eine Krafteinheit wie das Training: `plan/<datum>-gym.json` mit `title` „Oberkörper 1“, Zusätze wie „Oberkörper 1, leicht“ gehen auch, dazu `type` und `dur`. Dann zeigt die App dort die Übungen, und das Training startet von diesem Tag aus. Ohne Kalender geht es einfach der Reihe nach weiter
+- **Im Kalender** heißt eine Krafteinheit wie das Training: `plan/<datum>-gym.json` mit `title` „Oberkörper 1“, dazu `type` und `dur`. Dann zeigt die App dort die Übungen, und das Training startet von diesem Tag aus. Ohne Kalender geht es einfach der Reihe nach weiter
+- **Entlastung:** Steht im Titel zusätzlich „leicht“ („Oberkörper 1, leicht“), macht die App es leichter: je Übung ein Satz und gut 10 % Gewicht weniger. Er kann ein Training auch selbst leicht starten. Solche Einheiten haben `leicht: 1`, zählen nicht für Vorschlag und Entwicklung, und danach geht es vom letzten normalen aus weiter
 
 Er ändert Pläne auch selbst in der App, deshalb vorher `git pull` und nur die Stellen anfassen, um die es geht. Danach prüfen und hochladen wie oben.
 
@@ -85,7 +86,7 @@ Er ändert Pläne auch selbst in der App, deshalb vorher `git pull` und nur die 
 - `config/main.json`: Gewicht, HFmax, CP, W′, `ftpHist` `[{from, in, out}]`, Zonen, Prognose, `regeln`, `icu` (welche Sportarten übertragen werden)
 - `block/`: Ziel und Wochen `[{from, h, t}]`, nach Abschluss `sum` (Rückblick)
 - `day/<datum>.json`: Tages-Check: `legs` 1–5, `sleep` h, `stomach` 0–3, `gh` g KH/h, `felt` (−1 leichter, 0 wie geplant, 1 schwerer), `note`
-- `act/`: fertige Einheiten. `iv` = Belastungsblöcke `[Start s, Dauer s, W, Puls, Kadenz, Kadenz Anfang, Kadenz Ende, kJ davor]`; Kraft: `ex` `[[Übung, Sätze, kg, Wdh., geschätztes Maximum]]`, `k` = Sätze als Text, ohne Aufwärmsätze, `rir` = Reserve je Satz („–“ ohne Angabe), `gp` und `gt` = Plan und Training, zu dem es gehört, `txt` = seine Notiz
+- `act/`: fertige Einheiten. `iv` = Belastungsblöcke `[Start s, Dauer s, W, Puls, Kadenz, Kadenz Anfang, Kadenz Ende, kJ davor]`; Kraft: `ex` `[[Übung, Sätze, kg, Wdh., geschätztes Maximum]]`, `k` = Sätze als Text, ohne Aufwärmsätze, `rir` = Reserve je Satz („–“ ohne Angabe), `gp` und `gt` = Plan und Training, zu dem es gehört, `leicht` = bewusst leichter, `txt` = seine Notiz
 - `gym/`: Trainingspläne für Kraft, siehe oben
 - Puls in `act/`: `hrOk` = gültige Abschnitte `[[von s, bis s]]`, `hrBy: 1` = von ihm selbst geprüft. Alle Pulswerte kommen nur aus `hrOk`. **Geprüfte Abschnitte nie ändern**
 - `trace/`: Verlauf zum Diagramm, `h` = ungefilterter Puls alle 5 Sekunden

@@ -37,6 +37,7 @@
   // Kurzform für den Kalender: „OK 1“
   K.kurz = n =>
     String(n)
+      .split(',')[0]
       .replace(/oberkörper/i, 'OK')
       .replace(/unterkörper/i, 'UK')
       .replace(/ganzkörper/i, 'GK')
@@ -232,6 +233,15 @@
   K.vonTraining = (a, t) => !!t && ((!!a.gt && a.gt === t.id && a.gp === t.plan) || K.key(a.name) === K.key(t.name));
   // Gehört die geplante Einheit im Kalender zu diesem Training? Der Name genügt, auch mit Zusatz: „Oberkörper 1, leicht“
   K.passt = (p, t) => p.sport === 'gym' && (p.gt ? p.gt === t.id : ` ${K.key(p.title)} `.includes(` ${K.key(t.name)} `));
+  // Bewusst leichter, etwa in der Entlastungswoche. Geplant ist es so, wenn das neben dem Namen im Titel steht
+  K.sollLeicht = (p, t) => /\b(leicht|locker|entlast|deload)/.test(K.key(p.title).replace(K.key(t.name), ''));
+  // Dasselbe Training mit einem Satz weniger je Übung. Leichtere Gewichte dafür nimmt K.vorschlag
+  K.leicht = t => ({ ...t, leicht: 1, ex: t.ex.map(e => ({ ...e, s: Math.max(1, e.s - 1) })) });
+  // Ein Verlauf ohne die leichten Trainings: An ihnen misst sich nichts. Gibt es nur solche, dann eben die
+  const normale = l => {
+    const o = l.filter(x => !x.a.leicht);
+    return o.length ? o : l;
+  };
 
   /* ---------- Welches Training ist dran? ---------- */
   const offen = p => p.status !== 'skipped' && p.status !== 'done';
@@ -280,7 +290,15 @@
   K.rm = (kg, r) => kg * (1 + r / 30); // geschätztes Maximum für eine Wiederholung nach Epley
   // Um wie viel es zuletzt schwerer wurde: der häufigste Abstand zwischen den Gewichten, sonst ein üblicher Schritt
   K.schritt = (n, l = []) => {
-    const g = [...new Set(l.slice(-30).map(x => Math.max(...x.s.map(y => y[0]))))].filter(x => x > 0).sort((a, b) => a - b),
+    const g = [
+        ...new Set(
+          normale(l)
+            .slice(-30)
+            .map(x => Math.max(...x.s.map(y => y[0])))
+        )
+      ]
+        .filter(x => x > 0)
+        .sort((a, b) => a - b),
       z = new Map();
     g.slice(1).forEach((x, i) => {
       const d = rund(x - g[i]);
@@ -289,9 +307,8 @@
     const [h] = [...z].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
     return h ? h[0] : K.uebung(n).schwer === 3 && K.unten(n) ? 5 : K.uebung(n).schwer === 1 ? 1 : 2.5;
   };
-  // e Übung im Plan, l ihr Verlauf, t das Training. Liefert s [[kg, Wdh.]], den Grund als Text und art: mehr, wdh, weniger, start, neu.
-  // Zuerst wachsen die Wiederholungen bis zur oberen Grenze, dann das Gewicht. x ist die Einheit, auf die sich der Vorschlag bezieht
-  K.vorschlag = function (e, l, t, heute) {
+  // Zuerst wachsen die Wiederholungen bis zur oberen Grenze, dann das Gewicht. wochen: so lange ist die Übung her
+  const steigern = function (e, l, t, heute, wochen) {
     const [von, bis] = e.w,
       je = f => Array.from({ length: e.s }, (_, i) => f(i)),
       hier = l.filter(x => K.vonTraining(x.a, t)), // gleiche Übung in einem anderen Training ist oft anders schwer
@@ -315,7 +332,6 @@
       ohne = s.every(q => !q[0]),
       alle = s.length >= e.s,
       stufe = q => Math.max(0, rund(Math.round(q / st) * st)),
-      wochen = Math.round(D.diff(x.d, heute) / 7),
       mitte = median(s.map(q => q[1]));
     if (wochen > 4)
       return {
@@ -376,6 +392,24 @@
       t: plus ? `${eins > 1 ? '5 Sekunden' : 'Eine Wiederholung'} mehr als letztes Mal.` : `Diesmal alle ${e.s} Sätze mit ${bis}.`
     };
   };
+  // e Übung im Plan, l ihr Verlauf, t das Training. Liefert s [[kg, Wdh.]], t den Grund als Text, x die Einheit, auf die sich der
+  // Vorschlag bezieht, und art: mehr, wdh, weniger, start, neu, leicht
+  K.vorschlag = function (e, l, t, heute) {
+    const v = steigern(e, normale(l), t, heute, l.length ? Math.round(D.diff(l[l.length - 1].d, heute) / 7) : 0);
+    if (!t || !t.leicht || v.art === 'neu' || v.art === 'weniger') return v;
+    const st = e.st || K.schritt(e.n, l),
+      eins = K.zeit(e.n) ? 5 : 1,
+      hilfe = K.hilfe(e.n),
+      // Gut 10 % weniger, bei Übungen mit Unterstützung so viel mehr Hilfe
+      sacht = kg =>
+        rund(hilfe ? Math.ceil((kg * 1.1) / st - 1e-9) * st : Math.max(Math.min(kg, st), Math.floor((kg * 0.9) / st + 1e-9) * st));
+    return {
+      ...v,
+      art: 'leicht',
+      s: v.s.map(([kg, r]) => [kg && sacht(kg), Math.min(e.w[0], kg ? r : Math.max(eins, Math.round((r * 0.7) / eins) * eins))]),
+      t: `Leicht: ${v.s[0][0] ? (hilfe ? 'mehr Hilfe' : 'weniger Gewicht') : K.zeit(e.n) ? 'kürzer' : 'weniger Wiederholungen'} als sonst.`
+    };
+  };
 
   /* ---------- Bestwerte ---------- */
   // Bester Satz: höchstes geschätztes Maximum, ohne Gewicht die meisten Wiederholungen
@@ -424,9 +458,10 @@
       .sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0));
 
   /* ---------- Rückblick ---------- */
-  // Tippfehler weglassen: ein einzelnes Mal, mehr als 2,5-mal so schwer wie jedes der beiden Male davor und danach
-  K.sauber = l => {
-    const kg = l.map(x => Math.max(...x.s.map(y => y[0])));
+  // Leichte Trainings und Tippfehler weglassen: ein einzelnes Mal, mehr als 2,5-mal so schwer wie jedes der beiden Male davor und danach
+  K.sauber = alle => {
+    const l = normale(alle),
+      kg = l.map(x => Math.max(...x.s.map(y => y[0])));
     return l.filter((x, i) => {
       const nah = [...kg.slice(Math.max(0, i - 2), i), ...kg.slice(i + 1, i + 3)].filter(y => y > 0);
       return i === l.length - 1 || nah.length < 2 || kg[i] <= 2.5 * Math.max(...nah);
@@ -544,6 +579,7 @@
   K.beginne = ({ id, t, v, heute, ms, p }) => ({
     ...{ id, d: heute, t0: ms, name: t ? t.name : (p && p.title) || 'Krafttraining', art: (t || p || {}).type || 'kraft' },
     ...(t ? { gp: t.plan, gt: t.id } : {}),
+    ...(t && t.leicht ? { leicht: 1 } : {}),
     ...(p ? { p: p.id } : {}),
     ex: t ? t.ex.map(e => K.laufend(e, v.get(K.key(e.n)) || [], t, heute)) : []
   });
@@ -574,6 +610,7 @@
           art: L.art
         },
         ...(L.gt ? { gp: L.gp, gt: L.gt } : {}),
+        ...(L.leicht ? { leicht: 1 } : {}),
         ...(txt ? { txt } : {})
       },
       [...m].flatMap(([n, l]) => l.map(x => ({ exercise_name: n, weight: x.kg || 0, reps: x.r })))
@@ -687,7 +724,7 @@
   // Das erste ist das, das am frühesten in der Woche lag, danach folgt immer das, das bisher am häufigsten danach kam.
   // n: wie oft es in der Zeit vorkam
   K.ausVerlauf = acts => {
-    const alle = acts.filter(a => a.sport === 'gym' && Array.isArray(a.ex) && a.ex.length),
+    const alle = acts.filter(a => a.sport === 'gym' && Array.isArray(a.ex) && a.ex.length && !a.leicht),
       ende = alle.length && alle[alle.length - 1].date,
       l = alle.filter(a => a.date > D.add(ende, -84)),
       m = new Map();

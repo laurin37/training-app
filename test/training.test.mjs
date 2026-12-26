@@ -94,6 +94,56 @@ test('Ganzes Training: Aufwärmen, neues Gewicht, Reserve, Speichern, Kalender, 
   assert.equal(saetze(a, 0)[3], '87.5×8 ✓', 'das Training läuft weiter');
 });
 
+test('Leicht trainieren: weniger Sätze und Gewicht, der Plan bleibt, und danach geht es normal weiter', async () => {
+  const w = welt(),
+    a = await w.oeffne(),
+    heute = () => {
+      a.T.go({ view: 'kraft' });
+      return a.text('.tag li');
+    };
+  assert.match(heute(), /^Kniebeuge\s?3 × 6–8\s?Heute 85 kg\./);
+  a.klick('.tag [data-leicht="1"]');
+  assert.match(a.text('.trk'), /^Unterkörper 1\s?leicht · 0:00 · 0 von 10\s?Beenden/);
+  assert.match(a.text('.ueb-auf'), /Kniebeuge\s?2 × 6–8.*Leicht: weniger Gewicht als sonst\./);
+  assert.deepEqual(saetze(a, 0), ['A 30×8', 'A 45×5', 'A 60×3', '75×6', '75×6']);
+  haken(a, 0, 3);
+  // Auch eine getauschte Übung wird leichter
+  a.klick('[data-a="tauf"][data-d="1"]');
+  a.klick('[data-a="tmehr"][data-d="1"]');
+  a.klick('#dlg [data-a="ttausch"]');
+  a.klick('#dlg [data-id="Kreuzheben"]');
+  assert.deepEqual(saetze(a, 1), ['A 45×8', 'A 70×4', '90×4', '90×4']);
+  a.klick('[data-a="tende"]');
+  assert.match(a.text('#dlg'), /Sätze1\s?letztes Mal 15/);
+  assert.equal(a.$('#te-plan'), null, 'ein leichtes Training ändert den Plan nicht');
+  a.klick('#f-tende .pri');
+  assert.match(a.text('.unit.gym'), /Unterkörper · leicht · verschoben vom/);
+  await a.fertig();
+  assert.deepEqual([neu(w).leicht, neu(w).k], [1, ['75×6']]);
+  // Beim nächsten Mal zählt wieder das letzte normale
+  a.T.fakeToday = '2027-03-17';
+  a.T.refresh();
+  assert.equal(a.T.gymHeute(...(([t]) => [t.ex[0], t])(a.T.gymAktiv().tage.filter(t => t.id === 'uk1'))).s[0][0], 85);
+});
+
+test('Im Kalender leicht geplant: Es startet leicht, auf Wunsch doch normal', async () => {
+  const w = welt();
+  w.lege(KAL, { ...w.lies(KAL), title: 'Unterkörper 1, leicht' });
+  const a = await w.oeffne();
+  a.T.go({ view: 'kraft' });
+  assert.match(a.text('.tag'), /5 Übungen · 10 Sätze.*leicht geplant am Fr 12\.3\..*Kniebeuge\s?2 × 6–8\s?Heute 75 kg/);
+  a.klick('.tag [data-a="gstart"]');
+  assert.equal(a.T.laeuft().leicht, 1);
+  a.klick('[data-a="tende"]');
+  a.klick('[data-a="tweg"]');
+  assert.match(a.text('.tag .row'), /Training starten\s?Normal starten/);
+  a.klick('.tag [data-leicht="0"]');
+  assert.deepEqual([a.T.laeuft().leicht, a.T.laeuft().p, saetze(a, 0)[3]], [undefined, KAL.slice(5), '85×8']);
+  haken(a, 0, 3);
+  await beende(a);
+  assert.match(a.text('.unit.gym'), /^Unterkörper 1, leicht\s?Unterkörper · verschoben vom Fr 12\.3\. · \d\d:\d\d Uhr\s?erledigt/);
+});
+
 test('Pausentimer: läuft je Übung, lässt sich verstellen, piept am Ende und zählt danach weiter', async () => {
   const a = await starte(welt()),
     rest = () => a.text('#laeuft [data-rest]');

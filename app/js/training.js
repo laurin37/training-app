@@ -263,7 +263,7 @@
     const l = L.ex.flatMap(arbeit),
       n = l.filter(x => x.ok).length,
       fertig = l.length > 0 && n === l.length;
-    el.innerHTML = `<div class="tr gym"><header class="trk"><button type="button" class="ib" data-a="go" data-v="kraft" aria-label="Zurück. Das Training läuft weiter">${ic('left')}</button><div><h1>${esc(L.name)}</h1><p class="muted sm num"><span data-uhr></span> · ${n} von ${l.length} Sätzen</p></div><button type="button" class="btn${fertig ? ' pri' : ''}" data-a="tende">Beenden</button><div class="fortschritt" role="progressbar" aria-label="Fortschritt" aria-valuemin="0" aria-valuemax="${l.length}" aria-valuenow="${n}"><i style="width:${l.length ? (n / l.length) * 100 : 0}%"></i></div></header>
+    el.innerHTML = `<div class="tr gym"><header class="trk"><button type="button" class="ib" data-a="go" data-v="kraft" aria-label="Zurück. Das Training läuft weiter">${ic('left')}</button><div><h1>${esc(L.name)}</h1><p class="muted sm num">${L.leicht ? 'leicht · ' : ''}<span data-uhr></span> · ${n} von ${l.length}${L.leicht ? '' : ' Sätzen'}</p></div><button type="button" class="btn${fertig ? ' pri' : ''}" data-a="tende">Beenden</button><div class="fortschritt" role="progressbar" aria-label="Fortschritt" aria-valuemin="0" aria-valuemax="${l.length}" aria-valuenow="${n}"><i style="width:${l.length ? (n / l.length) * 100 : 0}%"></i></div></header>
     <div class="tri"><div class="row trs"><div id="wach">${WACH()}</div><button type="button" class="btn q" data-a="tton" aria-pressed="${ton}">${ic(ton ? 'ton' : 'stumm', 's')}${ton ? 'Ton an' : 'Ton aus'}</button></div>
     ${L.ex.map(karte).join('') || '<p class="muted">Noch keine Übung. Such dir die erste aus.</p>'}
     <div class="row"><button type="button" class="btn${L.ex.length ? ' q' : ' pri'}" data-a="ttausch">${ic('plus', 's')}Übung</button></div>
@@ -279,12 +279,13 @@
   const weiter = ab => [...L.ex.keys()].map(i => (ab + 1 + i) % L.ex.length).find(i => offen(L.ex[i])) ?? -1;
 
   /* ---------- Beginnen und beenden ---------- */
-  // t: Training des Plans, sonst ein freies. p: Einheit im Kalender, zu der es gehört
-  const starten = function (t, p) {
-    const heute = D.today();
+  // t: Training des Plans, sonst ein freies zur Einheit x im Kalender. leicht: ja oder nein, sonst wie im Kalender
+  const starten = function (t, x, leicht) {
+    const heute = D.today(),
+      p = t ? K.imKalender(t, T.gymKal(), heute) : x;
     L = K.beginne({
-      ...{ id: `ich-${heute}-${Math.random().toString(36).slice(2, 7)}`, t, v: T.gymVerlauf(), heute, ms: Date.now() },
-      p: t ? K.imKalender(t, T.gymKal(), heute) : p
+      ...{ id: `ich-${heute}-${Math.random().toString(36).slice(2, 7)}`, v: T.gymVerlauf(), heute, ms: Date.now(), p },
+      t: t && (leicht ?? (p && K.sollLeicht(p, t))) ? K.leicht(t) : t
     });
     L.auf = 0;
     beruehrt = Date.now();
@@ -320,11 +321,11 @@
     }
     const rest = L.ex.flatMap(arbeit).filter(x => !x.ok).length,
       vorher = T.gymActs()
-        .filter(x => x.id !== L.id && (L.gt ? K.vonTraining(x, { id: L.gt, plan: L.gp, name: L.name }) : false))
+        .filter(x => x.id !== L.id && !x.leicht && L.gt && K.vonTraining(x, { id: L.gt, plan: L.gp, name: L.name }))
         .pop(),
       best = L.ex.map(e => [e.n, bestwert(e)]).filter(x => x[1]),
       plan = imPlan(S.gym.get(L.gp)),
-      anders = plan ? K.anders(plan.ex, L).t : [];
+      anders = plan && !L.leicht ? K.anders(plan.ex, L).t : [];
     T.dlg(
       'Training beenden',
       `<form class="form" id="f-tende" data-sek="${sek}"><dl class="kpi"><div><dt>Dauer</dt><dd>${T.hm(sek)}</dd></div><div><dt>Sätze</dt><dd>${nf(a.sets)}${vorher && vorher.sets ? `<small>letztes Mal ${nf(vorher.sets)}</small>` : ''}</dd></div><div><dt>Volumen</dt><dd>${nf(a.vol)} kg${vorher && vorher.vol ? `<small>letztes Mal ${nf(vorher.vol)} kg</small>` : ''}</dd></div></dl>
@@ -384,7 +385,7 @@
         l.length
           ? `<div><h3>Die letzten Male</h3>${T.table(
               ['Tag', 'Sätze'],
-              l.map(x => [D.day(x.d), K.saetze(x.s, e.n)])
+              l.map(x => [D.day(x.d) + (x.a.leicht ? ', leicht' : ''), K.saetze(x.s, e.n)])
             )}</div>`
           : ''
       }`
@@ -421,13 +422,13 @@
   const nimm = function (d, name) {
     const alt = L.ex[d],
       gleich = x => K.key(x.n) === K.key(name),
-      plan = T.gymPlans()
-        .flatMap(p => p.tage)
+      plan = [T.gymAktiv(), ...T.gymPlans()]
+        .flatMap(p => (p ? p.tage : []))
         .flatMap(t => t.ex)
         .find(gleich),
       l = T.gymVerlauf().get(K.key(name)) || [],
       muster = plan || K.ex(l.length ? K.wieZuletzt(l) : { n: name, w: alt && alt.w }),
-      e = K.laufend({ ...muster, n: plan ? plan.n : name, s: alt ? arbeit(alt).filter(x => !x.ok).length || 1 : muster.s }, l, null, L.d);
+      e = K.laufend({ ...muster, n: plan ? plan.n : name, s: alt ? arbeit(alt).filter(x => !x.ok).length || 1 : muster.s }, l, L, L.d);
     if (alt) {
       const bleibt = ersetze(+d, e);
       e.von = bleibt ? null : alt.von; // ohne einen Satz der alten steht die neue im Plan an deren Stelle
@@ -466,7 +467,7 @@
       const p = b.dataset.p && T.gymPlans().find(x => x.id === b.dataset.p),
         t = p && p.tage.find(x => x.id === b.dataset.t);
       if (b.dataset.p && !t) return T.toast('Dieses Training steht nicht mehr im Plan.');
-      starten(t, S.plan.get(b.dataset.id));
+      starten(t, S.plan.get(b.dataset.id), b.dataset.leicht && b.dataset.leicht === '1');
     },
     tauf: b => {
       L.auf = L.auf === +b.dataset.d ? -1 : +b.dataset.d;

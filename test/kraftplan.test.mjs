@@ -79,7 +79,7 @@ test('Monat: gemacht und geplant, blättern, ein Tag führt in den Kalender', as
   assert.deepEqual(tage('soll'), ['12UK 1', '15OK 2', '19UK 2', '22OK 1']);
   assert.match(a.text(), /3 Trainings in diesem Monat, 45 Sätze\. Im Schnitt 2,0 pro Woche in den letzten 11 Wochen\./);
   a.klick('[data-a="gmonat"][data-n="-1"]');
-  assert.match(a.text(), /Februar 2027.*8 Trainings in diesem Monat, 120 Sätze/);
+  assert.match(a.text(), /Februar 2027.*8 Trainings in diesem Monat, 110 Sätze/);
   a.klick('.kt.ja');
   assert.deepEqual([a.T.ui.view, a.T.ui.mode, a.T.ui.date], ['kalender', 'tag', '2027-02-01']);
 });
@@ -350,7 +350,7 @@ test('Heute geplant: Übersicht und Tagesansicht zeigen die Übungen und starten
   a.T.go({ view: 'kraft' });
   assert.equal(texte(a, '.tag summary .t')[0], 'Oberkörper 2als Nächstes', 'der Kalender geht vor');
   a.T.go({ view: 'kalender', mode: 'tag', date: HEUTE });
-  assert.match(a.text('.unit.gym'), /Sätze15.*Latzug\s?3 × 8–10\s?Heute 60 kg/);
+  assert.match(a.text('.unit.gym'), /Sätze10.*Latzug\s?2 × 8–10\s?Heute 52,5 kg/);
   a.klick('.unit.gym [data-a="gstart"]');
   a.klick('[data-a="tsatz"][data-d="0"][data-n="0"]');
   a.klick('[data-a="tende"]');
@@ -420,7 +420,7 @@ test('Rückblick: Übung wählen, antippen, Sätze je Muskel, Bestwerte', async 
   const a = await kraft(welt());
   a.klick('[data-a="gauswertung"]');
   assert.deepEqual([a.T.ui.view, a.T.ui.sport], ['fortschritt', 'gym']);
-  assert.match(a.text('.kpi'), /Trainings pro Woche2,0.*Geplant pro Woche2,0.*Sätze pro Woche30/);
+  assert.match(a.text('.kpi'), /Trainings pro Woche2,0.*Geplant pro Woche2,0.*Sätze pro Woche28/);
   const titel = () => a.$('.fig.wide h3').textContent;
   assert.match(titel(), /^Kreuzheben: zuletzt 95 kg × 6$/, 'zuerst eine schwere Übung');
   assert.ok(a.$('#c-ex svg'));
@@ -431,6 +431,9 @@ test('Rückblick: Übung wählen, antippen, Sätze je Muskel, Bestwerte', async 
   assert.match(a.text('.fig.wide'), /5 kg weniger Hilfe/);
   a.klick('[data-a="guebung"][data-n="Klimmzüge"]');
   assert.match(titel(), /^Klimmzüge: zuletzt 10 Wdh\.$/);
-  assert.match(a.text('.muskeln'), /Brust3,0.*Rumpf3,0/);
+  // Fünfmal gemacht, eins davon in der Entlastungswoche
+  assert.match(a.text('[data-n="Klimmzüge"]'), /4 Trainings$/);
+  assert.match(a.text(), /Bewusst leichte Trainings sind nicht dabei/);
+  assert.match(a.text('.muskeln'), /Brust2,8.*Rumpf2,8/);
   assert.match(a.text(), /Neueste Bestwerte.*Bankdrücken\s?62,5 kg × 8/);
 });

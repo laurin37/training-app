@@ -65,7 +65,7 @@ test('Texte: Gewichte mit so vielen Nachkommastellen wie nötig, gleiche Sätze 
   assert.equal(K.saetze([[0, 12], [0, 10]]), '12, 10 Wdh.'); // prettier-ignore
   assert.equal(K.saetze([[0, 45]], 'Unterarmstütz'), '45 s');
   assert.deepEqual([90, 120, 150].map(K.pause), ['1:30', '2:00', '2:30']);
-  assert.deepEqual(['Oberkörper 1', 'Unterkörper 2', 'Ganzkörper A', 'Drücken'].map(K.kurz), ['OK 1', 'UK 2', 'GK A', 'Drücke']);
+  assert.deepEqual(['Oberkörper 1', 'Unterkörper 2, leicht', 'Ganzkörper A', 'Drücken'].map(K.kurz), ['OK 1', 'UK 2', 'GK A', 'Drücke']);
 });
 
 /* ---------- Trainingsplan lesen ---------- */
@@ -171,6 +171,53 @@ test('Vorschlag: dieselbe Übung in einem anderen Training zählt nur, wenn es k
   assert.deepEqual(vorschlag({}, l).s[0], [72.5, 6]);
   assert.deepEqual(vorschlag({}, l.slice(1)).s[0], [52.5, 6]);
   assert.equal(vorschlag({}, [['2026-12-01', '70×8 70×8 70×8', 'A'], l[1]]).x.d, '2027-03-08', 'die eigene ist zu lange her');
+});
+test('Leichtes Training: ein Satz und gut 10 % Gewicht weniger, ohne Gewicht weniger Wiederholungen', () => {
+  const leicht = (ex, verlauf, name = 'Bankdrücken') => {
+    const t = K.leicht(plan([{ id: 't1', name: 'A', ex: [{ n: name, s: 3, w: [6, 8], ...ex }] }]).tage[0]),
+      v = K.verlauf(verlauf.map(s => einheit('2027-03-03', 'A', { [name]: s })));
+    return K.vorschlag(t.ex[0], v.get(K.key(name)) || [], t, HEUTE);
+  };
+  const v = leicht({}, ['60×8 60×8 60×8']);
+  assert.deepEqual([v.art, v.s, v.t, v.x.d], ['leicht', [[55, 6], [55, 6]], 'Leicht: weniger Gewicht als sonst.', '2027-03-03']); // prettier-ignore
+  assert.deepEqual(leicht({ st: 5 }, ['50×6 50×6 50×6'], 'Assisted Chin-Up').s, [[55, 6], [55, 6]]); // prettier-ignore
+  assert.equal(leicht({ st: 5 }, ['50×6 50×6 50×6'], 'Assisted Chin-Up').t, 'Leicht: mehr Hilfe als sonst.');
+  assert.deepEqual(leicht({}, ['0×10 0×9 0×8'], 'Klimmzüge').s, [[0, 6], [0, 6]]); // prettier-ignore
+  assert.deepEqual(leicht({ w: [40, 60] }, ['0×45 0×45 0×40'], 'Unterarmstütz').s, [[0, 35], [0, 30]]); // prettier-ignore
+  assert.deepEqual(leicht({ st: 2.5 }, ['2.5×8 2.5×8 2.5×8'], 'Seitheben').s, [[2.5, 6], [2.5, 6]], 'nie auf 0 kg'); // prettier-ignore
+  assert.deepEqual(leicht({ s: 1 }, []).s, [[null, 6]], 'ein Satz bleibt immer, zum ersten Mal ohne Gewicht');
+});
+test('Nach einem leichten Training geht es vom letzten normalen aus weiter', () => {
+  const l = (d, ...mehr) => [[d, '60×8 60×8 60×8'], ...mehr, ['2027-03-03', '55×6 55×6', 'A', { leicht: 1 }]];
+  const v = vorschlag({}, l('2027-02-24'));
+  assert.deepEqual([v.s, v.x.d], [[[62.5, 6], [62.5, 6], [62.5, 6]], '2027-02-24']); // prettier-ignore
+  assert.equal(vorschlag({}, l('2027-01-27')).art, 'mehr', 'keine lange Pause: Leicht trainiert ist auch trainiert');
+  assert.equal(vorschlag({}, l('2027-01-27').slice(1)).x.d, '2027-03-03', 'gibt es nur leichte, dann die');
+  const V = K.verlauf(
+    [40, 42.5, 45, 47.5, 40].map((kg, i) =>
+      einheit(D.add('2027-02-03', 7 * i), 'A', { Bankdrücken: `${kg}×8` }, i > 3 ? { leicht: 1 } : {})
+    )
+  );
+  const [r] = K.reihen(V);
+  assert.deepEqual([r.l.length, K.trend(r.l).t], [4, '+12 %'], 'im Rückblick fehlt es');
+  assert.equal(K.schritt('Bankdrücken', V.get('bankdrücken')), 2.5);
+  // In den ersten Plan aus den eigenen Trainings kommt es auch nicht
+  assert.deepEqual(
+    K.ausVerlauf([einheit('2027-02-24', 'A', { Dips: '0×8 0×8 0×8' }), einheit('2027-03-03', 'A', { Dips: '0×5 0×5' }, { leicht: 1 })])[0]
+      .ex[0],
+    { n: 'Dips', s: 3, w: [6, 8], p: 150 }
+  );
+});
+test('Leicht geplant ist ein Training, wenn es neben seinem Namen im Titel steht', () => {
+  const soll = (title, name) => K.sollLeicht({ title }, { name });
+  assert.deepEqual(
+    ['Oberkörper 1, leicht', 'Oberkörper 1 (Entlastung)', 'Deload: Oberkörper 1', 'Oberkörper 1', 'Vielleicht Oberkörper 1'].map(x =>
+      soll(x, 'Oberkörper 1')
+    ),
+    [true, true, true, false, false]
+  );
+  assert.equal(soll('Oberkörper leicht', 'Oberkörper leicht'), false, 'so heißt es immer');
+  assert.equal(soll('Oberkörper leicht, Entlastung', 'Oberkörper leicht'), true);
 });
 
 /* ---------- Reihenfolge ---------- */

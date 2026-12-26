@@ -66,11 +66,15 @@ const KRAFT = [
     ]
   ]
 ];
-// Sätze beim k-ten Mal: erst mehr Wiederholungen, dann mehr Gewicht
-const saetze = ([n, s, [von, bis], , kg, st], k) => {
+// Sätze beim k-ten Mal: erst mehr Wiederholungen, dann mehr Gewicht. In der Entlastungswoche ein Satz und eine Stufe weniger
+const saetze = ([n, s, [von, bis], , kg, st], k, leicht) => {
   const wdh = [von, von + 1, bis][k % 3],
-    last = kg + (K.hilfe(n) ? -1 : 1) * (kg ? st * Math.floor(k / 3) : 0);
-  return Array.from({ length: s }, (_, i) => ({ exercise_name: n, weight: last, reps: k % 3 === 2 || !i ? wdh : wdh - 1 }));
+    last = kg + (K.hilfe(n) ? -1 : 1) * (kg ? st * (Math.floor(k / 3) - leicht) : 0);
+  return Array.from({ length: s - leicht }, (_, i) => ({
+    exercise_name: n,
+    weight: last,
+    reps: leicht ? von : k % 3 === 2 || !i ? wdh : wdh - 1
+  }));
 };
 const NAME = { ga: 'Grundlage 1:15', lang: 'Lange Fahrt 2:30', sst: 'Sweet Spot 3 × 15 min', vo2: 'VO2max 5 × 4 min' };
 
@@ -167,19 +171,21 @@ export function beispiel({ dir = mkdtempSync(join(tmpdir(), 'training-')), t = h
     const art = { 1: 'vo2', 2: 'ga', 3: 'sst', 5: 'lang', 6: 'ga' }[D.dow(d)];
     if ([0, 4].includes(D.dow(d))) {
       const w = Math.floor(n / 7),
-        [gt, name, type, ex] = KRAFT[(w % 2 ? 0 : 2) + (D.dow(d) ? 1 : 0)];
-      o.schreib('plan', `${d}-gym`, { date: d, sport: 'gym', type, title: name, dur: 3300 });
+        [gt, name, type, ex] = KRAFT[(w % 2 ? 0 : 2) + (D.dow(d) ? 1 : 0)],
+        leicht = +(w % 4 === 3 && w < 11); // die laufende Woche bleibt normal
+      o.schreib('plan', `${d}-gym`, { date: d, sport: 'gym', type, title: name + (leicht ? ', leicht' : ''), dur: 3300 - 900 * leicht });
       if (d < t)
         o.schreib(
           'act',
           `g${n}`,
           T.actGym(
             {
-              ...{ date: d, start: '08:00', sport: 'gym', type: 'WeightTraining', name, sec: 3000 + ((n * 7) % 11) * 60, src: 'ich' },
-              ...{ art: type, gp: 'zweier-split', gt },
-              ...(gt === 'uk1' ? { rir: ['3 2 2', '–', '–', '–', '–'], txt: 'Tief genug, Knie ruhig' } : {})
+              ...{ date: d, start: '08:00', sport: 'gym', type: 'WeightTraining', name, src: 'ich' },
+              ...{ sec: 3000 - 900 * leicht + ((n * 7) % 11) * 60, art: type, gp: 'zweier-split', gt },
+              ...(leicht ? { leicht } : {}),
+              ...(gt === 'uk1' ? { rir: [leicht ? '4 4' : '3 2 2', '–', '–', '–', '–'], txt: 'Tief genug, Knie ruhig' } : {})
             },
-            ex.flatMap((e, i) => saetze(e, (w >> 1) + (i % 3)))
+            ex.flatMap((e, i) => saetze(e, (w >> 1) + (i % 3), leicht))
           )
         );
     }

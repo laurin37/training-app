@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { D, Ordner, T, heute } from '../scripts/lib/daten.mjs';
+import { D, Ordner, T } from '../scripts/lib/daten.mjs';
 import { pruefen } from '../scripts/pruefen.mjs';
 import { beispiel } from './beispiel.mjs';
 
@@ -209,8 +209,8 @@ test('Einheit ohne Tag fällt auf', () => {
   assert.match(pruefen(dir, T0).fehler.join(), /date fehlt oder ist kein echter Tag/);
 });
 
-const befunde = dir => {
-  const t = execFileSync('node', ['scripts/befunde.mjs', dir], { cwd: join(import.meta.dirname, '..') }).toString();
+const befunde = (dir, ...mehr) => {
+  const t = execFileSync('node', ['scripts/befunde.mjs', dir, ...mehr], { cwd: join(import.meta.dirname, '..') }).toString();
   assert.ok(!/undefined|NaN|null|Infinity/.test(t), t.match(/.*(undefined|NaN|null|Infinity).*/));
   return t;
 };
@@ -220,15 +220,15 @@ test('Befunde als Text', () => {
     assert.ok(t.includes(x), x);
 });
 test('Befunde zum Krafttraining: Plan mit Vorschlägen, Umfang, Übersprungenes, und ohne Plan die Übungen', () => {
-  const t = heute(),
-    dir = beispiel(),
+  const t = '2026-12-26', // ein Samstag, das letzte Training war gestern
+    dir = beispiel({ t }),
+    text = () => befunde(dir, '--tag', t),
     o = new Ordner(dir),
     plan = o.gym.get('zweier-split'),
-    l = o.acts().filter(a => a.sport === 'gym'),
-    a = l.findLast(x => x.gt === 'uk1');
+    l = o.acts().filter(a => a.sport === 'gym');
   o.schreib('gym', 'zweier-split', { ...plan, aus: [[D.add(t, -20) + 'T18:00:00', 'uk2']] });
   o.schreib('plan', 'x-gym', { date: D.add(t, -12), sport: 'gym', type: 'ok', title: 'Oberkörper 1', status: 'skipped', why: 'Erkältung' });
-  const mit = befunde(dir),
+  const mit = text(),
     zeile = x => mit.split('\n').find(z => z.startsWith(x)) || '';
   assert.match(mit, /Aktiv ist „Zweier-Split“ \(gym\/zweier-split\.json\) seit .+\. Als Nächstes (Ober|Unter)körper [12] \(/);
   assert.match(mit, /Letzte 6 Wochen: \d+ Trainings \([\d,]+ pro Woche, geplant [\d,]+\), [\d,]+ Arbeitssätze pro Woche: Oberkörper/);
@@ -240,17 +240,19 @@ test('Befunde zum Krafttraining: Plan mit Vorschlägen, Umfang, Übersprungenes,
   assert.match(mit, /### Unterkörper 1 \(uk1, zuletzt am /);
   assert.match(
     zeile('- Kniebeuge'),
-    /^- Kniebeuge 3 × 6–8, Pause 3:00, Ziel Reserve 2: zuletzt [\d,]+ kg × \d+, \d+, \d+, Reserve 3, 2, 2 \([\d.]+\)\. Vorschlag [\d,]+ kg × .+ Entwicklung: \+\d+ % \(6 Trainings\)$/
+    /^- Kniebeuge 3 × 6–8, Pause 3:00, Ziel Reserve 2: zuletzt 85 kg × 8, 8, 8, Reserve 3, 2, 2 \(25\.12\.\)\. Vorschlag 90 kg × .+ Entwicklung: \+\d+ % \(4 Trainings\)$/
   );
-  assert.ok(mit.includes('Kraftsätze pro Woche: 30 → 30 (unverändert; Messungen 12/12)'), zeile('- Kraftsätze'));
-  if (D.diff(a.date, t) < 14) assert.match(mit, /Unterkörper 1 \d+ min 15 Sätze „Tief genug, Knie ruhig“/);
+  assert.ok(mit.includes('Kraftsätze pro Woche: 28 → 28 (unverändert; Messungen 12/12)'), zeile('- Kraftsätze'));
+  assert.match(mit, /Unterkörper 1 \d+ min 15 Sätze „Tief genug, Knie ruhig“/);
+  // Entlastungswoche: steht dabei, verfälscht aber weder Vorschlag noch Entwicklung
+  assert.match(mit, /Bewusst leicht: 23\.11\. Oberkörper 1, 27\.11\. Unterkörper 1\. Sie zählen nicht für Vorschlag und Entwicklung/);
   // Ohne Trainingsplan stehen die Übungen da, wie sie eingetragen sind. Daraus lässt sich der erste Plan bauen
   rmSync(join(dir, 'gym'), { recursive: true });
-  const ohne = befunde(dir);
+  const ohne = text();
   assert.match(ohne, /Noch kein Trainingsplan in gym\/\./);
   assert.match(ohne, /### Übungen\n- .+: zuletzt /);
-  assert.match(ohne, /\n- Bankdrücken: zuletzt [\d,]+ kg × [\d, ]+ \([\d.]+\)\. Entwicklung: \+\d+ % \(6 Trainings\)\n/);
+  assert.match(ohne, /\n- Bankdrücken: zuletzt [\d,]+ kg × [\d, ]+ \([\d.]+\)\. Entwicklung: \+\d+ % \(4 Trainings\)\n/);
   // Ganz ohne Krafttraining fehlt der Abschnitt
   for (const x of l) o.loesch('act', x.id);
-  assert.doesNotMatch(befunde(dir), /## Krafttraining/);
+  assert.doesNotMatch(text(), /## Krafttraining/);
 });

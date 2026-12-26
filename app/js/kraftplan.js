@@ -29,10 +29,11 @@
       'Satz',
       'Sätze'
     )} · etwa\u00a0${T.hm(Math.round(K.dauer(t) / 300) * 300).replace(' ', '\u00a0')}`;
-  // Training des aktiven Plans, das zu einer geplanten Einheit gehört
+  // Training des aktiven Plans, das zu einer geplanten Einheit gehört, leichter, wenn es so geplant ist
   T.trainingZu = p => {
-    const a = p.sport === 'gym' && T.gymAktiv();
-    return (a && a.tage.find(t => K.passt(p, t))) || null;
+    const a = p.sport === 'gym' && T.gymAktiv(),
+      t = a && a.tage.find(x => K.passt(p, x));
+    return t ? (K.sollLeicht(p, t) ? K.leicht(t) : t) : null;
   };
   // Geplante Krafteinheit in Übersicht (kurz) und Tagesansicht. Starten geht für alles, was in dieser Woche liegt
   T.gymGeplant = (p, kurz) => {
@@ -68,18 +69,24 @@
       : `<button type="button" class="btn pri" data-a="gstart" ${t ? `data-p="${esc(t.plan)}" data-t="${esc(t.id)}"` : `data-id="${esc(p.id)}"`}>${ic('play', 's')}Training starten</button>`;
 
   /* ---------- Übersicht Kraft ---------- */
-  const karte = function (t, dran) {
+  const karte = function (training, dran) {
     const heute = D.today(),
       a = T.gymActs()
-        .filter(x => K.vonTraining(x, t))
+        .filter(x => K.vonTraining(x, training))
         .pop(),
-      p = K.imKalender(t, T.gymKal(), heute) || T.gymKal().find(x => x.date > heute && !x.status && K.passt(x, t)),
-      wann = [p && (p.date === heute ? 'heute geplant' : `geplant am ${D.day(p.date)}`), a && `zuletzt ${D.day(a.date)}`].filter(Boolean),
+      woche = K.imKalender(training, T.gymKal(), heute), // dazu gehört das Training, wenn es jetzt startet
+      p = woche || T.gymKal().find(x => x.date > heute && !x.status && K.passt(x, training)),
+      leicht = !!woche && K.sollLeicht(woche, training),
+      t = leicht ? K.leicht(training) : training,
+      geplant = p && `${K.sollLeicht(p, training) ? 'leicht ' : ''}geplant`,
+      wann = [p && (p.date === heute ? `heute ${geplant}` : `${geplant} am ${D.day(p.date)}`), a && `zuletzt ${D.day(a.date)}`].filter(
+        Boolean
+      ),
       warnung = t.ex.length ? T.clash({ id: p && p.id, sport: 'gym', type: t.type }, heute) : [];
     return `<details class="tag gym"${dran ? ' open' : ''}><summary><span class="tile">${ic('gym')}</span><span class="t">${esc(t.name)}${dran ? '<span class="dran">als Nächstes</span>' : ''}</span><span class="d">${T.umfang(t)}${wann.length ? '<br>' + esc(wann.join(', ').replace(/ (?=\d)/g, '\u00a0')) : ''}</span></summary>
     ${t.info ? `<p>${T.br(t.info)}</p>` : ''}${t.ex.length ? T.uebungen(t) : '<p class="muted">Noch keine Übung.</p>'}
     ${warnung.map(w => `<p class="cond">${ic('warn')}<span>${esc(w)}</span></p>`).join('')}
-    <div class="row">${t.ex.length ? T.startKnopf(t) : ''}${dran ? `<button type="button" class="btn q" data-a="gskip" data-p="${esc(t.plan)}" data-t="${esc(t.id)}">${ic('skip', 's')}Überspringen</button>` : ''}</div></details>`;
+    <div class="row">${t.ex.length ? T.startKnopf(t) : ''}${t.ex.length && !T.laeuft() ? `<button type="button" class="btn q" data-a="gstart" data-p="${esc(t.plan)}" data-t="${esc(t.id)}" data-leicht="${leicht ? 0 : 1}">${leicht ? 'Normal starten' : 'Leicht starten'}</button>` : ''}${dran ? `<button type="button" class="btn q" data-a="gskip" data-p="${esc(t.plan)}" data-t="${esc(t.id)}">${ic('skip', 's')}Überspringen</button>` : ''}</div></details>`;
   };
   const monat = function (f) {
     const heute = D.today(),
