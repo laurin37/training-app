@@ -1024,6 +1024,26 @@ svg text {
 .unit:first-of-type {
   margin-top: 0;
 }
+.unit h1 {
+  font-size: clamp(24px, 3.2vw, 34px);
+}
+.tagl {
+  max-width: 640px;
+}
+.zu {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+}
+.zu:hover {
+  text-decoration: underline;
+}
 .uh {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) auto;

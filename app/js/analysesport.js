@@ -212,7 +212,7 @@
               P.slice()
                 .reverse()
                 .map(x => [
-                  A.dayBtn(x.a.date),
+                  A.dayBtn(x.a),
                   viele(x.pause, 'Tag', 'Tage'),
                   x.km ? nf(x.km, 1) + ' km' : '–',
                   ['keine', 'ja', 'keine Angabe'][x.k]
@@ -277,7 +277,7 @@
               ['Tag', 'Strecke', 'Tempo pro 100 m'],
               P.slice()
                 .reverse()
-                .map(a => [A.dayBtn(a.date), nf(a.km * 1000) + ' m', T.ms(tempo(a))])
+                .map(a => [A.dayBtn(a), nf(a.km * 1000) + ' m', T.ms(tempo(a))])
             )
           }
         )

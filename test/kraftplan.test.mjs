@@ -364,7 +364,7 @@ test('Noch kein Plan und noch nie trainiert: Vorlage nehmen und loslegen', async
 });
 
 /* ---------- Übersicht, Kalender, Nachtragen ---------- */
-test('Heute geplant: Übersicht und Tagesansicht zeigen die Übungen und starten das Training', async () => {
+test('Heute geplant: Übersicht und Einheit zeigen die Übungen und starten das Training', async () => {
   const w = welt();
   w.lege('plan/2027-03-10-gym', { date: HEUTE, sport: 'gym', type: 'ok', title: 'Oberkörper 2, leicht', dur: 3300 });
   const a = await w.oeffne();
@@ -372,6 +372,8 @@ test('Heute geplant: Übersicht und Tagesansicht zeigen die Übungen und starten
   a.T.go({ view: 'kraft' });
   assert.equal(texte(a, '.tag summary .t')[0], 'Oberkörper 2als Nächstes', 'der Kalender geht vor');
   a.T.go({ view: 'kalender', mode: 'tag', date: HEUTE });
+  assert.equal(a.$('.unit'), null, 'der Tag zählt nur auf');
+  a.klick('.tagl .gym');
   assert.match(a.text('.unit.gym'), /Sätze10.*Latzug\s?2 × 8–10\s?Heute 52,5 kg/);
   a.klick('.unit.gym [data-a="gstart"]');
   a.klick('[data-a="tsatz"][data-d="0"][data-n="0"]');
@@ -404,6 +406,7 @@ test('Training aus dem Plan ohne Einheit im Kalender: Es gilt nicht als ungeplan
   w.weg('plan/2027-03-08-gym');
   const a = await w.oeffne();
   a.T.go({ view: 'kalender', mode: 'tag', date: '2027-03-08' });
+  a.klick('.tagl .gym');
   assert.match(a.text('.unit.gym'), /Oberkörper 1\s?Oberkörper · 08:00 Uhr/);
   assert.match(a.text('.unit.gym'), /Bankdrücken\s?62,5 kg × 8, 8, 8\s?Bestwert: höchstes geschätztes Maximum/);
   a.T.go({ view: 'kalender', mode: 'woche', date: '2027-03-08' });

@@ -24,8 +24,13 @@
   const read = () => {
     const h = decodeURIComponent(location.hash.slice(1)),
       m = h.match(/^tag-(\d{4}-\d\d-\d\d)$/),
-      plan = h.match(/^kraftplan-(.+)$/);
-    if (m) {
+      plan = h.match(/^kraftplan-(.+)$/),
+      einheit = h.match(/^einheit-(.+)$/);
+    T.ui.einheit = einheit && einheit[1];
+    if (einheit) {
+      T.ui.view = 'kalender';
+      T.ui.mode = 'tag';
+    } else if (m) {
       T.ui.view = 'kalender';
       T.ui.mode = 'tag';
       T.ui.date = m[1];
@@ -37,13 +42,20 @@
       if (h === 'kalender' && T.ui.mode === 'tag') T.ui.mode = T.ui.back || 'woche';
     }
   };
-  const write = () => {
-    const { view, mode, date, gp } = T.ui,
+  const write = ersetzen => {
+    const { view, mode, date, gp, einheit } = T.ui,
       h =
-        '#' + (view === 'kalender' && mode === 'tag' ? 'tag-' + date : view === 'kraftplan' ? 'kraftplan-' + encodeURIComponent(gp) : view);
+        '#' +
+        (view === 'kalender' && mode === 'tag'
+          ? einheit
+            ? 'einheit-' + encodeURIComponent(einheit)
+            : 'tag-' + date
+          : view === 'kraftplan'
+            ? 'kraftplan-' + encodeURIComponent(gp)
+            : view);
     if (location.hash !== h) {
       try {
-        history.pushState(null, '', h);
+        history[ersetzen ? 'replaceState' : 'pushState'](null, '', h);
       } catch (e) {
         /* Adresse bleibt stehen */
       }
@@ -63,6 +75,7 @@
     T.$('.brand').disabled = S.state === 'login'; // sonst wäre ein halb eingegebener Zugangsschlüssel weg
   };
   const go = (T.go = (o, keep) => {
+    if (o.view || o.mode || o.date) T.ui.einheit = null; // woandershin, außer o nennt eine
     Object.assign(T.ui, o);
     write();
     render(true);
@@ -85,7 +98,13 @@
   /* ---------- Zeichnen ---------- */
   const VIEW = {
     start: () => T.viewStart(main),
-    kalender: () => T.viewCal(main),
+    kalender: () => {
+      if (T.ui.einheit && !T.einheitVon(T.ui.einheit)) {
+        T.ui.einheit = null; // gelöscht: weiter mit ihrem Tag
+        write(true);
+      }
+      T.viewCal(main);
+    },
     kraft: () => T.viewKraft(main),
     kraftplan: () => T.viewKraftplan(main),
     training: () => T.viewTraining(main),
@@ -252,13 +271,10 @@
         mode: b.dataset.v === 'kalender' ? (T.ui.mode === 'tag' ? T.ui.back || 'woche' : T.ui.mode) : T.ui.mode,
         date: b.dataset.v === 'kalender' && T.ui.view === 'kalender' ? D.today() : T.ui.date
       }),
+    // Mit data-id öffnet sich die Einheit, sonst der Tag
     day: b => {
       if (T.ui.mode !== 'tag') T.ui.back = T.ui.mode;
-      go({ view: 'kalender', mode: 'tag', date: b.dataset.d, focus: b.dataset.id || null });
-      if (b.dataset.id) {
-        const u = T.$('#u-' + CSS.escape(b.dataset.id));
-        if (u && T.$$('.unit').length > 1 && u !== T.$('.unit')) u.scrollIntoView({ block: 'start' });
-      }
+      go({ view: 'kalender', mode: 'tag', date: b.dataset.d, einheit: b.dataset.id || null });
     },
     cal: b => {
       T.ui.back = b.dataset.m === 'tag' ? T.ui.mode : b.dataset.m;
@@ -400,6 +416,7 @@
     if (
       (e.key === 'ArrowLeft' || e.key === 'ArrowRight') &&
       T.ui.view === 'kalender' &&
+      !T.ui.einheit &&
       !e.altKey &&
       !e.ctrlKey &&
       !e.metaKey &&

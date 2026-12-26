@@ -100,6 +100,9 @@ test('Übersicht am Trainingstag: Einheit und ganzer Tages-Check in einem Block'
   assert.match(a.text('.heute'), /Heute.*Mittwoch, 10\. März.*Grundlage 1:15.*Nur mit frischen Beinen.*Verpflegung.*Tages-Check/);
   assert.deepEqual(gefragt(a), GANZ);
   assert.equal(a.$$('[data-check]').length, 1);
+  a.klick('.heute .zu');
+  assert.equal(a.T.ui.einheit, HEUTIG.slice(5));
+  a.T.go({ view: 'start' });
   a.klick('.heute [data-a="day"]');
   assert.deepEqual(ansicht(a), ['kalender', 'tag', HEUTE]);
 });
@@ -120,7 +123,7 @@ test('Übersicht ohne Einheit: kleiner Block, nur Beine und Schlaf, alles andere
 const LAUF = { date: HEUTE, start: '07:00', sport: 'run', type: 'Run', name: 'Lauf am Morgen', sec: 1800, km: 5.5, tss: 30 };
 for (const [name, plan, mehr, text, felder] of [
   ['Ruhetag', { type: 'ruhe', title: 'Ruhetag', struct: 'Spaziergang' }, {}, /Ruhetag: Spaziergang/, KURZ],
-  ['Ruhetag ohne Titel', { type: 'ruhe', title: undefined, struct: undefined }, {}, /DetailsRuhetag\s?Beine/, KURZ],
+  ['Ruhetag ohne Titel', { type: 'ruhe', title: undefined, struct: undefined }, {}, /Zum TagRuhetag\s?Beine/, KURZ],
   ['ausgefallene Einheit', { status: 'skipped' }, {}, /Fällt aus: Grundlage 1:15/, KURZ],
   ['nur eine Alltagsfahrt', null, { 'act/w1': { ...LAUF, sport: 'ride', cm: 1 } }, /Frei, nichts geplant\./, KURZ],
   ['Termin', null, { 'event/t1': { date: HEUTE, name: 'Radservice', kind: 'termin' } }, /Radservice/, KURZ],
@@ -186,6 +189,34 @@ test('Übersicht: Kennzahl führt zum Diagramm, die Woche zum Tag', async () => 
     assert.deepEqual([a.T.ui.view, a.T.ui.sport], ['fortschritt', sport]);
     assert.ok(a.$('#' + z), z);
   }
+});
+
+test('Tag und Einheit sind getrennt: der Tag zählt auf, die Einheit zeigt alles und führt zurück', async () => {
+  const w = welt(),
+    id = HEUTIG.slice(5);
+  w.lege('act/l1', LAUF);
+  const a = await w.oeffne();
+  a.T.go({ view: 'kalender', mode: 'monat', date: HEUTE });
+  a.klick(a.$$('.mc').find(z => z.dataset.drop === HEUTE));
+  assert.equal(a.$('.unit'), null);
+  assert.equal(a.$$('.tagl .ses').length, 2);
+  assert.equal(a.$$('[data-check]').length, 1);
+  a.klick('.tagl .run');
+  assert.equal(a.T.ui.einheit, 'l1');
+  assert.equal(a.$$('.unit').length, 1);
+  assert.equal(a.$('[data-check]'), null);
+  assert.match(a.text('.unit'), /^Lauf am Morgen/);
+  a.klick('.band [data-a="day"]');
+  assert.deepEqual([...ansicht(a), a.T.ui.einheit], ['kalender', 'tag', HEUTE, null]);
+  a.klick('.tagl .ride');
+  // Verschoben: dieselbe Einheit bleibt offen, zurück geht es zum neuen Tag
+  a.T.moveTo(id, '2027-03-11');
+  await a.fertig();
+  assert.equal(a.T.ui.einheit, id);
+  a.klick('.band [data-a="day"]');
+  assert.deepEqual(ansicht(a), ['kalender', 'tag', '2027-03-11']);
+  a.T.go({ view: 'kalender', mode: 'tag', einheit: 'gibt-es-nicht' });
+  assert.deepEqual([...ansicht(a), a.T.ui.einheit], ['kalender', 'tag', '2027-03-11', null]);
 });
 
 test('Kalender: ein Klick irgendwo auf den Tag öffnet ihn, die Einheit darin sich selbst', async () => {
@@ -741,11 +772,12 @@ test('Dort gelöschte Einheit mit geprüftem Puls: Hinweis am Tag, von Hand lös
   mkdirSync(join(w.dir, 'meta'));
   w.lege('meta/status', { verbunden: true, meldung: '', einheiten: {}, vermisst: { [id]: '2026-01-01T10:00Z' } });
   const a = await w.oeffne();
-  a.T.go({ view: 'kalender', mode: 'tag', date: o.date });
+  a.T.go({ view: 'kalender', mode: 'tag', einheit: id });
   assert.match(a.text(), new RegExp(`„${o.name}“ gibt es in Intervals\\.icu nicht mehr`));
   a.klick(`[data-a="logweg"][data-id="${id}"]`);
   await a.fertig();
   assert.equal(w.lies(p), null);
+  if (!a.$('.unit')) assert.deepEqual([...ansicht(a), a.T.ui.einheit], ['kalender', 'tag', o.date, null], 'weiter mit dem Tag');
   a.klick(a.$('#toast').querySelector('button'));
   await a.fertig();
   assert.deepEqual(w.lies(p), o);

@@ -82,7 +82,8 @@ const felder = s => {
 };
 
 /* ---------- Ansichten ---------- */
-const tag = (date, puls = null) => app.T.go({ view: 'kalender', mode: 'tag', date, puls }),
+const tag = date => app.T.go({ view: 'kalender', mode: 'tag', date }),
+  einheit = (id, puls = null) => app.T.go({ view: 'kalender', mode: 'tag', einheit: id, puls }),
   kalender = mode => app.T.go({ view: 'kalender', mode, date: HEUTE }),
   fortschritt = sport => app.T.go({ view: 'fortschritt', sport, range: 'all' });
 const ZEIGE = {
@@ -90,14 +91,15 @@ const ZEIGE = {
   woche: () => kalender('woche'),
   monat: () => kalender('monat'),
   heute: () => tag(HEUTE),
-  fahrt: () => tag(fahrt.date),
+  fahrt: () => einheit(fahrt.id),
   puls: async () => {
-    tag(fahrt.date, fahrt.id);
+    einheit(fahrt.id, fahrt.id);
     await warte(1); // der Verlauf lädt nach
   },
-  kraft: () => tag(kraft.date),
+  kraft: () => einheit(kraft.id),
+  krafttag: () => tag(kraft.date),
   lauf: () => tag('2027-03-08'),
-  geplant: () => tag(plan.date),
+  geplant: () => einheit(plan.id),
   ausgefallen: () => tag('2027-03-09'),
   alle: () => fortschritt('alle'),
   rad: () => fortschritt('ride'),
@@ -142,14 +144,14 @@ const GP = 'zweier-split',
     app.T.ACT.tweg();
     return gift;
   };
-const TAGE = ['heute', 'fahrt', 'kraft', 'lauf', 'geplant', 'ausgefallen'],
+const TAGE = ['heute', 'fahrt', 'kraft', 'krafttag', 'lauf', 'geplant', 'ausgefallen'],
   LAEUFT = ['laeuft', 'laeuftLeiste', 'laeuftMehr', 'laeuftTausch', 'laeuftEnde'],
   WO = {
     act: ['start', 'woche', 'monat', ...TAGE, 'puls', 'alle', 'rad', 'gym', 'laufen', 'schwimmen', 'eintrag', 'gemacht', 'trainings'],
     plan: ['start', 'woche', 'monat', ...TAGE, 'alle', 'rad', 'bearbeiten', 'eintrag', 'gemacht', 'verschieben', 'trainings', 'laeuftFrei'],
     gym: ['start', 'heute', 'kraft', 'gym', 'trainings', 'trainingsplan', 'planname', 'planTraining', 'planUebung', ...LAEUFT],
     config: ['start', 'geplant', 'alle', 'rad', 'daten'],
-    day: ['start', 'heute', 'fahrt', 'alle', 'rad'],
+    day: ['start', 'heute', 'krafttag', 'fahrt', 'alle', 'rad'],
     block: ['start', 'woche', 'monat', 'geplant'],
     event: ['start', 'woche', 'monat', 'alle', 'rad', 'laufen'],
     test: ['start', 'alle', 'rad', 'daten'],
