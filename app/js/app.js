@@ -47,6 +47,7 @@
           `<button type="button" data-a="go" data-v="${k}"${T.ui.view === k ? ' aria-current="page"' : ''}>${ic(i)}<span>${t}</span></button>`
       ).join('');
     }
+    T.$('.brand').disabled = S.state === 'login'; // sonst wäre ein halb eingegebener Zugangsschlüssel weg
   };
   const go = (T.go = (o, keep) => {
     Object.assign(T.ui, o);
@@ -405,7 +406,7 @@
   });
 
   /* ---------- Tageswechsel ---------- */
-  // „Tages-Check für heute“ gehört nach Mitternacht zu einem anderen Tag. Blieb die App über Nacht offen, wird er neu gezeichnet,
+  // Der Tages-Check der Übersicht gehört nach Mitternacht zu einem anderen Tag. Blieb die App über Nacht offen, wird er neu gezeichnet,
   // bevor eine Eingabe noch beim Vortag landet. Wer um Mitternacht gerade tippt, schreibt erst zu Ende.
   let day = D.today(),
     getippt = 0; // letzte getippte Eingabe im Tages-Check

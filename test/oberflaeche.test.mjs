@@ -104,6 +104,112 @@ test('Zahlen mit Komma oder Punkt, Unmögliches wird nicht gespeichert und erkl�
   }
 });
 
+/* ---------- Übersicht ---------- */
+const HEUTIG = `plan/${HEUTE}-ride`, // die Einheit, die in den Beispieldaten heute ansteht
+  GANZ = ['legs', 'sleep', 'gh', 'stomach', 'felt', 'note'],
+  KURZ = ['legs', 'sleep'],
+  gefragt = a => [...new Set(a.$$('.heute [data-k]').map(x => x.dataset.k))],
+  ansicht = a => [a.T.ui.view, a.T.ui.mode, a.T.ui.date];
+
+test('Symbol und Name oben links führen zur Übersicht, nur bei der Anmeldung nicht', async () => {
+  const a = await welt().oeffne();
+  for (const ziel of ['.brand img', '.brand span']) {
+    a.T.go({ view: 'kalender', mode: 'tag', date: '2027-03-08' });
+    assert.equal(a.$('.heute'), null);
+    a.klick(ziel);
+    assert.equal(a.T.ui.view, 'start', ziel);
+    assert.ok(a.$('.heute'), ziel);
+  }
+  assert.equal(a.$('.brand').disabled, false);
+  a.S.state = 'login';
+  a.T.go({});
+  assert.equal(a.$('.brand').disabled, true, 'sonst wäre ein halb eingegebener Zugangsschlüssel weg');
+});
+
+test('Übersicht am Trainingstag: Einheit und ganzer Tages-Check in einem Block', async () => {
+  const w = welt();
+  w.lege(HEUTIG, { ...w.lies(HEUTIG), cond: 'Nur mit frischen Beinen' });
+  const a = await w.oeffne();
+  assert.match(a.text('.heute'), /Heute.*Mittwoch, 10\. März.*Grundlage 1:15.*Nur mit frischen Beinen.*Verpflegung.*Tages-Check/);
+  assert.deepEqual(gefragt(a), GANZ);
+  assert.equal(a.$$('[data-check]').length, 1);
+  a.klick('.heute [data-a="day"]');
+  assert.deepEqual(ansicht(a), ['kalender', 'tag', HEUTE]);
+});
+
+test('Übersicht ohne Einheit: kleiner Block, nur Beine und Schlaf, alles andere im Check bleibt', async () => {
+  const w = welt();
+  w.weg(HEUTIG);
+  w.lege('day/' + HEUTE, { date: HEUTE, note: 'müde', gh: 60, felt: 0 });
+  const a = await w.oeffne();
+  assert.match(a.text('.heute'), /Frei, nichts geplant\./);
+  assert.deepEqual(gefragt(a), KURZ);
+  a.klick(`input[name="legs-${HEUTE}"][value="2"]`);
+  a.tippe('#sl-' + HEUTE, '7,5');
+  await a.fertig();
+  assert.deepEqual(ohneZeit(w.lies('day/' + HEUTE)), { date: HEUTE, note: 'müde', gh: 60, felt: 0, legs: 2, sleep: 7.5 });
+});
+
+const LAUF = { date: HEUTE, start: '07:00', sport: 'run', type: 'Run', name: 'Lauf am Morgen', sec: 1800, km: 5.5, tss: 30 };
+for (const [name, plan, mehr, text, felder] of [
+  ['Ruhetag', { type: 'ruhe', title: 'Ruhetag', struct: 'Spaziergang' }, {}, /Ruhetag: Spaziergang/, KURZ],
+  ['Ruhetag ohne Titel', { type: 'ruhe', title: undefined, struct: undefined }, {}, /DetailsRuhetag\s?Beine/, KURZ],
+  ['ausgefallene Einheit', { status: 'skipped' }, {}, /Fällt aus: Grundlage 1:15/, KURZ],
+  ['nur eine Alltagsfahrt', null, { 'act/w1': { ...LAUF, sport: 'ride', cm: 1 } }, /Frei, nichts geplant\./, KURZ],
+  ['Termin', null, { 'event/t1': { date: HEUTE, name: 'Radservice', kind: 'termin' } }, /Radservice/, KURZ],
+  ['Rennen', null, { 'event/r1': { date: HEUTE, name: 'Stadtrennen', prio: 'B' } }, /Stadtrennen/, GANZ],
+  ['ungeplante Einheit', null, { 'act/l1': LAUF }, /Lauf am Morgen\s?ungeplant · 30 min · 30 TSS · 5,5 km/, GANZ]
+])
+  test(`Übersicht, heute ${name}: ${felder === KURZ ? 'kurzer' : 'ganzer'} Tages-Check`, async () => {
+    const w = welt();
+    if (plan) w.lege(HEUTIG, { ...w.lies(HEUTIG), ...plan });
+    else w.weg(HEUTIG);
+    for (const [p, o] of Object.entries(mehr)) w.lege(p, o);
+    const a = await w.oeffne();
+    assert.match(a.text('.heute'), text);
+    assert.deepEqual(gefragt(a), felder);
+    assert.equal(a.$('.heute').classList.contains('klein'), felder === KURZ);
+  });
+
+test('Übersicht: die letzten drei und die nächsten drei Einheiten', async () => {
+  const w = welt(),
+    // „Wann: Titel“ je Karte, i = 0 Zuletzt, 1 Als Nächstes
+    karten = (a, i) =>
+      a
+        .$$('.paar > div')
+        [i].querySelectorAll('.ses')
+        .map(x => `${x.querySelector('.w').textContent}: ${x.querySelector('.t').textContent}`),
+    a = await w.oeffne();
+  assert.deepEqual(karten(a, 0), ['Gestern: VO2max 5 × 4 min', 'Mo 8.3.: Oberkörper 1', 'So 7.3.: Grundlage 1:15']);
+  assert.deepEqual(karten(a, 1), ['Morgen: Sweet Spot 3 × 15 min', 'Fr 12.3.: Unterkörper 1', 'Sa 13.3.: Lange Fahrt 2:30']);
+  // Ungeplantes zählt mit. Alltagsfahrten, Verpasstes, Ruhetage und Ausgefallenes nicht
+  const gestern = { ...LAUF, date: '2027-03-09' };
+  w.lege('act/l1', { ...gestern, start: '19:00', name: 'Lauf am Abend' });
+  w.lege('act/w1', { ...gestern, start: '20:00', name: 'Zum Bahnhof', sport: 'ride', cm: 1 });
+  w.lege('plan/2027-03-09-swim', { date: '2027-03-09', sport: 'swim', type: 'schwimm', title: 'Verpasst', dur: 1800 });
+  w.lege('plan/2027-03-11-ride', { ...w.lies('plan/2027-03-11-ride'), type: 'ruhe' });
+  w.lege('plan/2027-03-12-gym', { ...w.lies('plan/2027-03-12-gym'), status: 'skipped' });
+  const b = await w.oeffne();
+  assert.deepEqual(karten(b, 0), ['Gestern: Lauf am Abend', 'Gestern: VO2max 5 × 4 min', 'Mo 8.3.: Oberkörper 1']);
+  assert.deepEqual(karten(b, 1), ['Sa 13.3.: Lange Fahrt 2:30', 'So 14.3.: Grundlage 1:15', 'Mo 15.3.: Oberkörper 1']);
+  b.klick('.paar .ses');
+  assert.deepEqual(ansicht(b), ['kalender', 'tag', '2027-03-09']);
+});
+
+test('Übersicht ganz am Anfang: ohne Einheiten und ohne Plan', async () => {
+  const w = welt();
+  for (const p of Object.keys(w.inhalt())) if (/^(act|plan|trace|day)\//.test(p)) w.weg(p);
+  const a = await w.oeffne();
+  assert.match(a.text('.paar'), /Zuletzt\s?Noch keine Einheit\..*Als Nächstes\s?Nichts geplant\./);
+});
+
+test('„Das fällt auf“ steht in der Analyse, nicht auf der Übersicht', async () => {
+  const a = await welt().oeffne();
+  assert.doesNotMatch(a.text(), /Das fällt auf/);
+  a.T.go({ view: 'analyse' });
+  assert.match(a.text(), /Das fällt auf.*fehlen Beine und Schlaf/);
+});
+
 /* ---------- Tageswechsel ---------- */
 const MORGEN = D.add(HEUTE, 1);
 for (const [name, handeln] of [

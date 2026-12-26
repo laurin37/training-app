@@ -52,7 +52,8 @@
       all = T.sum(H, a => a.sec),
       ok = T.sum(H, a => (a.sec * a.hrq) / 100),
       done = H.filter(a => a.hrBy).length,
-      next = T.pulsOffen()[0];
+      next = T.pulsOffen()[0],
+      hi = T.hints();
     return `<section class="band"><div class="wrap"><div><h1>Analyse</h1><p style="margin-top:10px;max-width:70ch">Alles hier rechnet die App aus deinen Einheiten und Tages-Checks. Letzte ${R.w} Wochen gegen die ${R.w} Wochen davor: ${pl(gut, 'Wert', 'Werte')} besser, ${nf(schlecht)} schlechter, ${nf(offen)} ohne klaren Unterschied.</p>
   <div class="row" style="margin-top:16px"><div class="seg" role="group" aria-label="Zeitraum">${WEEKS.map(w => `<button type="button" data-a="wochen" data-n="${w}" aria-pressed="${w === R.w}">${w} Wochen</button>`).join('')}</div></div></div>
   <div class="two"><div><h2 style="margin-bottom:12px">Was sich verändert hat</h2>${T.table(
@@ -65,9 +66,10 @@
     ]),
     'chg3'
   )}<p class="muted sm" style="margin-top:10px;max-width:70ch">„Eher“ heißt: Der Unterschied könnte noch Zufall sein. „Noch unklar“: Die Werte streuen zu stark. Bestwerte draußen sind auf den Trainer umgerechnet.</p></div>
+  <div class="wrap">${hi.length ? `<div class="panel"><h2 style="margin-bottom:12px">Das fällt auf</h2><ul class="hints">${hi.map(h => `<li>${ic('warn')}<div>${esc(h.t)} ${h.a ? `<button type="button" data-a="${h.a}"${h.d ? ` data-d="${h.d}"` : ''}${h.v ? ` data-v="${h.v}"` : ''}>${esc(h.b)}</button>` : ''}</div></li>`).join('')}</ul></div>` : ''}
   <div class="panel"><h2>Pulsdaten</h2><p style="margin-top:8px"><b>${hh(ok)}</b> von ${hh(all)} zählen in den Auswertungen. Der Rest ist als unglaubwürdig markiert, zum Beispiel weil der Brustgurt aussetzt.</p><p style="margin-top:8px">${done ? `${nf(done)} von ${nf(H.length)} Einheiten hast du selbst geprüft, bei den übrigen gilt der Vorschlag der App.` : `Bisher gilt überall der Vorschlag der App. Bei jeder Einheit kannst du ihn ansehen und ändern.`}</p>
   ${next && S.owner !== false ? `<div class="row" style="margin-top:14px"><button type="button" class="btn" data-a="pulsnext" data-id="${esc(next.id)}">${done ? 'Weiter prüfen' : 'Jetzt prüfen'}</button></div>` : ''}
-  <label class="sw" style="margin-top:12px"><input type="checkbox" data-geprueft${T.ui.nurGeprueft ? ' checked' : ''}>Nur von mir geprüfte Einheiten verwenden</label></div></div></div></section>`;
+  <label class="sw" style="margin-top:12px"><input type="checkbox" data-geprueft${T.ui.nurGeprueft ? ' checked' : ''}>Nur von mir geprüfte Einheiten verwenden</label></div></div></div></div></section>`;
   }
 
   /* ---------- Puls und Leistung ---------- */

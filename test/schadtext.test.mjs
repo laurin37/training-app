@@ -20,6 +20,8 @@ before(async () => {
   kraft = letzte('gym');
   // Beispieldaten um alles ergänzen, was die App sonst noch anzeigen kann
   neu('plan', plan.id, { alt: [{ t: 'Ersatz', code: plan.code, in: 1 }], cond: 'Bedingung', feel: 'Gefühl', was: HEUTE });
+  neu('plan', HEUTE + '-ride', { cond: 'Bedingung' });
+  neu('plan', HEUTE + '-swim', { date: HEUTE, sport: 'swim', type: 'schwimm', title: 'Technik', status: 'skipped' });
   neu('plan', '2027-03-09-swim', {
     date: '2027-03-09',
     sport: 'swim',
@@ -33,12 +35,14 @@ before(async () => {
       ...{ date: D.add(HEUTE, -5 * i - 2), start: '09:00', sport: i % 2 ? 'run' : 'swim', type: 'Run', name: 'Lauf', sec: 2400, km: 5 },
       ...{ txt: 'ohne Schmerzen, 5,5 km', hr: 140, hrMax: 160, tss: 30, est: 1, cad: 84, hm: 20, temp: 11, src: 'ich' }
     });
+  neu('act', 'l6', { ...o.act.get('l1'), date: HEUTE }); // heute und ungeplant
   neu('insight', 'n1', { art: 'gut', titel: 'Titel', text: 'Text', folge: 'Folge', sicher: 'sicher', beleg: 'Beleg', pos: 1 });
   neu('coach', HEUTE + '-stand', { art: 'stand', date: HEUTE, titel: 'Stand', text: 'Hinweis' });
   neu('coach', '2027-02-01-stand', { art: 'stand', date: '2027-02-01', titel: 'Alt', text: 'Alt' });
   neu('block', 'b1', { sum: 'Rückblick' });
   neu('event', 'alt', { name: 'Rennen', date: '2027-02-20', prio: 'B', dist: '50 km', goal: 'x', res: 'Dritter', info: 'Info', done: 1 });
   neu('event', 'lauf', { name: 'Lauf', bis: 'zum Lauf', date: '2027-04-20', prio: 'A', dist: '10 km', goal: 'x', info: 'Info', tent: 1 });
+  neu('event', 'termin', { name: 'Termin', date: HEUTE, kind: 'termin', dist: 'Ort', info: 'Info' });
   neu('day', HEUTE, { date: HEUTE, legs: 2, sleep: 7.5, stomach: 1, gh: 50, felt: 1, note: 'Notiz' });
   neu('meta', 'status', {
     ...{ verbunden: true, meldung: 'Meldung', einheitenMsg: 'Einheiten', geraete: 'MyWhoosh', ftp: [231, 241], nurStrava: ['2027-03-09'] },
@@ -108,7 +112,7 @@ const TAGE = ['heute', 'fahrt', 'kraft', 'lauf', 'geplant', 'ausgefallen'],
     act: ['start', 'woche', 'monat', ...TAGE, 'puls', 'rad', 'gym', 'laufen', 'schwimmen', 'eintrag', 'gemacht'],
     plan: ['start', 'woche', 'monat', ...TAGE, 'rad', 'bearbeiten', 'eintrag', 'gemacht', 'verschieben'],
     config: ['start', 'geplant', 'rad', 'daten'],
-    day: ['heute', 'fahrt', 'rad'],
+    day: ['start', 'heute', 'fahrt', 'rad'],
     block: ['start', 'woche', 'monat', 'geplant'],
     event: ['start', 'woche', 'monat', 'rad', 'laufen'],
     test: ['start', 'rad', 'daten'],
@@ -165,5 +169,6 @@ test('Auch die Analyse zeigt Texte nur als Text', async () => {
         ['analyse']
       ))
     );
+  funde.push(...(await suche('meta', felder('meta'), ['analyse']))); // steht dort unter „Das fällt auf“
   assert.deepEqual(funde, []);
 });

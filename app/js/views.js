@@ -27,15 +27,23 @@
     return [s ? hm(s) : '', t && p.sport !== 'gym' ? nf(t) + ' TSS' : ''].filter(Boolean).join(' · ') || (st === 'done' ? 'erledigt' : '');
   };
   T.keym = p => (p.key ? `<span class="keym" title="Schlüsseleinheit">${ic('key')}</span>` : '');
+  const wann = x => (x ? `<span class="w">${esc(x)}</span>` : '');
   T.ses = function (r, o = {}) {
-    // Einheit als Karte
+    // Einheit als Karte, mit o.wann steht der Tag darin
     const { p, acts } = r,
       st = T.stateOf(p, acts, D.today());
-    return `<button type="button" class="ses ${p.sport} ${st}" data-a="day" data-d="${p.date}" data-id="${esc(p.id)}"${st === 'planned' && o.drag ? ' draggable="true"' : ''}><span class="tile">${ic(p.sport)}</span><span class="t">${T.keym(p)}${esc(p.title)}</span><span class="d">${esc(meta(p, acts, st))}</span>${T.badge(st, T.verdict(p, acts))}${o.mini !== false && p.sport !== 'gym' && st !== 'skipped' && st !== 'missed' ? T.mini(p) : ''}</button>`;
+    return `<button type="button" class="ses ${p.sport} ${st}" data-a="day" data-d="${p.date}" data-id="${esc(p.id)}"${st === 'planned' && o.drag ? ' draggable="true"' : ''}><span class="tile">${ic(p.sport)}</span>${wann(o.wann)}<span class="t">${T.keym(p)}${esc(p.title)}</span><span class="d">${esc(meta(p, acts, st))}</span>${T.badge(st, T.verdict(p, acts))}${o.mini !== false && p.sport !== 'gym' && st !== 'skipped' && st !== 'missed' ? T.mini(p) : ''}</button>`;
   };
-  T.xtra = a =>
-    `<button type="button" class="ses ${a.sport} extra" data-a="day" data-d="${a.date}" data-id="${esc(a.id)}"><span class="tile">${ic(a.sport)}</span><span class="t">${esc(a.name || T.SP[a.sport])}</span><span class="d">${esc([hm(a.sec), a.km ? nf(a.km, 1) + ' km' : ''].filter(Boolean).join(' · '))} · ungeplant</span></button>`;
+  T.xtra = (a, o = {}) =>
+    `<button type="button" class="ses ${a.sport} extra" data-a="day" data-d="${a.date}" data-id="${esc(a.id)}"><span class="tile">${ic(a.sport)}</span>${wann(o.wann)}<span class="t">${esc(a.name || T.SP[a.sport])}</span><span class="d">${esc([hm(a.sec), a.km ? nf(a.km, 1) + ' km' : ''].filter(Boolean).join(' · '))} · ungeplant</span></button>`;
   const evOn = d => T.events().filter(e => e.date <= d && (e.to || e.date) >= d);
+  T.evTag = d =>
+    evOn(d)
+      .map(
+        e =>
+          `<div class="cond" style="margin:0 0 18px;background:var(--sky)">${ic('flag')}<span>${esc(e.name)}${e.dist ? ': ' + esc(e.dist) : ''}. ${esc(e.goal || e.res || e.info || '')}</span></div>`
+      )
+      .join('');
   T.dayCard = function (d, o = {}) {
     // Tag in der Woche
     const x = T.dayOf(d),
@@ -59,7 +67,7 @@
       .map(e => `<div class="pill race">${ic('flag')}<span>${esc(e.name)}</span></div>`)
       .join(
         ''
-      )}${x.rows.map(r => T.ses(r, { drag: 1, mini: o.mini })).join('')}${ex.map(T.xtra).join('')}${!x.rows.length && !ex.length && !evOn(d).length ? '<p class="ck">frei</p>' : ''}${al.length ? `<p class="ck">Alltag: ${hm(T.sum(al, a => a.sec))} Rad</p>` : ''}${c ? `<p class="ck">${esc(c)}</p>` : ''}</div></div>`;
+      )}${x.rows.map(r => T.ses(r, { drag: 1, mini: o.mini })).join('')}${ex.map(a => T.xtra(a)).join('')}${!x.rows.length && !ex.length && !evOn(d).length ? '<p class="ck">frei</p>' : ''}${al.length ? `<p class="ck">Alltag: ${hm(T.sum(al, a => a.sec))} Rad</p>` : ''}${c ? `<p class="ck">${esc(c)}</p>` : ''}</div></div>`;
   };
   T.weekMeters = function (m) {
     // Soll/Ist der Woche
@@ -135,15 +143,56 @@
   };
 
   /* ---------- Übersicht ---------- */
-  T.nextDay = () => {
-    const t = D.today();
-    for (let i = 0; i < 40; i++) {
-      const d = D.add(t, i),
-        r = T.dayOf(d).rows.filter(x => x.p.type !== 'ruhe' && x.p.status !== 'skipped');
-      if (r.length && (i > 0 || r.some(x => !x.acts.length))) return { d, r };
-    }
-    return null;
+  // Einheit im Block „Heute“, bei einer ungeplanten ist p leer. Was man nur vorher wissen muss, fällt weg, sobald sie erledigt ist
+  const heuteEinheit = function (p, acts) {
+    const x = p || acts[0],
+      st = p ? T.stateOf(p, acts, D.today()) : 'done',
+      vor = st === 'planned',
+      info = p
+        ? [T.TY[p.type], meta(p, acts, st), p.sport === 'ride' ? (p.in === 0 ? 'draußen' : 'indoor') : '']
+        : ['ungeplant', meta(x, acts, st), x.km ? nf(x.km, 1) + ' km' : ''];
+    return `<article class="${x.sport}"><div class="uh"><span class="tile">${ic(x.sport)}</span><div><h3>${p ? T.keym(p) + esc(p.title) : esc(x.name || T.SP[x.sport])}</h3><p class="muted">${esc(info.filter(Boolean).join(' · '))}</p></div>${T.badge(st, p && T.verdict(p, acts))}</div>${p ? T.mini(p, 160, 40).replace('class="mini"', 'class="mini" style="height:54px;margin-top:14px"') : ''}${vor && p.cond ? `<p class="cond">${ic('warn')}<span>${esc(p.cond)}</span></p>` : ''}${vor && p.struct ? `<p style="margin-top:12px">${esc(p.struct)}</p>` : ''}${vor && p.fuel ? `<p class="muted" style="margin-top:8px">Verpflegung: ${esc(p.fuel)}</p>` : ''}</article>`;
   };
+  // Heute und Tages-Check in einem Block. Ohne Einheit bleibt er klein und fragt nur nach Beinen und Schlaf
+  const heute = function (t) {
+    const x = T.dayOf(t),
+      aus = r => T.stateOf(r.p, r.acts, t) === 'skipped',
+      l = x.rows
+        .filter(r => r.p.type !== 'ruhe' && !aus(r))
+        .map(r => heuteEinheit(r.p, r.acts))
+        .concat(x.extra.filter(a => !a.cm).map(a => heuteEinheit(null, [a]))),
+      ev = evOn(t),
+      voll = l.length > 0 || ev.some(e => !e.kind), // auch am Renntag zählen Magen und Verpflegung
+      sonst = x.rows
+        .filter(r => r.p.type === 'ruhe' || aus(r))
+        .map(r => (aus(r) ? 'Fällt aus: ' + r.p.title : [r.p.title, r.p.struct].filter(Boolean).join(': ')));
+    if (!l.length && !ev.length && !sonst.length) sonst.push('Frei, nichts geplant.');
+    return `<div class="panel heute${voll ? '' : ' klein'}"><div class="two"><div><div class="head"><div><h2>Heute</h2><p class="muted">${esc(D.long(t).slice(0, -5))}</p></div><button type="button" class="btn q" data-a="day" data-d="${t}">Details</button></div>${T.evTag(t)}${l.join('')}${sonst.map(z => `<p class="sonst">${esc(z)}</p>`).join('')}</div>
+  <div>${voll ? '<h3 style="margin-bottom:12px">Tages-Check</h3>' : ''}${T.checkForm(t, !voll)}</div></div></div>`;
+  };
+  // Die letzten n erledigten Einheiten vor heute, die neueste zuerst
+  const zuletzt = function (t, n) {
+    const o = [],
+      ab = (T.acts()[0] || { date: t }).date;
+    for (let d = D.add(t, -1); d >= ab && o.length < n; d = D.add(d, -1)) {
+      const x = T.dayOf(d),
+        w = { wann: wieWeit(t, d) };
+      o.push(
+        ...x.rows
+          .filter(r => T.stateOf(r.p, r.acts, t) === 'done')
+          .map(r => [(r.acts[0] || {}).start || '', T.ses(r, w)])
+          .concat(x.extra.filter(a => !a.cm).map(a => [a.start || '', T.xtra(a, w)]))
+          .sort((a, b) => (a[0] < b[0] ? 1 : -1))
+      );
+    }
+    return o.slice(0, n).map(z => z[1]);
+  };
+  const naechste = (t, n) =>
+    T.plans()
+      .filter(p => p.date > t && p.type !== 'ruhe' && T.stateOf(p, [], t) === 'planned')
+      .slice(0, n)
+      .map(p => T.ses({ p, acts: [] }, { wann: wieWeit(t, p.date) }));
+  const wieWeit = (t, d) => ({ '-1': 'Gestern', 1: 'Morgen' })[D.diff(t, d)] || D.day(d);
   T.viewStart = function (el) {
     const t = D.today(),
       c = S.cfg,
@@ -158,18 +207,12 @@
       fh = c.ftpHist || [],
       pf = [...fh].reverse().find(f => f.in !== ft),
       w = T.weekStat(D.mon(t)),
-      nx = T.nextDay(),
-      co = [...S.coach.values()].filter(x => x.art === 'stand').sort((a, b) => (a.date < b.date ? 1 : -1))[0],
-      hi = T.hints();
-    const td = T.dayOf(t),
-      tx = td.extra.filter(a => !a.cm),
-      tdone = td.rows.filter(r => r.acts.length);
+      co = [...S.coach.values()].filter(x => x.art === 'stand').sort((a, b) => (a.date < b.date ? 1 : -1))[0];
     el.innerHTML = `<section class="hero"><div class="top"><div><h1>${A ? (n === 0 ? `Heute: ${esc(A.name)}` : `Noch ${n} ${n === 1 ? 'Tag' : 'Tage'} bis ${esc(A.bis || A.name)}`) : 'Dein Training'}</h1><p>${wk ? `${esc(wk.b.name)}, Woche ${wk.i + 1} von ${wk.n}${wk.w ? ': ' + esc(wk.w.t) : ''}.` : ''}${A && A.goal ? ` Ziel: ${esc(A.goal)}.` : ''}</p></div>
   <dl class="kpi"><div><dt>FTP</dt><dd>${nf(ft)} W<small>${nf(ft / c.kg, 2)} W/kg${pf ? `, ${ft >= pf.in ? '+' : ''}${nf(ft - pf.in)} W zum letzten Test` : ''}</small></dd></div><div><dt>Fitness</dt><dd>${L ? nf(L.c) : '–'}<small>${L && L4 ? `${L.c >= L4.c ? '+' : '−'}${nf(Math.abs(L.c - L4.c))} in 4 Wochen` : ''}</small></dd></div><div><dt>Form</dt><dd>${fp > 0 ? '+' : fp < 0 ? '−' : ''}${nf(Math.abs(fp))} %<small>${T.formText(fp)}</small></dd></div><div><dt>Rad diese Woche</dt><dd>${hh(w.ist.ride || 0)}<small>${w.soll.ride ? `geplant ${hh(w.soll.ride)}` : 'nichts geplant'}</small></dd></div></dl></div><div id="season"></div></section>
-  <section class="band"><div class="two"><div><div class="head"><h2>${nx ? (nx.d === t ? 'Heute' : `Als Nächstes: ${esc(D.WL[D.dow(nx.d)])}, ${+nx.d.slice(8)}. ${D.ML[+nx.d.slice(5, 7) - 1]}`) : 'Als Nächstes'}</h2>${nx ? `<button type="button" class="btn q" data-a="day" data-d="${nx.d}">Details</button>` : ''}</div>
-  ${nx && nx.d !== t ? `<p class="muted" style="margin:-6px 0 14px">Heute ${tx.length || tdone.length ? `erledigt: ${esc([...tdone.map(r => r.p.title), ...tx.map(a => `${a.name} (${hm(a.sec)})`)].join(', '))}` : 'ist frei'}.</p>` : ''}
-  <div class="list">${nx ? nx.r.map(r => T.nextCard(r)).join('') : '<p class="empty">Kein Training geplant. Leg im Kalender eine Einheit an oder bitte Claude um den nächsten Block.</p>'}${co ? `<div class="panel"><div class="head"><h3>${esc(co.titel)}</h3><span class="muted sm">${esc(D.mid(co.date))}</span></div><p>${T.br(co.text)}</p></div>` : ''}</div></div>
-  <div class="wrap">${hi.length ? `<div class="panel"><h3 style="margin-bottom:10px">Das fällt auf</h3><ul class="hints">${hi.map(h => `<li>${ic('warn')}<div>${esc(h.t)} ${h.a ? `<button type="button" data-a="${h.a}"${h.d ? ` data-d="${h.d}"` : ''}${h.v ? ` data-v="${h.v}"` : ''}>${esc(h.b)}</button>` : ''}</div></li>`).join('')}</ul></div>` : ''}<div class="panel"><h3 style="margin-bottom:12px">Tages-Check für heute</h3>${T.checkForm(t)}</div></div></div></section>
+  <section class="band"><div class="wrap">${heute(t)}
+  <div class="paar"><div><h2>Zuletzt</h2>${zuletzt(t, 3).join('') || '<p class="muted">Noch keine Einheit.</p>'}</div><div><h2>Als Nächstes</h2>${naechste(t, 3).join('') || '<p class="muted">Nichts geplant. Leg im Kalender eine Einheit an oder bitte Claude um den nächsten Block.</p>'}</div></div>
+  ${co ? `<div class="panel"><div class="head"><h3>${esc(co.titel)}</h3><span class="muted sm">${esc(D.mid(co.date))}</span></div><p>${T.br(co.text)}</p></div>` : ''}</div></section>
   <section class="band" style="background:var(--soft)"><div class="head"><h2>Diese Woche</h2><button type="button" class="btn q" data-a="cal" data-m="woche" data-d="${t}">Zum Kalender</button></div><div class="wk auto" style="--soft:var(--land)">${Array.from({ length: 7 }, (_, i) => T.dayCard(D.add(D.mon(t), i))).join('')}</div><div style="margin-top:18px;max-width:640px">${T.weekMeters(D.mon(t))}</div></section>
   <section class="band"><div class="head"><h2>Rennen und Termine</h2></div><ul class="evl">${T.events()
     .filter(e => !e.done && (e.to || e.date) >= t)
@@ -179,12 +222,6 @@
     )
     .join('')}</ul></section>`;
     T.season(T.$('#season', el));
-  };
-  T.nextCard = function (r) {
-    const p = r.p,
-      st = T.stateOf(p, r.acts, D.today()),
-      q = T.planOf(p);
-    return `<article class="panel ${p.sport}"><div class="uh"><span class="tile">${ic(p.sport)}</span><div><h3>${T.keym(p)}${esc(p.title)}</h3><p class="muted">${esc([T.TY[p.type], meta(p, r.acts, st), p.sport === 'ride' ? (p.in === 0 ? 'draußen' : 'indoor') : ''].filter(Boolean).join(' · '))}</p></div>${T.badge(st)}</div>${q ? T.mini(p, 160, 40).replace('class="mini"', 'class="mini" style="height:54px;margin-top:14px"') : ''}${p.cond ? `<p class="cond">${ic('warn')}<span>${esc(p.cond)}</span></p>` : ''}${p.struct ? `<p style="margin-top:12px">${esc(p.struct)}</p>` : ''}${p.fuel ? `<p class="muted" style="margin-top:8px">Verpflegung: ${esc(p.fuel)}</p>` : ''}</article>`;
   };
 
   /* ---------- Kalender ---------- */

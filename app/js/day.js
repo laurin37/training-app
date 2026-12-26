@@ -13,21 +13,25 @@
   /* ---------- Tages-Check ---------- */
   const scale = (d, k, vals, cur) =>
     `<fieldset class="scale">${vals.map(([v, l]) => `<label title="${esc(l)}"><input type="radio" name="${k}-${d}" data-k="${k}" value="${v}"${String(cur) === String(v) ? ' checked' : ''} aria-label="${esc(l)}">${esc(k === 'felt' ? l : v)}</label>`).join('')}</fieldset>`;
-  T.checkForm = function (d) {
-    const c = T.days().get(d) || {};
-    return `<form class="form" data-check="${d}"><div class="fld"><span>Beine <small>1 frisch · 3 leicht müde · 5 sehr schwer</small></span>${scale(
-      d,
-      'legs',
-      [
-        [1, '1 frisch'],
-        [2, '2 normal'],
-        [3, '3 leicht müde'],
-        [4, '4 schwer oder Muskelkater'],
-        [5, '5 sehr schwer']
-      ],
-      c.legs
-    )}</div>
-  <div class="f2"><label class="fld">Schlaf in Stunden${T.zahlFeld('sl-' + d, 0, 14, c.sleep, 'data-k="sleep"')}</label><label class="fld">KH pro Stunde (g)${T.zahlFeld('gh-' + d, 0, 150, c.gh, 'data-k="gh"')}</label></div>
+  // kurz: nur Beine und Schlaf, für Tage ohne Einheit
+  T.checkForm = function (d, kurz) {
+    const c = T.days().get(d) || {},
+      beine = `<div class="fld"><span>Beine <small>1 frisch · 3 leicht müde · 5 sehr schwer</small></span>${scale(
+        d,
+        'legs',
+        [
+          [1, '1 frisch'],
+          [2, '2 normal'],
+          [3, '3 leicht müde'],
+          [4, '4 schwer oder Muskelkater'],
+          [5, '5 sehr schwer']
+        ],
+        c.legs
+      )}</div>`,
+      schlaf = `<label class="fld">Schlaf in Stunden${T.zahlFeld('sl-' + d, 0, 14, c.sleep, 'data-k="sleep"')}</label>`;
+    if (kurz) return `<form class="form kurz" data-check="${d}" aria-label="Tages-Check">${beine}${schlaf}</form>`;
+    return `<form class="form" data-check="${d}">${beine}
+  <div class="f2">${schlaf}<label class="fld">KH pro Stunde (g)${T.zahlFeld('gh-' + d, 0, 150, c.gh, 'data-k="gh"')}</label></div>
   <div class="fld"><span>Magen <small>0 nichts · 1 Grummeln · 2 Beschwerden · 3 abgebrochen</small></span>${scale(
     d,
     'stomach',
@@ -389,8 +393,7 @@
       units = [...x.rows.map(r => [r.p, r.acts]), ...x.extra.filter(a => !a.cm).map(a => [null, [a]])],
       cm = x.extra.filter(a => a.cm),
       c = T.days().get(d) || {};
-    const ev = T.events().filter(e => e.date <= d && (e.to || e.date) >= d);
-    el.innerHTML = `<section class="band"><div class="wrap">${T.calBar(D.long(d), [wk ? `${wk.b.name}, Woche ${wk.i + 1} von ${wk.n}` : '', l ? `Fitness ${nf(l.c)}, Form ${nf(T.formPct(l))} %${l.fut ? ' (Prognose)' : ''}` : ''].filter(Boolean).join(' · '))}<div class="two"><div>${ev.map(e => `<div class="cond" style="margin:0 0 18px;background:var(--sky)">${ic('flag')}<span>${esc(e.name)}${e.dist ? ': ' + esc(e.dist) : ''}. ${esc(e.goal || e.res || e.info || '')}</span></div>`).join('')}${units.map((u, i) => unit(u[0], u[1], i)).join('') || `<div class="empty"><h2>Frei</h2><p class="muted" style="margin-top:6px">An diesem Tag ist nichts geplant${d <= D.today() ? ' und es wurde keine Einheit aufgezeichnet' : ''}.</p></div>`}${d <= D.today() ? `<div class="row" style="margin-top:26px"><button type="button" class="btn q" data-a="log" data-d="${d}">${ic('plus', 's')}Einheit nachtragen</button></div>` : ''}${cm.length ? `<p class="muted" style="margin-top:20px">Alltagsfahrten: ${cm.map(a => `${hm(a.sec)}${a.km ? ', ' + nf(a.km, 1) + ' km' : ''}`).join(' · ')}</p>` : ''}</div>
+    el.innerHTML = `<section class="band"><div class="wrap">${T.calBar(D.long(d), [wk ? `${wk.b.name}, Woche ${wk.i + 1} von ${wk.n}` : '', l ? `Fitness ${nf(l.c)}, Form ${nf(T.formPct(l))} %${l.fut ? ' (Prognose)' : ''}` : ''].filter(Boolean).join(' · '))}<div class="two"><div>${T.evTag(d)}${units.map((u, i) => unit(u[0], u[1], i)).join('') || `<div class="empty"><h2>Frei</h2><p class="muted" style="margin-top:6px">An diesem Tag ist nichts geplant${d <= D.today() ? ' und es wurde keine Einheit aufgezeichnet' : ''}.</p></div>`}${d <= D.today() ? `<div class="row" style="margin-top:26px"><button type="button" class="btn q" data-a="log" data-d="${d}">${ic('plus', 's')}Einheit nachtragen</button></div>` : ''}${cm.length ? `<p class="muted" style="margin-top:20px">Alltagsfahrten: ${cm.map(a => `${hm(a.sec)}${a.km ? ', ' + nf(a.km, 1) + ' km' : ''}`).join(' · ')}</p>` : ''}</div>
   <div class="list" style="gap:20px">${d <= D.today() ? `<div class="panel"><div class="head"><h3>Tages-Check</h3><span class="muted sm" data-saved="${d}">${c.at ? 'Gespeichert' : ''}</span></div>${T.checkForm(d)}${c.rpe || c.reserve ? `<p class="muted sm" style="margin-top:12px">Aus dem alten Logbuch: ${esc([c.rpe ? 'RPE ' + c.rpe : '', c.reserve ? 'Reserve ' + c.reserve : ''].filter(Boolean).join(', '))}</p>` : ''}</div>` : ''}${units
     .filter(u => u[0])
     .map(u => side(u[0], u[1]))
