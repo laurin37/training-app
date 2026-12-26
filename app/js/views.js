@@ -73,7 +73,7 @@
   T.weekMeters = function (m) {
     // Soll/Ist der Woche
     const w = T.weekStat(m),
-      sp = ['ride', 'gym', 'run', 'swim', 'other'].filter(s => w.soll[s] || w.ist[s]),
+      sp = [...T.SPORT, 'other'].filter(s => w.soll[s] || w.ist[s]),
       past = m <= D.today();
     const bl = T.weekOf(T.blocks(), m),
       max = Math.max(1, ...sp.map(s => Math.max(w.soll[s] || 0, w.ist[s] || 0)));
@@ -201,7 +201,7 @@
     const W = Array.from({ length: 12 }, (_, i) => D.add(D.mon(t), 7 * (i - 11))),
       tage = Array.from({ length: 29 }, (_, i) => D.add(t, 3 * (i - 28))),
       seit = (S.cfg.ftpHist || []).reduce((m, f) => (f.from < m ? f.from : m), t),
-      zeig = (id, v, bars) => T.spark(T.$('#k-' + id, el), { v, bars, h: 36 });
+      zeig = (id, v, bars) => T.$('#k-' + id, el) && T.spark(T.$('#k-' + id, el), { v, bars, h: 36 });
     zeig(
       'c-ftp',
       tage.map(d => (d >= seit ? T.ftpAt(S.cfg, d, true) : null))
@@ -269,7 +269,7 @@
       termine = T.events().filter(e => !e.done && (e.to || e.date) >= t),
       co = [...S.coach.values()].filter(x => x.art === 'stand').sort((a, b) => (a.date < b.date ? 1 : -1))[0];
     el.innerHTML = `<section class="hero"><div class="top"><div><h1>${A ? (n === 0 ? `Heute: ${esc(A.name)}` : `Noch ${n} ${n === 1 ? 'Tag' : 'Tage'} bis ${esc(A.bis || A.name)}`) : 'Dein Training'}</h1>${wk ? `<p>${esc(wk.b.name)}, Woche ${wk.i + 1} von ${wk.n}${wk.w ? ': ' + esc(wk.w.t) : ''}</p>` : ''}</div>
-  <div class="kzs">${kennzahl('c-ftp', 'FTP', nf(ft) + ' W', nf(ft / c.kg, 2) + ' W/kg')}${kennzahl('c-fit', 'Fitness', L ? nf(L.c) : '–', L && L4 ? `${L.c >= L4.c ? '+' : '−'}${nf(Math.abs(L.c - L4.c))} in 4 Wochen` : '')}${kennzahl('c-form', 'Form', `${fp > 0 ? '+' : fp < 0 ? '−' : ''}${nf(Math.abs(fp))} %`, T.formText(fp))}${kennzahl('c-vol', 'Rad diese Woche', hh(w.ist.ride || 0), w.soll.ride ? `von ${hh(w.soll.ride)}` : 'nichts geplant')}</div></div><div id="season"></div></section>
+  <div class="kzs">${T.an('ride') ? kennzahl('c-ftp', 'FTP', nf(ft) + ' W', nf(ft / c.kg, 2) + ' W/kg') : ''}${kennzahl('c-fit', 'Fitness', L ? nf(L.c) : '–', L && L4 ? `${L.c >= L4.c ? '+' : '−'}${nf(Math.abs(L.c - L4.c))} in 4 Wochen` : '')}${kennzahl('c-form', 'Form', `${fp > 0 ? '+' : fp < 0 ? '−' : ''}${nf(Math.abs(fp))} %`, T.formText(fp))}${T.an('ride') ? kennzahl('c-vol', 'Rad diese Woche', hh(w.ist.ride || 0), w.soll.ride ? `von ${hh(w.soll.ride)}` : 'nichts geplant') : ''}</div></div><div id="season"></div></section>
   <section class="band"><div class="wrap">${heute(t)}
   ${co ? `<details class="panel hinw"><summary><span>${esc(co.titel)}<small>Hinweis vom ${esc(D.short(co.date))}</small></span></summary><p>${T.br(co.text)}</p></details>` : ''}
   <div class="paar"><div><h2>Zuletzt</h2>${zuletzt(t, 3).join('') || '<p class="muted">Noch keine Einheit.</p>'}</div><div><h2>Als Nächstes</h2>${naechste(t, 3).join('') || '<p class="muted">Nichts geplant. Leg im Kalender eine Einheit an oder bitte Claude um den nächsten Block.</p>'}</div></div></div></section>
@@ -346,7 +346,7 @@
         soll = T.sum(Object.values(s.soll), x => x);
       h += `<div class="ws"><b>${hh(m <= t ? ist : soll || (bl && bl.w ? bl.w.h * 3600 : 0))}</b>${m <= t && soll ? 'von ' + hh(soll) : soll ? 'geplant' : bl && bl.w ? 'Rad, Blockziel' : ''}<br>${s.tI || s.tS ? nf(m <= t ? s.tI : s.tS) + ' TSS' : ''}${bl && bl.w ? `<br><span class="muted">${esc(bl.b.name)}</span>` : ''}</div>`;
     }
-    const sp = ['ride', 'gym', 'run', 'swim'];
+    const sp = T.SPORT.filter(T.an);
     return `<div class="mo">${h}</div>${T.legend([...sp.map(s => [`var(--${s})`, T.SP[s]]), ['var(--ink)', 'Rennen']])}<p class="muted sm">Gefüllt: erledigt. Hell: geplant. Durchgestrichen: ausgefallen. Umrandet: ungeplant. Geplante Einheiten kannst du am Computer auf einen anderen Tag ziehen.</p>`;
   };
 })();

@@ -48,7 +48,7 @@ Fertige Einheiten holt die App über Intervals.icu, nicht über Strava. Strava e
 
 - **Doch noch aufgezeichnet:** Kommt zu einer von Hand eingetragenen Fahrt später die Aufzeichnung an, ersetzt sie den Eintrag. Titel und Notiz bleiben erhalten. Krafttraining bleibt, wie du es gemacht oder eingetragen hast, auch wenn nebenbei eine Uhr lief.
 - **Löschen:** Lösche Einheiten immer in Intervals.icu, sonst holt der Abgleich sie wieder. Ist eine noch keine fünf Tage alt, verschwindet sie danach in ein bis zwei Stunden auch hier. Hast du ihren Puls geprüft, bleibt sie, bis du sie auch in der App löschst. Ältere löscht Claude auf Zuruf im Daten-Repository.
-- **Sicherung:** Jeder frühere Stand steht im Verlauf auf GitHub. Zusätzlich lädst du unter „Daten“ alles als eine Datei herunter. „Sicherung einspielen“ ergänzt nur, was fehlt, und überschreibt nichts. In einem leeren Daten-Repository bietet die App das gleich auf der Startseite an.
+- **Sicherung:** Jeder frühere Stand steht im Verlauf auf GitHub. Zusätzlich lädst du unter „Einstellungen“ alles als eine Datei herunter. „Sicherung einspielen“ ergänzt nur, was fehlt, und überschreibt nichts. In einem leeren Daten-Repository bietet die App das gleich auf der Startseite an.
 
 ## Entwickeln
 

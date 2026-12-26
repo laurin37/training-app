@@ -21,7 +21,7 @@
     cal: '<path d="M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4"/>',
     prog: '<path d="M4 20V4M4 20h16M7.5 15.5l3.5-4 3 2.5 5-7"/>',
     ana: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5.5 5.5M8 10.5h5M10.5 8v5"/>',
-    data: '<path d="M7 4v6a5 5 0 0 0 10 0V4M9 4v3M15 4v3M12 15v6"/>',
+    regler: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>',
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
     x: '<path d="M6 6l12 12M18 6 6 18"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',

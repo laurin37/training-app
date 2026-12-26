@@ -12,17 +12,17 @@
       ['kraft', 'gym', 'Kraft'],
       ['fortschritt', 'prog', 'Fortschritt'],
       ['analyse', 'ana', 'Analyse'],
-      ['daten', 'data', 'Daten']
+      ['einstellungen', 'regler', 'Einstellungen']
     ],
-    // Am Handy ist unten Platz für fünf. „Daten“ steht dort oben rechts
-    LEISTEN = { nav: () => true, tabs: k => k !== 'daten', oben: k => k === 'daten' },
+    // Am Handy ist unten Platz für fünf. „Einstellungen“ steht dort oben rechts
+    LEISTEN = { nav: () => true, tabs: k => k !== 'einstellungen', oben: k => k === 'einstellungen' },
     BEREICH = { training: 'kraft', kraftplan: 'kraft' }; // Ansichten innerhalb eines Bereichs
   T.ui = { view: 'start', mode: 'woche', date: D.today(), sport: 'alle', range: '6m' };
   const main = T.$('#main');
 
   /* ---------- Adresse und Navigation ---------- */
   const read = () => {
-    const h = decodeURIComponent(location.hash.slice(1)),
+    const h = decodeURIComponent(location.hash.slice(1)).replace(/^daten$/, 'einstellungen'), // hieß früher so
       m = h.match(/^tag-(\d{4}-\d\d-\d\d)$/),
       plan = h.match(/^kraftplan-(.+)$/),
       einheit = h.match(/^einheit-(.+)$/);
@@ -65,7 +65,7 @@
     for (const [wo, zeigt] of Object.entries(LEISTEN)) {
       const n = T.$('nav.' + wo);
       n.hidden = S.state === 'login';
-      n.innerHTML = NAV.filter(x => zeigt(x[0]))
+      n.innerHTML = NAV.filter(x => zeigt(x[0]) && (x[0] !== 'kraft' || T.an('gym')))
         .map(
           ([k, i, t]) =>
             `<button type="button" data-a="go" data-v="${k}" aria-label="${t}"${(BEREICH[T.ui.view] || T.ui.view) === k ? ' aria-current="page"' : ''}>${ic(i)}<span>${t}</span></button>`
@@ -110,7 +110,7 @@
     training: () => T.viewTraining(main),
     fortschritt: () => T.viewProg(main),
     analyse: () => T.viewAna(main),
-    daten: () => T.viewData(main)
+    einstellungen: () => T.viewEinst(main)
   };
   // Beim Tippen nicht neu zeichnen. Ein Klick im Tages-Check ist dagegen schon gespeichert und hält nichts auf
   const busy = () => {
@@ -130,6 +130,10 @@
     }
     late = false;
     if (T.ui.view === 'training' && !T.laeuft()) T.ui.view = 'kraft';
+    if (S.state === 'ok' && !T.an('gym') && ['kraft', 'kraftplan'].includes(T.ui.view)) {
+      T.ui.view = 'start'; // Kraft ist ausgeblendet
+      write(true);
+    }
     const training = S.state === 'ok' && T.ui.view === 'training';
     nav();
     T.chips();

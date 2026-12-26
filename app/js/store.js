@@ -125,8 +125,12 @@
     memo[k] = { v: S.v, t: D.today(), r };
     return r;
   };
-  T.acts = () =>
-    der('acts', () => {
+  // Ausgeblendete Sportarten fehlen in T.acts und T.plans, also überall. Nur Fitness, Form und Ampel rechnen mit allen (T.loadAll)
+  T.an = s => !T.aus(S.cfg).includes(s);
+  T.acts = () => der('acts', () => T.alleActs().filter(a => T.an(a.sport)));
+  T.plans = () => der('plans', () => T.allePlans().filter(p => T.an(p.sport)));
+  T.alleActs = () =>
+    der('alleActs', () => {
       const m = new Map();
       for (const a of S.arch.values()) if (/^acts/.test(a.id)) for (const x of a.items || []) m.set(x.id, x);
       for (const [k, x] of S.act) m.set(k, x);
@@ -144,8 +148,8 @@
     }
     return o;
   };
-  T.plans = () =>
-    der('plans', () =>
+  T.allePlans = () =>
+    der('allePlans', () =>
       mitTag([...S.plan.values()])
         .map(full)
         .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.sport === 'gym' ? 0 : 1) - (b.sport === 'gym' ? 0 : 1)))
@@ -181,8 +185,8 @@
   T.loadAll = (nur = '') =>
     der('load' + nur, () =>
       T.load(
-        T.acts(),
-        T.plans(),
+        T.alleActs(),
+        T.allePlans(),
         T.blocks(),
         D.today(),
         T.events()

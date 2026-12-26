@@ -239,7 +239,8 @@
       }
       S.lauf = r;
       await daten.abgleich(false);
-      if (vonHand) T.toast(r && r.erg === 'success' ? 'Abgeglichen' : 'Der Abgleich ist nicht durchgelaufen. Mehr dazu unter „Daten“.');
+      if (vonHand)
+        T.toast(r && r.erg === 'success' ? 'Abgeglichen' : 'Der Abgleich ist nicht durchgelaufen. Mehr dazu in den Einstellungen.');
     } catch (e) {
       S.laufFehler =
         e.code === 'recht'
@@ -317,7 +318,7 @@
       aus: ['sync', 'Kommt noch nicht von selbst in MyWhoosh und auf den Wahoo.', '']
     }[T.icuState(p)];
     return x
-      ? `<ul class="ziele"><li class="${x[2]}">${ic(x[0], 's')}<span>${esc(x[1])}${T.icuState(p) === 'aus' ? ' <button type="button" data-a="go" data-v="daten">Einrichten</button>' : ''}</span></li></ul>`
+      ? `<ul class="ziele"><li class="${x[2]}">${ic(x[0], 's')}<span>${esc(x[1])}${T.icuState(p) === 'aus' ? ' <button type="button" data-a="go" data-v="einstellungen">Einrichten</button>' : ''}</span></li></ul>`
       : '';
   };
   T.host.hints = () => {
@@ -326,7 +327,7 @@
       t = D.today(),
       fi = T.ftpAt(S.cfg, t, true),
       fo = T.ftpAt(S.cfg, t, false),
-      los = (text, b) => o.push({ t: text, a: 'go', v: 'daten', b: b || 'Ansehen' });
+      los = (text, b) => o.push({ t: text, a: 'go', v: 'einstellungen', b: b || 'Ansehen' });
     if (S.sync.st === 'err') los(S.sync.msg);
     if (!s || !s.verbunden) {
       if (T.plans().some(p => p.date > t && T.icuWant(p)))
@@ -372,7 +373,7 @@
     }
   });
 
-  /* ---------- Bereich „Daten“ ---------- */
+  /* ---------- Verbindungen in den Einstellungen ---------- */
   const seit = iso => {
     if (!iso) return 'noch nie';
     const m = Math.round((Date.now() - new Date(iso)) / 6e4);
@@ -398,7 +399,7 @@
       i = S.cfg.icu || {},
       r = S.lauf,
       bad = an ? T.plans().filter(p => ['halt', 'warn'].includes(T.icuState(p))) : [],
-      acts = T.acts();
+      acts = T.alleActs();
     const knopf = `<div class="row" style="margin-top:14px"><button type="button" class="btn" data-a="abgleich"${holt ? ' disabled' : ''}>${ic('sync', 's')}Jetzt abgleichen</button>${r ? `<a class="btn q" href="${esc(r.url)}" target="_blank" rel="noopener">Protokoll ansehen</a>` : ''}</div>`,
       fehler =
         S.laufFehler ||
@@ -421,7 +422,17 @@
     <ol class="steps" style="margin-top:16px"><li><span>Kopiere den Schlüssel aus den <a href="https://intervals.icu/settings" target="_blank" rel="noopener">Einstellungen von Intervals.icu</a>, ganz unten bei „Developer Settings“.</span></li><li><span>Lege ihn auf GitHub als Secret mit dem Namen <b>INTERVALS_KEY</b> ab. Danach kann ihn niemand mehr auslesen, auch die App und Claude nicht.<br><a class="btn" href="${esc(web('/settings/secrets/actions/new'))}" target="_blank" rel="noopener">Secret anlegen</a></span></li><li><span>Starte den ersten Abgleich.</span></li></ol>${s && s.meldung ? `<p class="cond">${ic('warn')}<span>${esc(s.meldung)}</span></p>` : ''}`
     }
     ${fehler ? `<p class="cond">${ic('warn')}<span>${esc(fehler)}</span></p>` : ''}${S.laufMsg ? `<p class="muted" style="margin-top:12px">${esc(S.laufMsg)}</p>` : ''}${knopf}
-    <details style="margin-top:14px"><summary>Was übertragen wird</summary><p class="muted">Dein Plan geht an Intervals.icu und von dort an MyWhoosh und Wahoo, fertige Einheiten kommen zurück. Das passiert bei jeder Planänderung, beim Öffnen der App und jede Stunde.</p><div class="row" style="gap:0 22px">${['ride', 'run', 'swim', 'gym'].map(x => `<label class="sw"><input type="checkbox" data-icu="${x}"${i[x] ? ' checked' : ''}>${T.SP[x]}</label>`).join('')}</div><p class="muted">Krafttraining läuft ganz hier in der App. In den Kalender von Intervals.icu gehen davon nur geplante Einheiten mit eigenem Ablauf. Was du selbst in Intervals.icu anlegst, bleibt unberührt.</p></details></div>
+    <details style="margin-top:14px"><summary>Was übertragen wird</summary><p class="muted">Dein Plan geht an Intervals.icu und von dort an MyWhoosh und Wahoo, fertige Einheiten kommen zurück. Das passiert bei jeder Planänderung, beim Öffnen der App und jede Stunde.</p><div class="row" style="gap:0 22px">${[
+      'ride',
+      'run',
+      'swim',
+      'gym'
+    ]
+      .filter(T.an)
+      .map(x => `<label class="sw"><input type="checkbox" data-icu="${x}"${i[x] ? ' checked' : ''}>${T.SP[x]}</label>`)
+      .join(
+        ''
+      )}</div><p class="muted">Krafttraining läuft ganz hier in der App. In den Kalender von Intervals.icu gehen davon nur geplante Einheiten mit eigenem Ablauf. Was du selbst in Intervals.icu anlegst, bleibt unberührt.</p></details></div>
     <div class="panel"><h2>Google Kalender</h2><details><summary>Plan abonnieren</summary><ol class="steps" style="margin-top:14px"><li><span>Öffne den <a href="https://intervals.icu/" target="_blank" rel="noopener">Kalender in Intervals.icu</a>, klicke dort auf „Options“, dann „Export Calendar“ und kopiere die Adresse.</span></li><li><span>Füge sie im Google Kalender am Computer ein: „Weitere Kalender“, Plus, „Per URL“.</span></li></ol><p class="muted sm" style="margin-top:12px">Google holt Änderungen nur alle paar Stunden.</p></details></div>
     <div class="panel"><h2>Speicher</h2>${zeilen([
       ['Repository', LOKAL ? 'lokaler Ordner' : { html: `<a href="${esc(web())}" target="_blank" rel="noopener">${esc(daten.repo)}</a>` }],

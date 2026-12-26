@@ -65,6 +65,12 @@
 
   /* ---------- Sportarten & Einheitstypen ---------- */
   T.SP = { ride: 'Rad', gym: 'Kraft', run: 'Laufen', swim: 'Schwimmen', other: 'Sonstiges' };
+  T.SPORT = ['ride', 'gym', 'run', 'swim'];
+  // Sportarten, die in den Einstellungen ausgeblendet sind. Eine bleibt immer übrig
+  T.aus = cfg => {
+    const l = T.SPORT.filter(s => cfg && Array.isArray(cfg.aus) && cfg.aus.includes(s));
+    return l.length < T.SPORT.length ? l : [];
+  };
   T.TY = {
     ga: 'Grundlage',
     lang: 'Lange Fahrt',

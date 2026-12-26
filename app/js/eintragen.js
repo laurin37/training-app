@@ -24,7 +24,7 @@
   // o: { p: geplante Einheit, a: vorhandener Eintrag, d: Tag }
   T.logDlg = function (o) {
     const { p, a } = o,
-      sport = (a && a.sport) || (p && p.sport) || 'gym',
+      sport = (a && a.sport) || (p && p.sport) || ['gym', 'ride', 'run', 'swim'].find(T.an),
       vor = !a && p ? T.lastLike(p) : null,
       muster = a || (vor && vor.a),
       datum = (a && a.date) || (p && p.date) || o.d,
@@ -33,7 +33,12 @@
     T.dlg(
       a ? 'Eintrag ändern' : 'Einheit eintragen',
       `<form class="form" id="f-log" data-act="${esc(a ? a.id : '')}" data-plan="${esc(p ? p.id : '')}">
-    <div class="f2"><label class="fld">Sportart<select id="g-sport">${['gym', 'ride', 'run', 'swim', 'other'].map(s => `<option value="${s}"${s === sport ? ' selected' : ''}>${T.SP[s]}</option>`).join('')}</select></label><label class="fld">Titel<input id="g-name" value="${esc((a && a.name) || (p && p.title) || '')}" maxlength="120" required></label>
+    <div class="f2"><label class="fld">Sportart<select id="g-sport">${['gym', 'ride', 'run', 'swim', 'other']
+      .filter(s => T.an(s) || s === sport)
+      .map(s => `<option value="${s}"${s === sport ? ' selected' : ''}>${T.SP[s]}</option>`)
+      .join(
+        ''
+      )}</select></label><label class="fld">Titel<input id="g-name" value="${esc((a && a.name) || (p && p.title) || '')}" maxlength="120" required></label>
     <label class="fld">Tag<input type="date" id="g-date" value="${esc(datum)}" max="${D.today()}" required></label><label class="fld">Beginn<input type="time" id="g-zeit" value="${esc((a && a.start) || (vor && vor.a.start) || `${String(jetzt.getHours()).padStart(2, '0')}:00`)}" required></label>
     <label class="fld">Dauer (h:mm oder Minuten)<input id="g-dauer" value="${alsText((a && a.sec) || (p && p.dur))}" placeholder="0:55" inputmode="text" required></label><label class="fld" id="g-kmw">Strecke (km)${T.zahlFeld('g-km', 0, 2000, (a && a.km) || '')}</label></div>
     <div id="g-ueb"><p class="muted sm">Je Satz kg × Wiederholungen. „3×60×8“ heißt drei Sätze.${vor && vor.a.ex ? ` Vorausgefüllt mit den Werten vom ${esc(D.day(vor.p.date))}` : ''}</p><div id="g-liste" class="list" style="margin:8px 0">${uebungen.join('') || Array.from({ length: 4 }, () => zeile()).join('')}</div><button type="button" class="btn q" data-a="uebung">${ic('plus', 's')}Übung</button></div>

@@ -36,9 +36,9 @@ Gewöhnliche Skripte in fester Reihenfolge (siehe `app/index.html`), jedes in ei
 | `app/js/einzel.js` (`T.Z`) | Analyse einer einzelnen Einheit ohne Oberfläche: Entkopplung mit Begründung, Blöcke, Runden, ähnliche Einheiten. Gezeichnet wird sie in `einzelbild.js` unter der Einheit |
 | `app/js/util.js` | Text, Symbole, Diagramme (`timeChart`, `weekBars`, `dotChart`, `spark`) und ihr Rahmen (`fig`, `mehr`), Tabellen, Hinweise, Zahlenfelder (`zahlFeld`, `feldZahl`) |
 | `app/js/gh.js` (`GH`) | Speicher über die GitHub-Schnittstelle: lesen, zusammenführen, Zwischenspeicher, ein Commit je Schub (10 s nach der letzten Änderung, spätestens nach 60 s, beim Verlassen der App sofort) |
-| `app/js/store.js` | Zustand `T.S`, `T.put`, `T.del`, abgeleitete Listen (`T.acts()`, `T.plans()`, `T.env()`) |
+| `app/js/store.js` | Zustand `T.S`, `T.put`, `T.del`, abgeleitete Listen (`T.acts()`, `T.plans()`, `T.env()`), ohne ausgeblendete Sportarten (`T.an`). Alles steht in `T.alleActs()` und `T.allePlans()` |
 | `app/js/host.js` | Alles, was mit GitHub zu tun hat: Anmeldung, Automatik, Stand der Übertragung |
-| `season.js`, `views.js`, `day.js`, `puls.js`, `eintragen.js`, `progress.js`, `analyse.js`, `daten.js` | die Ansichten |
+| `season.js`, `views.js`, `day.js`, `puls.js`, `eintragen.js`, `progress.js`, `analyse.js`, `daten.js` | die Ansichten, `daten.js` sind die Einstellungen |
 | `analysesport.js` | Analyse für alle Sportarten zusammen, Kraft, Laufen und Schwimmen. Rad und gemeinsame Bausteine (`T.ANA`) stehen in `analyse.js` |
 | `kraftplan.js`, `kraftverlauf.js` | Bereich „Kraft“ mit Plan-Editor, Rückblick unter „Fortschritt“ |
 | `training.js` | laufendes Krafttraining: Sätze abhaken, Pausentimer, wacher Bildschirm, Abschluss |
@@ -77,6 +77,8 @@ Die Felder der Daten beschreibt `vorlage/CLAUDE.md`. Ändert sich dort etwas, be
 **Ampel und Laufziel:** `T.ampel` und `T.laufZiel` in `app/js/model.js`, ohne Oberfläche und mit Tests in `test/metrics.test.mjs`.
 
 **Neue Ansicht oder neuer Knopf:** `data-a="name"` ins HTML, Funktion nach `T.ACT.name`.
+
+**Auswahl von Sportarten:** immer `T.SPORT.filter(T.an)`, nie eine eigene Liste. Was in den Einstellungen ausgeblendet ist (`aus` in `config/main.json`), darf nirgends auftauchen.
 
 **Neues Feld in den Daten:** auch in `test/beispiel.mjs` aufnehmen. `test/schadtext.test.mjs` prüft dann, dass es überall als Text erscheint.
 

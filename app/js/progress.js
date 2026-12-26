@@ -17,12 +17,11 @@
   };
   const sign = (x, d = 0) => (x > 0 ? '+' : x < 0 ? '−' : '±') + nf(Math.abs(x), d);
   const R = { '12w': ['12 Wochen', 84], '6m': ['6 Monate', 183], all: ['Alles', 0] };
-  const col = s => `var(--${s})`,
-    SPORT = ['ride', 'gym', 'run', 'swim'];
+  const col = s => `var(--${s})`;
   // Auswahl oben auf „Fortschritt“ und „Analyse“, beide merken sich dieselbe Sportart
-  T.sport = () => (SPORT.includes(T.ui.sport) ? T.ui.sport : 'alle');
+  T.sport = () => (T.SPORT.includes(T.ui.sport) && T.an(T.ui.sport) ? T.ui.sport : 'alle');
   T.sportWahl = () =>
-    `<div class="seg sportwahl" role="group" aria-label="Sportart">${['alle', ...SPORT].map(k => `<button type="button" data-a="sport" data-s="${k}" aria-pressed="${k === T.sport()}">${k === 'alle' ? 'Alle' : T.SP[k]}</button>`).join('')}</div>`;
+    `<div class="seg sportwahl" role="group" aria-label="Sportart">${['alle', ...T.SPORT.filter(T.an)].map(k => `<button type="button" data-a="sport" data-s="${k}" aria-pressed="${k === T.sport()}">${k === 'alle' ? 'Alle' : T.SP[k]}</button>`).join('')}</div>`;
   let jobs = []; // Diagramme, die nach dem Einsetzen gezeichnet werden
   const fig = T.fig;
   const none = t => `<p class="muted" style="padding:18px 0">${esc(t)}</p>`;
@@ -115,7 +114,7 @@
         fig(
           'c-fit' + id,
           `${rad}Fitness ${nf(n.c)}${n.c < mx.c - 1 ? `, Höchstwert ${nf(mx.c)} am ${D.short(mx.d)}` : ', so hoch wie nie in diesem Zeitraum'}`,
-          nur ? 'Nur Radeinheiten' : 'Rad, Kraft, Laufen und Schwimmen zusammen',
+          nur ? 'Nur Radeinheiten' : 'Alle Sportarten zusammen',
           {
             info: `Fitness ist der Belastungsschnitt über etwa 6 Wochen, Ermüdung der über eine Woche. Beide in TSS pro Tag, eigene Rechnung der App.${nur ? '' : ' Beim Krafttraining ist die Belastung aus Dauer und Anstrengung geschätzt.'}`,
             legend: T.legend([
@@ -237,7 +236,7 @@
   function beides(from, h) {
     const K = T.K,
       q = T.B.beides(
-        T.tests(),
+        T.an('ride') ? T.tests() : [],
         K.reihen(
           K.verlauf(
             T.gymActs().filter(a => a.date >= from),
@@ -247,9 +246,9 @@
         from
       ),
       teil = [
-        q.ur ? `FTP ${sign(q.pr)}\u00a0% aus ${nf(q.tests)} Tests` : 'Rad: noch kein zweiter Test',
-        q.uk ? `Kraft ${sign(q.pk)}\u00a0% aus ${nf(q.n)} Übungen` : 'Kraft: noch zu wenig Trainings'
-      ];
+        T.an('ride') && (q.ur ? `FTP ${sign(q.pr)}\u00a0% aus ${nf(q.tests)} Tests` : 'Rad: noch kein zweiter Test'),
+        T.an('gym') && (q.uk ? `Kraft ${sign(q.pk)}\u00a0% aus ${nf(q.n)} Übungen` : 'Kraft: noch zu wenig Trainings')
+      ].filter(Boolean);
     if (!q.ur && !q.uk) return;
     h.push(
       fig('c-beides', [q.ur && `Rad ${q.ur}`, q.uk && `Kraft ${q.uk}`].filter(Boolean).join(', '), teil.join(' · '), {
@@ -325,7 +324,7 @@
         ...x,
         plan: x.plan + T.sum(Object.keys(x.w.soll), s => (s === 'ride' ? 0 : x.w.soll[s])) / 3600
       })),
-      sp = SPORT.concat('other').filter(s => W.some(x => x.w.ist[s])),
+      sp = T.SPORT.concat('other').filter(s => W.some(x => x.w.ist[s])),
       je = x => T.sum(sp, s => x.w.ist[s] || 0),
       ges = T.sum(W, je);
     if (!ges) return h.length ? `<div class="figs">${h.join('')}</div>` : none('In diesem Zeitraum gibt es kein Training.');

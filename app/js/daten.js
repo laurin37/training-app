@@ -1,4 +1,4 @@
-/* Daten und Einstellungen: Werte, Tests, Zonen, Sicherung. Die Verbindungen kommen aus host.js */
+/* Einstellungen: Sportarten, Werte, Tests, Zonen, Sicherung. Die Verbindungen kommen aus host.js */
 (function () {
   'use strict';
   const T = window.T,
@@ -9,16 +9,44 @@
     nf = T.nf;
   let laedt = false, // Sicherung wird gerade zusammengestellt
     sagt = ''; // Meldung dazu
-  T.viewData = function (el) {
+  const test = (c, t) =>
+    `<div class="panel"><h2>Neuer Test</h2><p class="muted" style="margin:4px 0 14px">FTP = beste Minute im Ramp-Test × ${nf(c.ramp.ftp, 3)}</p><form class="form" id="f-test"><div class="f2"><label class="fld">Datum<input type="date" id="t-date" value="${t}" required></label><label class="fld">Beste Minute (W)${T.zahlFeld('t-best', 100, 700, null, 'placeholder="370"')}</label><label class="fld">oder CP (W)${T.zahlFeld('t-cp', 100, 500)}</label></div><p class="b" id="t-out"></p><button class="btn">Übernehmen</button></form></div>`;
+  // Je Sportart eine Zeile mit Schalter. Ausgeblendet heißt nur: nicht mehr zu sehen, gelöscht wird nichts
+  const sportarten = () => {
+    const an = T.SPORT.filter(T.an),
+      heute = D.today(),
+      zeile = s => {
+        const n = T.alleActs().filter(a => a.sport === s && !a.cm).length,
+          p = T.allePlans().filter(x => x.sport === s && x.type !== 'ruhe' && x.date >= heute && !x.status).length;
+        return `<label class="sw sport ${s}"><span class="tile">${ic(s)}</span><span>${T.SP[s]}<small>${[n ? `${nf(n)} ${n === 1 ? 'Einheit' : 'Einheiten'}` : 'Noch keine Einheit', p ? nf(p) + ' geplant' : ''].filter(Boolean).join(', ')}</small></span><input type="checkbox" role="switch" id="sp-${s}" data-sportan="${s}"${T.an(s) ? ' checked' : ''}${an.length === 1 && T.an(s) ? ' disabled' : ''}></label>`;
+      };
+    return `<div class="panel" id="sportarten"><h2>Sportarten</h2><p class="muted" style="margin:4px 0 8px">Was aus ist, verschwindet überall in der App.</p>${T.SPORT.map(zeile).join('')}${T.mehr('Deine Daten bleiben erhalten und sind beim Einschalten wieder da. Fitness, Form und Ampel rechnen weiter mit allen Einheiten. Geplante Einheiten bleiben im Plan und gehen weiter an Intervals.icu. Eine Sportart bleibt immer an.')}</div>`;
+  };
+  document.addEventListener('change', e => {
+    const s = e.target.dataset.sportan;
+    if (!s) return;
+    const setze = an => {
+      const cfg = Object.assign({}, S.cfg, { aus: T.aus(S.cfg).filter(x => x !== s) });
+      if (!an) cfg.aus.push(s);
+      if (!cfg.aus.length) delete cfg.aus;
+      T.put('config', 'main', cfg).catch(() => {});
+      T.go({}, true); // auch die Leiste oben und unten ändert sich
+      const x = T.$('#sp-' + s);
+      if (x) x.focus({ preventScroll: true });
+    };
+    setze(e.target.checked);
+    T.toast(`${T.SP[s]} ${T.an(s) ? 'eingeblendet' : 'ausgeblendet'}`, () => setze(!T.an(s)));
+  });
+  T.viewEinst = function (el) {
     const c = S.cfg,
       t = D.today(),
       fi = T.ftpAt(c, t, true),
       fo = T.ftpAt(c, t, false),
-      is = S.owner !== false;
-    el.innerHTML = `<section class="band"><div class="wrap"><h1>Daten und Verbindungen</h1><div class="two"><div class="wrap">
-${T.host.html(is)}</div>
-  <div class="wrap"><div class="panel"><h2>Deine Werte</h2><form class="form" id="f-cfg" style="margin-top:14px"><div class="f2"><label class="fld">Gewicht (kg)${T.zahlFeld('v-kg', 40, 150, c.kg)}</label><label class="fld">HFmax${T.zahlFeld('v-hf', 120, 230, c.hfMax)}</label><label class="fld">Schwellenpuls${T.zahlFeld('v-lt', 100, 210, c.lthr)}</label></div><button class="btn">Speichern</button></form><p class="muted sm" style="margin-top:12px">Gilt nur hier, nicht in Intervals.icu.</p></div>
-  <div class="panel"><h2>Neuer Test</h2><p class="muted" style="margin:4px 0 14px">FTP = beste Minute im Ramp-Test × ${nf(c.ramp.ftp, 3)}</p><form class="form" id="f-test"><div class="f2"><label class="fld">Datum<input type="date" id="t-date" value="${t}" required></label><label class="fld">Beste Minute (W)${T.zahlFeld('t-best', 100, 700, null, 'placeholder="370"')}</label><label class="fld">oder CP (W)${T.zahlFeld('t-cp', 100, 500)}</label></div><p class="b" id="t-out"></p><button class="btn">Übernehmen</button></form></div>
+      is = S.owner !== false,
+      rad = T.an('ride');
+    el.innerHTML = `<section class="band"><div class="wrap"><h1>Einstellungen</h1><div class="two"><div class="wrap">${sportarten()}
+  <div class="panel"><h2>Deine Werte</h2><form class="form" id="f-cfg" style="margin-top:14px"><div class="f2"><label class="fld">Gewicht (kg)${T.zahlFeld('v-kg', 40, 150, c.kg)}</label><label class="fld">HFmax${T.zahlFeld('v-hf', 120, 230, c.hfMax)}</label><label class="fld">Schwellenpuls${T.zahlFeld('v-lt', 100, 210, c.lthr)}</label></div><button class="btn">Speichern</button></form><p class="muted sm" style="margin-top:12px">Gilt nur hier, nicht in Intervals.icu.</p></div></div>
+  <div class="wrap">${rad ? test(c, t) : ''}
   <div class="panel"><h2>Zonen</h2><p class="muted" style="margin:4px 0 10px">FTP ${nf(fi)} W am Trainer, ${nf(fo)} W draußen.</p>${T.table(
     ['Zone', '% FTP', 'Trainer (W)', 'Draußen (W)', 'Puls'],
     (c.zonen || []).map(z => [
@@ -29,8 +57,9 @@ ${T.host.html(is)}</div>
       z[4]
     ]),
     'nw'
-  )}</div>
-  ${T.host.claude()}
+  )}</div></div></div></div></section>
+<section class="band" style="background:var(--soft)"><div class="wrap"><h2>Daten und Verbindungen</h2><div class="two"><div class="wrap">${T.host.html(is)}</div>
+  <div class="wrap">${T.host.claude()}
   <div class="panel"><h2>Sicherung</h2><p style="margin:4px 0 14px">Alles in einer Datei. Einspielen ergänzt nur, was hier fehlt.</p><div class="row"><button type="button" class="btn" data-a="export"${laedt ? ' disabled' : ''}>${ic('dl', 's')}Alles herunterladen</button>${is ? '<button type="button" class="btn q" data-a="einspielen">Sicherung einspielen</button>' : ''}</div><p id="sich-out" class="b" style="margin-top:12px" role="status">${esc(sagt)}</p></div></div></div></div></section>`;
   };
   T.testOut = () => {
