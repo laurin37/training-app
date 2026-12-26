@@ -4,15 +4,29 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
+import { gzipSync } from 'node:zlib';
 import { abgleich } from '../scripts/abgleich.mjs';
 import { D, Ordner, T } from '../scripts/lib/daten.mjs';
+import { fitRunden } from '../scripts/lib/fit.mjs';
+import { fitDatei } from './fit.mjs';
 import { beispiel, strom } from './beispiel.mjs';
 
 const HEUTE = '2026-12-25',
   JETZT = new Date('2026-12-25T10:00:00Z'),
   I = {};
 const leer = () =>
-  Object.assign(I, { ev: new Map(), n: 9000, akt: [], stroeme: {}, down: 0, stromDown: 0, rufe: [], uidOk: true, schlecht: null });
+  Object.assign(I, {
+    ev: new Map(),
+    n: 9000,
+    akt: [],
+    stroeme: {},
+    dateien: {},
+    down: 0,
+    stromDown: 0,
+    rufe: [],
+    uidOk: true,
+    schlecht: null
+  });
 let server, api;
 before(async () => {
   server = createServer(async (q, a) => {
@@ -40,6 +54,13 @@ before(async () => {
     const s = p.match(/^\/activity\/(\w+)\/streams\.json$/);
     if (s && I.stromDown) return zurueck(I.stromDown, { error: 'x' });
     if (s) return I.stroeme[s[1]] ? zurueck(200, I.stroeme[s[1]]) : zurueck(404, { error: 'none' });
+    const f = p.match(/^\/activity\/(\w+)\/file$/);
+    if (f) {
+      const x = I.dateien[f[1]];
+      if (typeof x === 'number' || !x) return zurueck(x || 404, { error: 'x' });
+      a.writeHead(200, { 'Content-Type': 'application/octet-stream' });
+      return a.end(x);
+    }
     if (m === 'GET' && p === '/events')
       return zurueck(
         200,
@@ -513,4 +534,59 @@ test('Unlesbare Datei hält den Rest nicht auf', async () => {
   assert.equal(I.ev.size, n);
   assert.match(r.status.meldung, /Unlesbar: plan\/2026-12-30-run\.json/);
   assert.match(readFileSync(join(dir, 'plan', '2026-12-30-run.json'), 'utf8'), /^\{"date"/);
+});
+
+/* ---------- Runden vom Gerät ---------- */
+const DREI = [
+    [0, 600, 5000],
+    [600, 900, 7500],
+    [1500, SEK - 1500, 6000]
+  ],
+  RUNDEN = fitDatei({ messungen: [0, 1, 2], runden: DREI });
+
+test('Runden kommen aus der Originaldatei mit', async () => {
+  const dir = ordner(fahrt('i1', '2026-12-24'));
+  I.dateien.i1 = RUNDEN;
+  await lauf(dir);
+  assert.deepEqual(new Ordner(dir).act.get('i1').rd, DREI);
+});
+test('Runden: erst nicht erreichbar, dann nachgeholt, geprüfter Puls bleibt', async () => {
+  const dir = ordner(fahrt('i1', '2026-12-24')),
+    lies = () => new Ordner(dir).act.get('i1');
+  I.dateien.i1 = 500;
+  await lauf(dir);
+  assert.equal(lies().rd, undefined);
+  const a = geprueft(dir, 'i1');
+  I.dateien.i1 = RUNDEN;
+  await lauf(dir);
+  assert.deepEqual(lies(), { ...a, rd: DREI });
+  I.rufe = [];
+  await lauf(dir);
+  assert.ok(!I.rufe.some(r => r.includes('/file')), 'danach fragt der Abgleich nicht mehr');
+});
+test('Ohne Originaldatei oder mit einer einzigen Runde bleibt die Liste leer', async () => {
+  const dir = ordner(fahrt('i1', '2026-12-24'), fahrt('i2', '2026-12-23'), fahrt('i3', '2026-12-22'));
+  I.dateien.i2 = fitDatei({ runden: [[0, SEK, 18000]] });
+  I.dateien.i3 = Buffer.from('<gpx></gpx>');
+  await lauf(dir);
+  for (const id of ['i1', 'i2', 'i3']) assert.deepEqual(new Ordner(dir).act.get(id).rd, [], id);
+});
+test('FIT-Datei lesen: beide Byte-Reihenfolgen, Zeit ab der ersten Messung, gepackt, beschädigt', () => {
+  const runden = [
+      [2, 100, 300],
+      [102, 50, null]
+    ],
+    soll = [
+      [0, 100, 300],
+      [100, 150, null]
+    ];
+  for (const gross of [false, true]) {
+    const b = fitDatei({ messungen: [2, 3], runden, gross });
+    assert.deepEqual(fitRunden(b), soll);
+    assert.deepEqual(fitRunden(gzipSync(b)), soll);
+  }
+  assert.deepEqual(fitRunden(fitDatei({ messungen: [], runden })), []);
+  for (const x of ['', 'kein FIT, sondern Text']) assert.equal(fitRunden(Buffer.from(x)), null);
+  const b = fitDatei({ runden });
+  for (let n = 0; n < b.length; n++) fitRunden(b.subarray(0, n)); // darf nie abstürzen oder hängen
 });

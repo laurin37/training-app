@@ -1,6 +1,7 @@
 // Austausch mit Intervals.icu: geplante Einheiten hin, fertige Einheiten zurück.
 // Strava-Aktivitäten gibt Intervals.icu nicht weiter; MyWhoosh und Wahoo müssen dort direkt verbunden sein.
-import { D, T } from './daten.mjs';
+import { D, T, TM } from './daten.mjs';
+import { fitRunden } from './fit.mjs';
 
 const ART = { ride: 'Ride', run: 'Run', swim: 'Swim', gym: 'WeightTraining' };
 const PASST = { ride: /ride|cycl/i, run: /run/i, swim: /swim/i, gym: /weight|strength/i };
@@ -31,7 +32,8 @@ export class Intervals {
         }
         return { code: 0, text: String(e.message || e) };
       }
-      const text = await r.text();
+      const roh = Buffer.from(await r.arrayBuffer()),
+        text = roh.toString();
       if ((r.status === 429 || r.status >= 500) && i < 2 && methode === 'GET') {
         await new Promise(x => setTimeout(x, this.warten * (i + 1)));
         continue;
@@ -42,7 +44,7 @@ export class Intervals {
       } catch (e) {
         /* bleibt Text */
       }
-      return { code: r.status, text, json };
+      return { code: r.status, text, json, roh };
     }
   }
 }
@@ -276,8 +278,25 @@ const KANAL = {
   heartrate: 'heart_rate',
   cadence: 'cadence',
   velocity_smooth: 'velocity_smooth',
-  distance: 'distance'
+  distance: 'distance',
+  altitude: 'altitude'
 };
+const RUNDEN_TAGE = 3; // so lange versucht der Abgleich, fehlende Runden nachzuholen
+// Verlauf einer Einheit: { s Antwort, st Reihen }
+async function stroeme(api, id) {
+  const s = await api.ruf('GET', `/activity/${encodeURIComponent(id)}/streams.json?types=${Object.keys(KANAL).join(',')}`),
+    st = {};
+  for (const k of gut(s) && Array.isArray(s.json) ? s.json : [])
+    if (KANAL[k.type] && Array.isArray(k.data) && k.data.some(v => v)) st[KANAL[k.type]] = k.data;
+  return { s, st };
+}
+// Runden stehen nur in der Originaldatei vom Gerät. Was Intervals.icu selbst als Intervalle erkennt, sind keine.
+// null: gerade nicht erreichbar, der nächste Lauf versucht es wieder. Leer: Es gibt keine
+async function runden(api, id, st) {
+  const r = await api.ruf('GET', `/activity/${encodeURIComponent(id)}/file`);
+  if (!gut(r) && r.code !== 404 && !dauerhaft(r)) return null;
+  return TM.rundenLage(st, gut(r) ? fitRunden(r.roh) : []);
+}
 const RUECK = 30, // Tage, die jeder Lauf zurückschaut: Manche Fahrt kommt erst Tage später an
   RUECK_VOLL = 90, // bei „voll“ und nach einer langen Pause
   WARTEN = 45; // Minuten, die eine Einheit dort fehlen muss, bevor sie hier verschwindet
@@ -318,6 +337,12 @@ export async function einheitenHolen(api, ordner, t, { voll = false, jetzt = new
     };
     if (alt && !alt.part && Math.abs(alt.sec - o.sec) <= 2) {
       umbenannt();
+      const da = ordner.act.get(a.id);
+      if (da && !da.rd && tag >= D.add(t, -RUNDEN_TAGE) && ordner.lies('trace', a.id)) {
+        const { st } = await stroeme(api, a.id),
+          rd = st.time && st.time.length > 30 ? await runden(api, a.id, st) : null;
+        if (rd) ordner.schreib('act', a.id, Object.assign({}, da, { rd }));
+      }
       continue;
     }
     const messbar = ['ride', 'run', 'swim'].includes(o.sport) && !o.cm,
@@ -327,14 +352,13 @@ export async function einheitenHolen(api, ordner, t, { voll = false, jetzt = new
     if (doppelt.length && !vonHand) continue;
     let verlauf = null;
     if (messbar) {
-      const s = await api.ruf('GET', `/activity/${encodeURIComponent(a.id)}/streams.json?types=${Object.keys(KANAL).join(',')}`),
-        st = {};
-      for (const k of gut(s) && Array.isArray(s.json) ? s.json : [])
-        if (KANAL[k.type] && Array.isArray(k.data) && k.data.some(v => v)) st[KANAL[k.type]] = k.data;
+      const { s, st } = await stroeme(api, a.id);
       if (st.time && st.time.length > 30) {
         const f = T.actFull(o, st, cfg, alt);
         o = f.act;
         verlauf = f.trace;
+        const rd = await runden(api, a.id, st);
+        if (rd || (alt && alt.rd)) o.rd = rd || alt.rd;
         if (o.est && o.hr && o.hrq > 70)
           o.tss = Math.round((o.sec / 3600) * 100 * Math.pow(Math.max(0.1, (o.hr - 60) / ((cfg.lthr || 175) - 60)), 1.6));
       } else if (!gut(s) && s.code !== 404) {

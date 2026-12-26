@@ -124,8 +124,8 @@
       ])
     };
   };
-  const runden = function (a, tr) {
-    const r = Z.runden(a, tr, S.cfg);
+  const runden = function (a, tr, geraet) {
+    const r = Z.runden(a, tr, S.cfg, geraet);
     if (!r) return null;
     const l = r.l,
       feld = l[0].w != null ? 'w' : l[0].v != null ? 'v' : 'hr',
@@ -134,33 +134,50 @@
       h = da.length >> 1,
       schnitt = z => T.sum(z, x => x[feld] * x.dauer) / T.sum(z, x => x.dauer),
       d = h ? (schnitt(da.slice(-h)) / schnitt(da.slice(0, h)) - 1) * 100 : 0,
-      einheit = r.nach === 'km' ? 'Kilometer' : r.nach === 'm' ? '200-m-Abschnitte' : 'Abschnitte',
+      einheit = geraet ? 'Runden vom Gerät' : r.nach === 'km' ? 'Kilometer' : r.nach === 'm' ? '200-m-Abschnitte' : 'Abschnitte',
       wie = { w: ['mehr Leistung', 'weniger Leistung'], v: ['schneller', 'langsamer'], hr: ['mehr Puls', 'weniger Puls'] }[feld],
       t = (v, sp) => (sp === 'ride' ? nf(v * 3.6, 1) + ' km/h' : tempo(v, sp) + (sp === 'swim' ? ' min/100 m' : ' min/km')),
+      mal = T.kadenzMal(a),
+      // Sind die Runden verschieden lang, sagt der Vergleich der Hälften nichts. Dann zählt die beste
+      langs = l.slice(0, -1).map(x => x.dauer),
+      gleich = !geraet || (l.length > 3 && Math.max(...langs) <= 1.15 * Math.min(...langs)),
+      beste = l.reduce((m, x, i) => (x.dauer >= 30 && x[feld] > (m < 0 ? -1 : l[m][feld]) ? i : m), -1),
       name = (x, i) =>
-        r.nach === 'km'
-          ? `Kilometer ${i + 1}`
-          : r.nach === 'm'
-            ? `${i * 200} bis ${(i + 1) * 200} m`
-            : `${T.ms(x.von)} bis ${T.ms(x.von + x.dauer)}`,
+        geraet
+          ? `Runde ${i + 1}`
+          : r.nach === 'km'
+            ? `Kilometer ${i + 1}`
+            : r.nach === 'm'
+              ? `${i * 200} bis ${(i + 1) * 200} m`
+              : `${T.ms(x.von)} bis ${T.ms(x.von + x.dauer)}`,
       spalten = [
         ['Dauer', x => T.ms(x.dauer)],
+        l.some(x => x.m) && ['Strecke', x => (x.m ? nf(x.m / 1000, 2) + ' km' : '–')],
         l.some(x => x.v != null) && ['Tempo', x => t(x.v, a.sport)],
         l.some(x => x.w != null) && ['Leistung', x => nf(x.w) + ' W'],
         l.some(x => x.hr) && ['Puls', x => nf(x.hr)],
         l.some(x => x.ef) && [a.sport === 'ride' ? 'Watt je Schlag' : 'Meter je Schlag', x => nf(x.ef, 2)],
-        l.some(x => x.cad) && ['Kadenz', x => nf(x.cad)]
+        l.some(x => x.cad) && ['Kadenz', x => nf(x.cad && x.cad * mal)]
       ].filter(Boolean);
     return {
       l: l.map((x, i) => ({
         ...x,
+        cad: x.cad && x.cad * mal,
         n: name(x, i),
-        x: r.nach === 'km' ? String(i + 1) : r.nach === 'm' ? String((i + 1) * 200) : T.uhr(x.von, a.sec)
+        x: geraet || r.nach === 'km' ? String(i + 1) : r.nach === 'm' ? String((i + 1) * 200) : T.uhr(x.von, a.sec)
       })),
-      titel: Math.abs(d) < 3 ? 'Gleichmäßig von Anfang bis Ende' : `Zweite Hälfte ${nf(Math.abs(d))} % ${wie[d > 0 ? 0 : 1]}`,
+      titel: !gleich
+        ? beste < 0
+          ? `${l.length} Runden`
+          : `Runde ${beste + 1} war die ${feld === 'v' ? 'schnellste' : feld === 'w' ? 'stärkste' : 'mit dem höchsten Puls'}: ${feld === 'v' ? t(l[beste].v, a.sport) : nf(l[beste][feld]) + (feld === 'w' ? ' W' : ' bpm')}`
+        : Math.abs(d) < 3
+          ? 'Gleichmäßig von Anfang bis Ende'
+          : `Zweite Hälfte ${nf(Math.abs(d))} % ${wie[d > 0 ? 0 : 1]}`,
       kurz: `${l.length} ${einheit}${r.nach === 'min' ? ` zu ${r.je} min` : ''}`,
-      xn: r.nach === 'km' ? 'Kilometer' : r.nach === 'm' ? 'Meter' : 'Beginn',
-      info: `Die App teilt die Einheit selbst ein. Rundentasten vom Gerät kommen nicht mit.${r.nach === 'min' ? ' Für die Überschrift zählen der erste und der letzte Abschnitt bei mehr als vier nicht mit, dort liegen Ein- und Ausfahren.' : ''}`,
+      xn: geraet ? 'Runde' : r.nach === 'km' ? 'Kilometer' : r.nach === 'm' ? 'Meter' : 'Beginn',
+      info: geraet
+        ? 'So hat dein Gerät die Runden gespeichert, von dir gedrückt oder automatisch. Pausen zählen nicht zur Dauer.'
+        : `Die App teilt die Einheit selbst ein.${r.nach === 'min' ? ' Für die Überschrift zählen der erste und der letzte Abschnitt bei mehr als vier nicht mit, dort liegen Ein- und Ausfahren.' : ''}`,
       tab: T.table(
         ['', ...spalten.map(s => s[0])],
         l.map((x, i) => [name(x, i), ...spalten.map(s => s[1](x))]),
@@ -187,7 +204,7 @@
       ys = pts.map(x => x.y).concat(soll.map(x => x[1])),
       mitte = (Math.min(...ys) + Math.max(...ys)) / 2,
       halb = Math.max((Math.max(...ys) - Math.min(...ys)) * 0.65, (k === 'v' ? min / 3.6 : min) / 2);
-    for (const b of T.$$('.seg button', box)) b.setAttribute('aria-pressed', String(b.dataset.n === k));
+    for (const b of T.$$('[data-werte] button', box)) b.setAttribute('aria-pressed', String(b.dataset.n === k));
     T.$('[data-soll]', box).innerHTML = soll.length
       ? T.legend([
           [`var(--${a.sport})`, 'Ist'],
@@ -204,6 +221,7 @@
       xt: r.l.map((_, i) => i).filter(i => i % je === 0),
       xf: i => r.l[i].x,
       yf: txt,
+      yt: pace && a.sport === 'run' ? T.paceTicks((mitte - halb) * 3.6, (mitte + halb) * 3.6).map(v => v / 3.6) : null,
       yn: `${n}, ${einheit}`,
       xn: r.xn,
       label: `${n} je ${r.xn === 'Block' ? 'Block' : 'Abschnitt'}`,
@@ -227,20 +245,35 @@
     });
   };
   const teile = function (el, p, a, tr) {
-    const r = bloecke(p, a, tr) || runden(a, tr);
-    if (!r) return;
-    const da = Object.keys(WERT).filter(k => r.l.some(x => x[k] != null && isFinite(x[k])));
-    if (!da.length) return;
+    const b = bloecke(p, a, tr),
+      auto = b ? null : runden(a, tr),
+      quellen = [
+        ['Blöcke', b],
+        ['Runden', runden(a, tr, true)],
+        [a.sport === 'run' ? 'Kilometer' : a.sport === 'swim' ? '200 m' : 'Zeit', auto]
+      ].filter(x => x[1]);
+    if (!quellen.length) return;
     const box = document.createElement('div');
     el.append(box);
+    teil(box, a, quellen, (quellen.find(x => x[0] === T.ui.einteilung) || quellen[0])[0]);
+  };
+  const teil = function (box, a, quellen, wahl) {
+    const r = quellen.find(x => x[0] === wahl)[1];
+    const da = Object.keys(WERT).filter(k => r.l.some(x => x[k] != null && isFinite(x[k])));
+    if (!da.length) return;
     box.innerHTML = T.fig('ez-teile-' + esc(a.id), r.titel, r.kurz, {
-      legend: `<div class="seg" role="group" aria-label="Wert im Diagramm">${da.map(k => `<button type="button" data-n="${k}">${WERT[k][0]}</button>`).join('')}</div><div data-soll></div>`,
+      legend: `${quellen.length > 1 ? `<div><div class="seg" data-quelle role="group" aria-label="Einteilung">${quellen.map(([n]) => `<button type="button" aria-pressed="${n === wahl}">${n}</button>`).join('')}</div></div>` : ''}<div class="seg" data-werte role="group" aria-label="Wert im Diagramm">${da.map(k => `<button type="button" data-n="${k}">${WERT[k][0]}</button>`).join('')}</div><div data-soll></div>`,
       info: r.info,
       tab: r.tab
     });
     // Erst zeigen, was bei dieser Einheit am meisten sagt: beim Laufen und Schwimmen das Tempo, auf dem Rad den Puls
     const start = da.includes(T.ui.einzel) ? T.ui.einzel : a.sport !== 'ride' && da.includes('v') ? 'v' : da[0];
-    for (const b of T.$$('.seg button', box))
+    for (const b of T.$$('[data-quelle] button', box))
+      b.onclick = () => {
+        T.ui.einteilung = b.textContent;
+        teil(box, a, quellen, b.textContent);
+      };
+    for (const b of T.$$('[data-werte] button', box))
       b.onclick = () => {
         T.ui.einzel = b.dataset.n;
         zeichne(box, a, r, b.dataset.n);

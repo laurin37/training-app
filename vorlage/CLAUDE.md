@@ -86,10 +86,10 @@ Er ändert Pläne auch selbst in der App, deshalb vorher `git pull` und nur die 
 - `config/main.json`: Gewicht, HFmax, CP, W′, `ftpHist` `[{from, in, out}]`, `kgHist` `[{from, kg}]` (Verlauf des Gewichts), Zonen, Prognose, `regeln`, `icu` (welche Sportarten übertragen werden)
 - `block/`: Ziel und Wochen `[{from, h, t}]`, nach Abschluss `sum` (Rückblick)
 - `day/<datum>.json`: Tages-Check: `legs` 1–5, `sleep` h, `stomach` 0–3, `gh` g KH/h, `felt` (−1 leichter, 0 wie geplant, 1 schwerer), `krank: 1`, `weh` Schmerzen 0–3 mit Stelle `wo`, `note`
-- `act/`: fertige Einheiten. `iv` = Belastungsblöcke `[Start s, Dauer s, W, Puls, Kadenz, Kadenz Anfang, Kadenz Ende, kJ davor]`; Kraft: `ex` `[[Übung, Sätze, kg, Wdh., geschätztes Maximum]]`, `k` = Sätze als Text, ohne Aufwärmsätze, `rir` = Reserve je Satz („–“ ohne Angabe), `gp` und `gt` = Plan und Training, zu dem es gehört, `leicht` = bewusst leichter, `rpe` = Anstrengung 1–10 (daraus die Belastung: Stunden × rpe², ohne Angabe 6, leicht 4), `txt` = seine Notiz
+- `act/`: fertige Einheiten. `iv` = Belastungsblöcke `[Start s, Dauer s, W, Puls, Kadenz, Kadenz Anfang, Kadenz Ende, kJ davor]`, `rd` = Runden vom Gerät `[Start s, Dauer s, Meter]`, leer heißt keine; Kraft: `ex` `[[Übung, Sätze, kg, Wdh., geschätztes Maximum]]`, `k` = Sätze als Text, ohne Aufwärmsätze, `rir` = Reserve je Satz („–“ ohne Angabe), `gp` und `gt` = Plan und Training, zu dem es gehört, `leicht` = bewusst leichter, `rpe` = Anstrengung 1–10 (daraus die Belastung: Stunden × rpe², ohne Angabe 6, leicht 4), `txt` = seine Notiz
 - `gym/`: Trainingspläne für Kraft, siehe oben
 - Puls in `act/`: `hrOk` = gültige Abschnitte `[[von s, bis s]]`, `hrBy: 1` = von ihm selbst geprüft. Alle Pulswerte kommen nur aus `hrOk`. **Geprüfte Abschnitte nie ändern**
-- `trace/`: Verlauf zum Diagramm, `h` = ungefilterter Puls alle 5 Sekunden
+- `trace/`: Verlauf zum Diagramm, `h` = ungefilterter Puls alle 5 Sekunden, `v` = Tempo in cm/s, `alt` = Höhe in m
 - `arch/`: ältere Einheiten und Tages-Checks gebündelt in `items`; eine Datei in `act/` oder `day/` geht vor
 - `test/<datum>-<ramp|cp>.json`: Tests. Nach jedem Test auch `ftpHist` ergänzen
 - `event/`: Rennen und Termine (`bis` = Text nach „Noch … Tage bis“). Mit `bereich: "run"` und `lauf: [4, 3, 30]` zählt die App unter „Fortschritt“, Laufen mit: 4 Wochen lang 3 Läufe ab 30 min ohne Schmerzen, auch am Folgetag

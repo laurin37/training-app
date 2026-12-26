@@ -44,7 +44,7 @@ Gewöhnliche Skripte in fester Reihenfolge (siehe `app/index.html`), jedes in ei
 | `training.js` | laufendes Krafttraining: Sätze abhaken, Pausentimer, wacher Bildschirm, Abschluss |
 | `app/js/app.js` | Navigation, Klicks (`data-a="…"` ruft `T.ACT[…]`), Zeichnen |
 | `app/sw.js` | Start ohne Netz und bei schwachem Empfang |
-| `scripts/abgleich.mjs`, `scripts/lib/intervals.mjs` | Austausch mit Intervals.icu |
+| `scripts/abgleich.mjs`, `scripts/lib/intervals.mjs` | Austausch mit Intervals.icu. Runden vom Gerät stehen nur in der Originaldatei, `scripts/lib/fit.mjs` liest sie |
 | `scripts/pruefen.mjs`, `scripts/befunde.mjs` | Pläne prüfen und mit `main` vergleichen, Auswertungen als Text (beides nutzt Claude im Daten-Repository) |
 | `test/dom.mjs` | kleiner Ersatz für den Browser: `oeffne` startet die ganze App in Node, zum Klicken und Tippen, auch auf mehreren Geräten. `test/welt.mjs` legt ein Daten-Repository mit den Beispieldaten dazu an |
 | `vorlage/` | Startinhalt für das Daten-Repository |

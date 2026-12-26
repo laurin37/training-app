@@ -198,6 +198,8 @@
     if (r.tss != null) delete o.est;
     return { act: o, trace: Object.assign({ id: o.id }, tr) };
   };
+  // Schritte pro Minute: Beim Laufen zählen viele Geräte nur ein Bein
+  T.kadenzMal = a => (a.sport === 'run' && a.cad > 0 && a.cad < 120 ? 2 : 1);
   // Pulswerte nach einer neuen Markierung neu rechnen
   T.actPuls = function (a, tr, ranges, cfg, by) {
     const o = Object.assign({}, a),

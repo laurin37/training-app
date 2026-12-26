@@ -109,6 +109,36 @@ test('Runden: Laufen je Kilometer, Rad nach Zeit', () => {
   assert.equal(Z.runden(b, null, cfg), null);
 });
 
+test('Runden vom Gerät: Pausen zählen nicht, Strecke und Tempo aus der Datei', () => {
+  const [a, tr] = lauf([
+      [1000, 3, 140],
+      [1000, 2.5, 150]
+    ]),
+    // 1000 s laufen, 300 s Pause, weiter
+    time = Array.from({ length: 2000 }, (_, i) => i + (i < 1000 ? 0 : 300)),
+    runden = [
+      [0, 500, 1500],
+      [500, 1400, 1700],
+      [1400, 2300, 2300]
+    ];
+  assert.deepEqual(TM.rundenLage({ time }, runden), [
+    [0, 500, 1500],
+    [500, 600, 1700],
+    [1100, 900, 2300]
+  ]);
+  assert.deepEqual(TM.rundenLage({ time }, [[0, 2300, 5500]]), []);
+  a.rd = [
+    [0, 500, 1550],
+    [500, 1500, 3950]
+  ];
+  const r = Z.runden(a, tr, cfg, true);
+  assert.equal(r.nach, 'rd');
+  assert.ok(Math.abs(r.l[0].v - 3.1) < 0.001 && r.l[1].dauer === 1500);
+  assert.ok(Math.abs(r.l[1].hr - 147.7) < 1.5);
+  assert.equal(Z.runden({ ...a, rd: [] }, tr, cfg, true), null);
+  assert.equal(Z.runden(a, tr, cfg).nach, 'km', 'Kilometer gibt es weiter');
+});
+
 test('Ähnliche Einheiten: nur Vergleichbares, mehr Watt allein gilt nicht als effizienter', () => {
   const a = acts.filter(x => x.sport === 'ride' && Z.intervalle(x) && x.name.startsWith('VO2max')).pop(),
     r = Z.aehnlich(a, acts, cfg);
@@ -150,4 +180,28 @@ test('Einheit: Entkopplung, umschaltbare Blöcke, Vergleich', async () => {
   knopf('w').onclick();
   assert.equal(knopf('w').getAttribute('aria-pressed'), 'true');
   assert.match(a.text('.einzel'), /Soll/);
+});
+
+test('Lauf auf seiner Seite: Pace, Puls und Kadenz im Verlauf, Runden und Kilometer umschaltbar', async () => {
+  const w = welt(),
+    [act, trace] = lauf([
+      [1000, 3, 140],
+      [1000, 2.5, 150]
+    ]);
+  act.rd = [
+    [0, 1000, 3000],
+    [1000, 1000, 2500]
+  ];
+  w.lege('act/l', { ...act, date: '2027-03-09', id: undefined });
+  w.lege('trace/l', { ...trace, id: undefined });
+  const a = await w.oeffne();
+  a.T.go({ view: 'kalender', mode: 'tag', einheit: 'l' });
+  await bis(() => a.$('.einzel') && a.$('.einzel').textContent, 'Analyse da');
+  await warte(20);
+  assert.match(a.text('.einzel'), /Runde 1 war die schnellste: 5:33 min\/km/);
+  assert.match(a.text(), /Ø Kadenz ?168/, 'Schritte beider Beine');
+  a.$$('[data-quelle] button')
+    .find(b => b.textContent === 'Kilometer')
+    .onclick();
+  assert.match(a.text('.einzel'), /Zweite Hälfte \d+ % langsamer/);
 });
