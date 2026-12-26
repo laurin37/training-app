@@ -107,3 +107,20 @@ test('Zu wenig Daten werden auch so benannt', () => {
   assert.equal(T.B.pulsLeistung(E, ['a', 'b'], ['a', 'b']).ok, 0);
   assert.equal(T.B.pair(E, 'form', 'legs').why, 'wenig');
 });
+test('Belastung: Kraft zählt über Dauer und Anstrengung, das Rad bleibt für sich lesbar', () => {
+  const t = '2027-03-10',
+    gym = { id: 'g', date: '2027-03-09', start: '08:00', sport: 'gym', sec: 3600 },
+    rad = { id: 'r', date: '2027-03-09', start: '17:00', sport: 'ride', sec: 3600, tss: 50 };
+  assert.deepEqual(
+    [gym, { ...gym, rpe: 8 }, { ...gym, leicht: 1 }, { sport: 'gym', dur: 3600, title: 'Unterkörper 1, leicht' }, rad].map(T.tssVon),
+    [36, 64, 16, 16, 50]
+  );
+  const letzte = (plans, nur, acts = [gym, rad]) => T.load(acts, plans, [], t, t, nur).map(x => x.l);
+  assert.deepEqual(letzte([]), [86, 0]);
+  assert.deepEqual(letzte([], 'ride'), [50, 0]);
+  // Heute: Morgens Kraft gemacht, die Radeinheit am Abend steht noch an und zählt trotzdem schon
+  const plan = { id: 'p', date: t, sport: 'ride', type: 'ga', dur: 3600, tss: 60 },
+    kraft = { id: 'k', date: t, sport: 'gym', type: 'ok', dur: 3600, title: 'Oberkörper 1' };
+  assert.deepEqual(letzte([plan, kraft], '', [gym, rad, { ...gym, id: 'g2', date: t, rpe: 5 }]), [86, 85]);
+  assert.deepEqual(letzte([{ ...plan, status: 'skipped' }], '', [gym, rad]), [86, 0]);
+});

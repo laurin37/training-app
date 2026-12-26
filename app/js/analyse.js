@@ -610,8 +610,8 @@
       ft = T.tests().filter(x => x.ftp),
       t0 = ft.filter(x => x.date < b.from).slice(-1)[0],
       t1 = ft.filter(x => x.date >= b.from && x.date <= b.to).slice(-1)[0],
-      L0 = T.loadAt(b.from),
-      L1 = T.loadAt(b.to < t ? b.to : t);
+      L0 = T.loadAt(b.from, 'ride'),
+      L1 = T.loadAt(b.to < t ? b.to : t, 'ride');
     if (ms.length)
       plot('a-block', el =>
         T.weekBars(el, {
@@ -623,7 +623,7 @@
           rows: ms.map(x => ({ x: x.w.from, v: [(x.s.ist.ride || 0) / 3600], plan: x.w.h, note: x.w.t }))
         })
       );
-    return `<p class="muted" style="max-width:76ch">${esc(b.goal)}</p><dl class="kpi" style="margin:18px 0 22px"><div><dt>Rad</dt><dd>${hh(ist)}<small>Ziel ~${hh(soll)}</small></dd></div><div><dt>Einheiten</dt><dd>${done} / ${R.length}<small>gemacht / geplant</small></dd></div><div><dt>FTP</dt><dd>${t1 ? nf(t1.ftp) + ' W' : t0 ? nf(t0.ftp) + ' W' : '–'}<small>${t1 && t0 ? `${T.sign(t1.ftp - t0.ftp)} W im Block` : t1 ? 'erster Messwert' : 'kein neuer Test'}</small></dd></div><div><dt>Fitness</dt><dd>${L1 ? nf(L1.c) : '–'}<small>${L0 && L1 ? `${T.sign(L1.c - L0.c)} seit Blockbeginn` : ''}</small></dd></div></dl>${
+    return `<p class="muted" style="max-width:76ch">${esc(b.goal)}</p><dl class="kpi" style="margin:18px 0 22px"><div><dt>Rad</dt><dd>${hh(ist)}<small>Ziel ~${hh(soll)}</small></dd></div><div><dt>Einheiten</dt><dd>${done} / ${R.length}<small>gemacht / geplant</small></dd></div><div><dt>FTP</dt><dd>${t1 ? nf(t1.ftp) + ' W' : t0 ? nf(t0.ftp) + ' W' : '–'}<small>${t1 && t0 ? `${T.sign(t1.ftp - t0.ftp)} W im Block` : t1 ? 'erster Messwert' : 'kein neuer Test'}</small></dd></div><div><dt>Rad-Fitness</dt><dd>${L1 ? nf(L1.c) : '–'}<small>${L0 && L1 ? `${T.sign(L1.c - L0.c)} seit Blockbeginn` : ''}</small></dd></div></dl>${
       ms.length
         ? `${T.legend([
             [JETZT, 'Rad'],

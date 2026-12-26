@@ -100,9 +100,12 @@
     });
 
   /* ---------- Alle Sportarten ---------- */
-  function fitness(from, h) {
-    const t = D.today();
-    const L = T.loadAll().filter(x => x.d >= from && x.d <= t);
+  // nur 'ride': dieselben zwei Bilder allein aus den Radeinheiten
+  function fitness(from, h, nur = '') {
+    const t = D.today(),
+      rad = nur ? 'Rad-' : '',
+      id = nur ? 'r' : '';
+    const L = T.loadAll(nur).filter(x => x.d >= from && x.d <= t);
     if (L.length > 3) {
       const n = L[L.length - 1],
         mx = L.reduce((m, x) => (x.c > m.c ? x : m), L[0]),
@@ -110,11 +113,11 @@
         pk = L.filter((x, i) => i % st === 0 || i === L.length - 1);
       h.push(
         fig(
-          'c-fit',
-          `Fitness ${nf(n.c)}${n.c < mx.c - 1 ? `, Höchstwert ${nf(mx.c)} am ${D.short(mx.d)}` : ', so hoch wie nie in diesem Zeitraum'}`,
-          '',
+          'c-fit' + id,
+          `${rad}Fitness ${nf(n.c)}${n.c < mx.c - 1 ? `, Höchstwert ${nf(mx.c)} am ${D.short(mx.d)}` : ', so hoch wie nie in diesem Zeitraum'}`,
+          nur ? 'Nur Radeinheiten' : 'Rad, Kraft, Laufen und Schwimmen zusammen',
           {
-            info: 'Fitness ist der Belastungsschnitt über etwa 6 Wochen, Ermüdung der über eine Woche. Beide in TSS pro Tag, eigene Rechnung der App.',
+            info: `Fitness ist der Belastungsschnitt über etwa 6 Wochen, Ermüdung der über eine Woche. Beide in TSS pro Tag, eigene Rechnung der App.${nur ? '' : ' Beim Krafttraining ist die Belastung aus Dauer und Anstrengung geschätzt.'}`,
             legend: T.legend([
               [col('ride'), 'Fitness', 'l'],
               ['var(--ink2)', 'Ermüdung', 'l']
@@ -125,7 +128,7 @@
                 .slice(-26)
                 .reverse()
                 .map(m => {
-                  const x = T.loadAt(D.add(m, 6) > t ? t : D.add(m, 6));
+                  const x = T.loadAt(D.add(m, 6) > t ? t : D.add(m, 6), nur);
                   return [D.short(m), nf(x.c), nf(x.f), nf(T.formPct(x)) + ' %'];
                 })
             )
@@ -133,7 +136,7 @@
         )
       );
       jobs.push(() =>
-        T.timeChart(T.$('#c-fit'), {
+        T.timeChart(T.$('#c-fit' + id), {
           h: 220,
           y0: 0,
           label: 'Fitness und Ermüdung',
@@ -147,12 +150,12 @@
         L12 = L.filter(x => x.d > D.add(t, -84)),
         deep = L12.filter(x => T.formPct(x) < -30).length;
       h.push(
-        fig('c-form', `Form ${sign(fp)} %: ${T.formText(fp)}`, 'Grün: üblich in Aufbauwochen', {
+        fig('c-form' + id, `${rad}Form ${sign(fp)} %: ${T.formText(fp)}`, 'Grün: üblich in Aufbauwochen', {
           info: `${fp > 20 ? 'So viel Frische kostet auf Dauer Fitness. ' : ''}Aufbauwochen liegen meist zwischen −10 und −30\u00a0%. In den letzten ${Math.round(L12.length / 7)} Wochen lagst du an ${deep} ${deep === 1 ? 'Tag' : 'Tagen'} darunter.`
         })
       );
       jobs.push(() =>
-        T.timeChart(T.$('#c-form'), {
+        T.timeChart(T.$('#c-form' + id), {
           h: 220,
           left: 54,
           y0: -60,
@@ -430,6 +433,7 @@
         })
       );
     }
+    fitness(from, h, 'ride');
     // Wochenstunden
     const W = wochen(from, t);
     if (W.length) {
@@ -445,10 +449,10 @@
             ['var(--ink)', 'geplant', 'o']
           ]),
           tab: T.table(
-            ['Woche ab', 'Rad', 'geplant'],
+            ['Woche ab', 'Rad', 'geplant', 'TSS'],
             W.slice()
               .reverse()
-              .map(x => [D.short(x.m), hh(x.w.ist.ride || 0), x.plan ? nf(x.plan, 1) + ' h' : '–'])
+              .map(x => [D.short(x.m), hh(x.w.ist.ride || 0), x.plan ? nf(x.plan, 1) + ' h' : '–', nf(x.w.tR)])
           )
         })
       );

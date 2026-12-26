@@ -267,6 +267,8 @@
       if (tr || (one && one.sets))
         rows.push(['Sätze', tr && tr.ex.length ? nf(T.sum(tr.ex, e => e.s)) : null, one && one.sets ? nf(one.sets) : null]);
       if (one && one.vol) rows.push(['Volumen', null, nf(one.vol) + ' kg']);
+      if (one && one.rpe) rows.push(['Anstrengung', null, nf(one.rpe) + ' von 10']);
+      rows.push(['Belastung (TSS)', p ? nf(T.tssVon(p)) : null, acts.length ? nf(s(T.tssVon)) + ' geschätzt' : null]);
       return rows;
     }
     if ((p && p.tss) || s(a => a.tss))
@@ -275,6 +277,7 @@
         p && p.tss ? nf(p.tss) : null,
         acts.length ? nf(s(a => a.tss)) + (acts.some(a => a.est) ? ' geschätzt' : '') : null
       ]);
+    if (one && one.rpe) rows.push(['Anstrengung', null, nf(one.rpe) + ' von 10']);
     const rd = (p ? p.sport : one.sport) === 'ride';
     if (rd && (q || (one && one.np))) rows.push(['NP', q ? nf(q.np) + ' W' : null, one && one.np ? nf(one.np) + ' W' : null]);
     if (rd && (q || (one && one.kj))) rows.push(['Arbeit', q ? nf(q.kj) + ' kJ' : null, one && one.kj ? nf(one.kj) + ' kJ' : null]);

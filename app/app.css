@@ -1326,6 +1326,10 @@ textarea.mono {
   margin: 0;
   padding: 0;
 }
+.scale.zehn {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
 .scale label {
   position: relative;
   display: grid;

@@ -169,8 +169,9 @@
     if (!c.has(d)) c.set(d, T.matchDay(T.plansBy().get(d) || [], T.actsBy().get(d) || []));
     return c.get(d);
   };
-  T.loadAll = () =>
-    der('load', () =>
+  // nur: allein diese Sportart, zum Beispiel 'ride'
+  T.loadAll = (nur = '') =>
+    der('load' + nur, () =>
       T.load(
         T.acts(),
         T.plans(),
@@ -178,18 +179,19 @@
         D.today(),
         T.events()
           .filter(e => !e.done)
-          .reduce((m, e) => (e.date > m ? e.date : m), D.add(D.today(), 60))
+          .reduce((m, e) => (e.date > m ? e.date : m), D.add(D.today(), 60)),
+        nur
       )
     );
-  T.loadAt = d => {
-    const L = T.loadAll();
+  T.loadAt = (d, nur) => {
+    const L = T.loadAll(nur);
     if (!L.length) return null;
     const i = D.diff(L[0].d, d);
     return L[Math.max(0, Math.min(L.length - 1, i))];
   };
   T.weekStat = m => {
     const t = D.today(),
-      r = { soll: {}, ist: {}, tS: 0, tI: 0, lmh: [0, 0, 0], sl: [0, 0, 0], n: 0, d: 0, ses: 0 };
+      r = { soll: {}, ist: {}, tS: 0, tI: 0, tR: 0, lmh: [0, 0, 0], sl: [0, 0, 0], n: 0, d: 0, ses: 0 };
     for (let i = 0; i < 7; i++) {
       const d = D.add(m, i),
         x = T.dayOf(d);
@@ -200,17 +202,15 @@
           if (acts.length || p.status === 'done') r.d++;
         }
         r.soll[p.sport] = (r.soll[p.sport] || 0) + (p.dur || 0);
-        if (p.sport !== 'gym') r.tS += p.tss || 0;
+        r.tS += T.tssVon(p);
         const q = p.sport === 'ride' && T.planOf(p);
         if (q) q.lmh.forEach((v, k) => (r.sl[k] += v));
       }
       for (const a of T.actsBy().get(d) || []) {
-        if (a.cm) {
-          r.tI += a.tss || 0;
-          continue;
-        }
+        r.tI += T.tssVon(a);
+        if (a.sport === 'ride') r.tR += a.tss || 0;
+        if (a.cm) continue;
         r.ist[a.sport] = (r.ist[a.sport] || 0) + a.sec;
-        if (a.sport !== 'gym') r.tI += a.tss || 0;
         if (a.lmh) a.lmh.forEach((v, k) => (r.lmh[k] += v));
       }
     }
@@ -273,7 +273,7 @@
         days: T.days(),
         plans: T.plans(),
         dayOf,
-        loadAt: T.loadAt,
+        loadAt: d => T.loadAt(d),
         planOf: T.planOf,
         stepAt: T.stepAt,
         cfg: S.cfg,

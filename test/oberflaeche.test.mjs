@@ -245,7 +245,9 @@ test('Fortschritt und Analyse: zuerst alle Sportarten, dann jede für sich, beid
   assert.match(a.text(), /Rad \d+\s%, Kraft \d+\s%.*Trainingstage pro Woche/);
   sport('ride');
   assert.ok(a.$('#c-vol svg') && a.$('#c-ftp svg'));
-  assert.equal(a.$('#c-fit'), null, 'Fitness gilt für alle Sportarten und steht nur dort');
+  assert.equal(a.$('#c-fit'), null, 'die Fitness aus allen Sportarten steht nur unter „Alle“');
+  assert.ok(a.$('#c-fitr svg') && a.$('#c-formr svg'));
+  assert.match(a.text(), /Rad-Fitness \d+.*Nur Radeinheiten.*Rad-Form/);
   a.T.go({ view: 'analyse' });
   assert.equal(gewaehlt(), 'Rad');
   sport('alle');

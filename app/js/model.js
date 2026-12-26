@@ -130,6 +130,15 @@
     if (sport === 'other') return h * 25;
     return 0;
   };
+  // Belastung einer Einheit oder eines Plans in TSS, für alle Sportarten vergleichbar. Kraft hat keine Leistung und keinen Schwellenwert:
+  // Dort zählt Dauer mal Anstrengung (rpe, 1 bis 10) zum Quadrat, eine Stunde am Anschlag wären 100. Ohne Angabe gilt 6, leicht 4
+  T.rpeTss = (sec, rpe) => ((sec || 0) / 3600) * rpe * rpe;
+  T.tssVon = a =>
+    a.sport !== 'gym'
+      ? a.tss || 0
+      : a.type === 'ruhe'
+        ? 0
+        : Math.round(T.rpeTss(a.sec == null ? a.dur : a.sec, a.rpe || (a.leicht || /\bleicht\b/i.test(a.title || '') ? 4 : 6)));
   T.commute = a =>
     a.sport_type === 'Ride' &&
     a.summary.distance > 0 &&
@@ -289,19 +298,34 @@
   };
 
   /* ---------- Fitness / Ermüdung / Form ---------- */
-  // Istwerte bis heute, danach Plan; ohne Tagesplan das Wochenziel des Blocks (52 TSS je Stunde)
-  T.load = function (acts, plans, blocks, today, end) {
+  // Istwerte bis heute, danach Plan; ohne Tagesplan das Wochenziel des Blocks (52 TSS je Stunde Rad), dazu die anderen Sportarten
+  // wie im Schnitt der letzten 6 Wochen. nur: allein diese Sportart zählt
+  T.load = function (acts, plans, blocks, today, end, nur) {
+    if (nur) [acts, plans] = [acts, plans].map(l => l.filter(x => x.sport === nur));
     if (!acts.length) return [];
     const day = {},
       start = acts.reduce((m, a) => (a.date < m ? a.date : m), acts[0].date),
       out = [];
-    for (const a of acts) if (a.sport !== 'gym') day[a.date] = (day[a.date] || 0) + (a.tss || 0);
+    for (const a of acts) day[a.date] = (day[a.date] || 0) + T.tssVon(a);
     const pl = {},
       has = {};
     for (const p of plans) {
       has[D.mon(p.date)] = 1;
-      if (p.sport !== 'gym' && p.status !== 'skipped') pl[p.date] = (pl[p.date] || 0) + (p.tss || 0);
+      if (p.status !== 'skipped') pl[p.date] = (pl[p.date] || 0) + T.tssVon(p);
     }
+    // Was heute noch ansteht, zählt zu dem dazu, was schon gemacht ist
+    const am = l => l.filter(x => x.date === today),
+      heute =
+        (day[today] || 0) +
+        T.sum(
+          T.matchDay(am(plans), am(acts)).rows.filter(r => T.stateOf(r.p, r.acts, today) === 'planned'),
+          r => T.tssVon(r.p)
+        ),
+      sonst =
+        T.sum(
+          acts.filter(a => a.sport !== 'ride' && a.date < today && a.date >= D.add(today, -42)),
+          T.tssVon
+        ) / 42;
     const wk = {};
     for (const b of blocks) for (const w of b.weeks || []) wk[w.from] = w;
     const SH = [0, 0.15, 0.16, 0.13, 0, 0.32, 0.24];
@@ -309,10 +333,12 @@
       f = 0;
     for (let d = start; d <= end; d = D.add(d, 1)) {
       let l;
-      if (d < today || (d === today && day[d])) l = day[d] || 0;
+      if (d < today) l = day[d] || 0;
+      else if (d === today && has[D.mon(d)]) l = heute;
+      else if (d === today && day[d]) l = day[d];
       else {
         const m = D.mon(d);
-        l = has[m] ? pl[d] || 0 : wk[m] ? wk[m].h * 52 * SH[D.dow(d)] : 0;
+        l = has[m] ? pl[d] || 0 : wk[m] ? wk[m].h * 52 * SH[D.dow(d)] + sonst : 0;
       }
       c += (l - c) * (1 - Math.exp(-1 / 42));
       f += (l - f) * (1 - Math.exp(-1 / 7));

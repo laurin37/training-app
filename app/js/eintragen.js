@@ -37,6 +37,7 @@
     <label class="fld">Tag<input type="date" id="g-date" value="${esc(datum)}" max="${D.today()}" required></label><label class="fld">Beginn<input type="time" id="g-zeit" value="${esc((a && a.start) || (vor && vor.a.start) || `${String(jetzt.getHours()).padStart(2, '0')}:00`)}" required></label>
     <label class="fld">Dauer (h:mm oder Minuten)<input id="g-dauer" value="${alsText((a && a.sec) || (p && p.dur))}" placeholder="0:55" inputmode="text" required></label><label class="fld" id="g-kmw">Strecke (km)${T.zahlFeld('g-km', 0, 2000, (a && a.km) || '')}</label></div>
     <div id="g-ueb"><p class="muted sm">Je Satz kg × Wiederholungen. „3×60×8“ heißt drei Sätze.${vor && vor.a.ex ? ` Vorausgefüllt mit den Werten vom ${esc(D.day(vor.p.date))}` : ''}</p><div id="g-liste" class="list" style="margin:8px 0">${uebungen.join('') || Array.from({ length: 4 }, () => zeile()).join('')}</div><button type="button" class="btn q" data-a="uebung">${ic('plus', 's')}Übung</button></div>
+    ${T.rpeFeld('g-rpe', a && a.rpe)}
     <label class="fld">Notiz<textarea id="g-txt">${esc((a && a.txt) || '')}</textarea></label><p id="g-out" class="b" role="status"></p>
     <div class="row" style="justify-content:space-between"><button class="btn pri">Speichern</button>${a ? `<button type="button" class="btn dan" data-a="logweg" data-id="${esc(a.id)}">${ic('trash', 's')}Löschen</button>` : ''}</div></form>`
     );
@@ -95,6 +96,11 @@
       // Was hier nicht steht, bleibt: Trainingsplan und Art, die Reserve nur bei unveränderten Sätzen
       for (const k of ['gp', 'gt', 'art', 'leicht', ...(alt && String(alt.k) === String(o.k) ? ['rir'] : [])])
         if (alt && alt[k] != null) o[k] = alt[k];
+    }
+    const rpe = T.rpeWert('g-rpe') || (alt && alt.rpe);
+    if (rpe) {
+      o.rpe = rpe;
+      if (sport !== 'gym') Object.assign(o, { tss: Math.round(T.rpeTss(sek, rpe)), est: 1 }); // genauer als die Schätzung nach Dauer
     }
     T.$('#dlg').close();
     await T.put('act', id, o).catch(() => {});

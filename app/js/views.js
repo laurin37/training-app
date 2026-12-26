@@ -52,7 +52,7 @@
       ck = T.days().get(d),
       al = x.extra.filter(a => a.cm),
       ex = x.extra.filter(a => !a.cm),
-      ld = T.sum(T.actsBy().get(d) || [], a => a.tss);
+      ld = T.sum(T.actsBy().get(d) || [], T.tssVon);
     const c = ck
       ? [
           ck.legs ? 'Beine ' + nf(ck.legs) : '',
