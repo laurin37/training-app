@@ -57,7 +57,7 @@
       <p class="muted sm">${best === ende ? 'Das ist der Bestwert in diesem Zeitraum.' : `Bestwert am ${D.short(best.d)}: ${satz(best)}.`} ${
         t
           ? t.gut
-            ? `Entwicklung: ${t.t}, verglichen sind die ersten und die letzten Trainings.`
+            ? `Entwicklung: ${t.t.replace(' ', '\u00a0')}, verglichen sind die ersten und die letzten Trainings.`
             : 'Stärke gehalten.'
           : 'Für eine Entwicklung sind es noch zu wenig Trainings.'
       } ${info}</p>
