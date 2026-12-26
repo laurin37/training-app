@@ -1,6 +1,6 @@
 // Gibt die Auswertungen der App als Text aus, damit Claude mit denselben Zahlen arbeitet wie der Bereich „Analyse“:
 //   node scripts/befunde.mjs ../training-daten [--wochen 6] [--nur-geprueft]
-import { D, Ordner, T, heute, umgebung } from './lib/daten.mjs';
+import { D, K, Ordner, T, heute, umgebung } from './lib/daten.mjs';
 
 const arg = process.argv.slice(2),
   pfad = arg.find((a, i) => !a.startsWith('--') && arg[i - 1] !== '--wochen') || '.',
@@ -65,6 +65,92 @@ for (const k of B.key(E).slice(-10))
     `- ${k.p.date} ${k.p.title}: ${k.u}${[...k.s, ...k.g].length ? ` (${[...k.s, ...k.g].join(', ')})` : ''}; Form ${k.x.form != null ? nf(k.x.form) + ' %' : '–'}, Beine ${k.x.legs ?? '–'}`
   );
 
+// Krafttraining: wie viel, was sich verändert hat, und je Übung des aktiven Plans der Vorschlag der App fürs nächste Mal
+function kraft() {
+  const alle = E.acts.filter(a => a.sport === 'gym' && a.date <= t),
+    plaene = [...o.gym.values()].map(K.plan),
+    plan = K.aktiv(plaene, t + 'T23:59');
+  if (!alle.length && !plan) return;
+  const V = K.verlauf(alle, K.namen(plaene)),
+    kal = E.plans.filter(p => p.sport === 'gym' && p.type !== 'ruhe'),
+    drin = d => d >= jetzt[0] && d <= t,
+    l = alle.filter(a => drin(a.date)),
+    w = alle.length ? Math.min(wochen, Math.max(1, (D.diff(alle[0].date, t) + 1) / 7)) : wochen,
+    je = x => nf(x / w, 1),
+    bereich = K.BEREICH.map((n, i) => [n, T.sum(K.wochen(l, jetzt[0], t), x => x.v[i])]).filter(x => x[1]),
+    M = K.muskeln(l),
+    seit = D.add(t, -14 * wochen + 1), // Kraft wächst langsam, die Entwicklung zählt deshalb über den doppelten Zeitraum
+    zuletzt = x => {
+      const r = x.rir.some(y => y != null) ? `, Reserve ${x.rir.map(y => y ?? '–').join(', ')}` : '';
+      return `${K.saetze(x.s, x.n)}${r} (${D.short(x.d)})`;
+    },
+    entwicklung = x => {
+      const y = K.sauber(x.filter(z => z.d >= seit)),
+        g = K.trend(y);
+      return `${g ? g.t : 'zu wenig Daten'} (${y.length} ${y.length === 1 ? 'Training' : 'Trainings'})`;
+    };
+  kopf('Krafttraining');
+  if (plan) {
+    const n = K.naechstes(plan, alle, kal, t),
+      p = n && (n.p || kal.find(x => x.date >= t && !x.status && K.passt(x, n.tag)));
+    zeile(
+      `Aktiv ist „${plan.name}“ (gym/${plan.id}.json)${plan.seit ? ` seit ${D.mid(plan.seit.slice(0, 10))}` : ''}.${n ? ` Als Nächstes ${n.tag.name}${p ? ` (${D.day(p.date)})` : ''}.` : ''}`
+    );
+  } else zeile('Noch kein Trainingsplan in gym/.');
+  zeile(
+    `Letzte ${wochen} Wochen: ${l.length} Trainings (${je(l.length)} pro Woche, geplant ${je(kal.filter(p => drin(p.date)).length)}), ${je(T.sum(l, a => a.sets || 0))} Arbeitssätze pro Woche${bereich.length ? `: ${bereich.map(([n, x]) => `${n} ${je(x)}`).join(', ')}` : ''}.`
+  );
+  if (l.length)
+    zeile(
+      `Sätze pro Woche je Muskelgruppe (Hilfsmuskeln halb): ${Object.entries(M.je)
+        .map(([k, x]) => `${K.GRUPPEN[k]} ${je(x)}`)
+        .join(', ')}${M.fremd ? `. Ohne Muskelgruppe: ${je(M.fremd)}` : ''}.`
+    );
+  const aus = plan
+      ? plan.aus.map(([z, id]) => ({ d: z.slice(0, 10), tag: plan.tage.find(x => x.id === id) })).filter(x => x.tag && drin(x.d))
+      : [],
+    // Im Kalender steht dasselbe Überspringen oft noch einmal, dort mit Grund
+    fort = kal.filter(
+      p => p.status === 'skipped' && drin(p.date) && !aus.some(x => K.passt(p, x.tag) && Math.abs(D.diff(x.d, p.date)) < 7)
+    );
+  if (aus.length + fort.length)
+    zeile(
+      `Übersprungen: ${[...aus.map(x => `${D.short(x.d)} ${x.tag.name}`), ...fort.map(p => `${D.short(p.date)} ${p.title}${p.why ? ` (${p.why})` : ''}`)].join(', ')}.`
+    );
+  const rekorde = K.rekorde(new Map([...V].map(([k, x]) => [k, K.sauber(x)]))).filter(x => drin(x.d));
+  if (rekorde.length)
+    zeile(
+      `Bestwerte (${rekorde.length}): ${rekorde
+        .slice(0, 8)
+        .map(x => `${D.short(x.d)} ${x.n} ${K.satz(x.kg, x.r, x.n)}, ${x.t}`)
+        .join(' · ')}${rekorde.length > 8 ? ' · …' : ''}`
+    );
+  const imPlan = new Set();
+  zeile(`Entwicklung unten: die ersten gegen die letzten Trainings der vergangenen ${2 * wochen} Wochen.`);
+  for (const x of plan ? plan.tage : []) {
+    const a = alle.filter(y => K.vonTraining(y, x)).pop();
+    zeile(`\n### ${x.name} (${x.id}${a ? `, zuletzt am ${D.short(a.date)}` : ', noch nie gemacht'})`);
+    for (const e of x.ex) {
+      const v = V.get(K.key(e.n)) || [],
+        s = K.vorschlag(e, v, x, t),
+        hier = v.filter(y => K.vonTraining(y.a, x));
+      imPlan.add(K.key(e.n));
+      zeile(
+        `- ${e.n} ${K.ziel(e)}, Pause ${K.pause(e.p)}${e.rir != null ? `, Ziel Reserve ${e.rir}` : ''}: ${
+          s.x ? `zuletzt ${zuletzt(s.x)}. ` : ''
+        }Vorschlag ${s.s[0][0] == null ? 'noch offen' : K.saetze(s.s, e.n)} (${s.t}) Entwicklung: ${entwicklung(hier.length > 3 ? hier : v)}`
+      );
+    }
+  }
+  const rest = [...V.values()].filter(x => !imPlan.has(K.key(x[0].n)) && x[x.length - 1].d >= seit).sort((a, b) => b.length - a.length);
+  if (rest.length) {
+    zeile(`\n### ${plan ? 'Nicht im Plan, aber gemacht' : 'Übungen'}`);
+    for (const x of rest.slice(0, 20)) zeile(`- ${x[x.length - 1].n}: zuletzt ${zuletzt(x[x.length - 1])}. Entwicklung: ${entwicklung(x)}`);
+    if (rest.length > 20) zeile(`- und ${rest.length - 20} weitere`);
+  }
+}
+kraft();
+
 kopf('Letzte 14 Tage');
 for (let i = 13; i >= 0; i--) {
   const d = D.add(t, -i),
@@ -74,7 +160,7 @@ for (let i = 13; i >= 0; i--) {
       l
         .map(
           y =>
-            `${y.name} ${T.hm(y.sec)}${y.np ? ` NP ${y.np} W` : ''}${y.tss ? ` ${y.tss} TSS` : ''}${y.hr ? ` Puls ${y.hr} (${y.hrq} % gewertet)` : ''}`
+            `${y.name} ${T.hm(y.sec)}${y.np ? ` NP ${y.np} W` : ''}${y.tss ? ` ${y.tss} TSS` : ''}${y.hr ? ` Puls ${y.hr} (${y.hrq} % gewertet)` : ''}${y.sport === 'gym' && y.sets ? ` ${y.sets} Sätze` : ''}${y.sport === 'gym' && y.txt ? ` „${y.txt.replace(/\s+/g, ' ')}“` : ''}`
         )
         .join(' + '),
     l = [];

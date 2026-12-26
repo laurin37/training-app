@@ -1,46 +1,13 @@
 // Die ganze App, geöffnet in einem kleinen Browser-Ersatz (dom.mjs): Eingaben mehrerer Geräte, Tageswechsel, Formulare
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, test } from 'node:test';
-import { D, GH } from '../scripts/lib/daten.mjs';
-import { ghLokal } from '../scripts/lib/ghlokal.mjs';
-import { beispiel } from './beispiel.mjs';
-import { bis, oeffne, warte } from './dom.mjs';
+import { test } from 'node:test';
+import { D } from '../scripts/lib/daten.mjs';
+import { bis, warte } from './dom.mjs';
+import { HEUTE, welt } from './welt.mjs';
 
-const HEUTE = '2027-03-10', // ein Mittwoch
-  VORLAGE = beispiel({ t: HEUTE }),
-  auf = [];
-afterEach(() => auf.splice(0).forEach(a => a.zu()));
-
-// Ein Daten-Repository, auf das beliebig viele Geräte zugreifen
-function welt(vorlage = VORLAGE) {
-  const dir = mkdtempSync(join(tmpdir(), 'app-')),
-    gh = ghLokal({ dir }),
-    pfad = p => join(dir, p + '.json');
-  cpSync(vorlage, dir, { recursive: true });
-  return {
-    dir,
-    gh,
-    weg: p => rmSync(pfad(p)),
-    // Alles, was darin steht: { 'plan/2027-03-10-ride': {…} }
-    inhalt: () =>
-      Object.fromEntries(
-        readdirSync(dir, { withFileTypes: true })
-          .filter(x => x.isDirectory() && !x.name.startsWith('.'))
-          .flatMap(x => readdirSync(join(dir, x.name)).map(d => `${x.name}/${d.slice(0, -5)}`))
-          .map(p => [p, JSON.parse(readFileSync(pfad(p), 'utf8'))])
-      ),
-    lies: p => (existsSync(pfad(p)) ? JSON.parse(readFileSync(pfad(p), 'utf8')) : null),
-    lege: (p, o) => writeFileSync(pfad(p), GH.format(o)),
-    oeffne: async (o = {}) => {
-      const a = await oeffne({ dir, gh, heute: HEUTE, ...o });
-      auf.push(a);
-      return a;
-    }
-  };
-}
 const ohneZeit = o => {
   delete o.at;
   return o;
@@ -191,7 +158,7 @@ test('Übersicht: die letzten drei und die nächsten drei Einheiten', async () =
   w.lege('plan/2027-03-12-gym', { ...w.lies('plan/2027-03-12-gym'), status: 'skipped' });
   const b = await w.oeffne();
   assert.deepEqual(karten(b, 0), ['Gestern: Lauf am Abend', 'Gestern: VO2max 5 × 4 min', 'Mo 8.3.: Oberkörper 1']);
-  assert.deepEqual(karten(b, 1), ['Sa 13.3.: Lange Fahrt 2:30', 'So 14.3.: Grundlage 1:15', 'Mo 15.3.: Oberkörper 1']);
+  assert.deepEqual(karten(b, 1), ['Sa 13.3.: Lange Fahrt 2:30', 'So 14.3.: Grundlage 1:15', 'Mo 15.3.: Oberkörper 2']);
   b.klick('.paar .ses');
   assert.deepEqual(ansicht(b), ['kalender', 'tag', '2027-03-09']);
 });

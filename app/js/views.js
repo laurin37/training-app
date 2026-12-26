@@ -34,8 +34,9 @@
       st = T.stateOf(p, acts, D.today());
     return `<button type="button" class="ses ${p.sport} ${st}" data-a="day" data-d="${p.date}" data-id="${esc(p.id)}"${st === 'planned' && o.drag ? ' draggable="true"' : ''}><span class="tile">${ic(p.sport)}</span>${wann(o.wann)}<span class="t">${T.keym(p)}${esc(p.title)}</span><span class="d">${esc(meta(p, acts, st))}</span>${T.badge(st, T.verdict(p, acts))}${o.mini !== false && p.sport !== 'gym' && st !== 'skipped' && st !== 'missed' ? T.mini(p) : ''}</button>`;
   };
+  // Ohne geplante Einheit im Kalender. Ein Training aus dem Trainingsplan (gt) ist deshalb nicht ungeplant
   T.xtra = (a, o = {}) =>
-    `<button type="button" class="ses ${a.sport} extra" data-a="day" data-d="${a.date}" data-id="${esc(a.id)}"><span class="tile">${ic(a.sport)}</span>${wann(o.wann)}<span class="t">${esc(a.name || T.SP[a.sport])}</span><span class="d">${esc([hm(a.sec), a.km ? nf(a.km, 1) + ' km' : ''].filter(Boolean).join(' · '))} · ungeplant</span></button>`;
+    `<button type="button" class="ses ${a.sport} ${a.gt ? 'done' : 'extra'}" data-a="day" data-d="${a.date}" data-id="${esc(a.id)}"><span class="tile">${ic(a.sport)}</span>${wann(o.wann)}<span class="t">${esc(a.name || T.SP[a.sport])}</span><span class="d">${esc([hm(a.sec), a.km ? nf(a.km, 1) + ' km' : '', a.gt ? '' : 'ungeplant'].filter(Boolean).join(' · '))}</span>${a.gt ? T.badge('done') : ''}</button>`;
   const evOn = d => T.events().filter(e => e.date <= d && (e.to || e.date) >= d);
   T.evTag = d =>
     evOn(d)
@@ -150,8 +151,8 @@
       vor = st === 'planned',
       info = p
         ? [T.TY[p.type], meta(p, acts, st), p.sport === 'ride' ? (p.in === 0 ? 'draußen' : 'indoor') : '']
-        : ['ungeplant', meta(x, acts, st), x.km ? nf(x.km, 1) + ' km' : ''];
-    return `<article class="${x.sport}"><div class="uh"><span class="tile">${ic(x.sport)}</span><div><h3>${p ? T.keym(p) + esc(p.title) : esc(x.name || T.SP[x.sport])}</h3><p class="muted">${esc(info.filter(Boolean).join(' · '))}</p></div>${T.badge(st, p && T.verdict(p, acts))}</div>${p ? T.mini(p, 160, 40).replace('class="mini"', 'class="mini" style="height:54px;margin-top:14px"') : ''}${vor && p.cond ? `<p class="cond">${ic('warn')}<span>${esc(p.cond)}</span></p>` : ''}${vor && p.struct ? `<p style="margin-top:12px">${esc(p.struct)}</p>` : ''}${vor && p.fuel ? `<p class="muted" style="margin-top:8px">Verpflegung: ${esc(p.fuel)}</p>` : ''}</article>`;
+        : [x.gt ? T.TY[x.art] : 'ungeplant', meta(x, acts, st), x.km ? nf(x.km, 1) + ' km' : ''];
+    return `<article class="${x.sport}"><div class="uh"><span class="tile">${ic(x.sport)}</span><div><h3>${p ? T.keym(p) + esc(p.title) : esc(x.name || T.SP[x.sport])}</h3><p class="muted">${esc(info.filter(Boolean).join(' · '))}</p></div>${T.badge(st, p && T.verdict(p, acts))}</div>${p ? T.mini(p, 160, 40).replace('class="mini"', 'class="mini" style="height:54px;margin-top:14px"') : ''}${vor && p.cond ? `<p class="cond">${ic('warn')}<span>${esc(p.cond)}</span></p>` : ''}${vor && p.struct ? `<p style="margin-top:12px">${esc(p.struct)}</p>` : ''}${vor && p.fuel ? `<p class="muted" style="margin-top:8px">Verpflegung: ${esc(p.fuel)}</p>` : ''}${vor && p.sport === 'gym' ? T.gymGeplant(p, true) : ''}</article>`;
   };
   // Heute und Tages-Check in einem Block. Ohne Einheit bleibt er klein und fragt nur nach Beinen und Schlaf
   const heute = function (t) {
@@ -275,7 +276,7 @@
           .filter(a => !a.cm)
           .map(
             a =>
-              `<button type="button" class="pill ${a.sport} extra" data-a="day" data-d="${d}" title="${esc(a.name)}">${ic(a.sport)}<span>${esc(a.name)}</span></button>`
+              `<button type="button" class="pill ${a.sport} ${a.gt ? 'done' : 'extra'}" data-a="day" data-d="${d}" title="${esc(a.name)}">${ic(a.sport)}<span>${esc(a.name)}</span></button>`
           )
           .join('')}</div>`;
       }

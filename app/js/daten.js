@@ -82,6 +82,7 @@ ${T.host.html(is)}</div>
   /* ---------- Sicherung ---------- */
   const TEILE = {
       plan: ['geplante Einheit', 'geplante Einheiten'],
+      gym: ['Trainingsplan für Kraft', 'Trainingspläne für Kraft'],
       act: ['fertige Einheit', 'fertige Einheiten'],
       trace: ['Verlauf', 'Verläufe'],
       day: ['Tages-Check', 'Tages-Checks'],

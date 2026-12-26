@@ -12,6 +12,8 @@
     ML: ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'],
     iso: d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
     today: () => T.fakeToday || D.iso(new Date()),
+    now: () => `${D.today()}T${new Date().toTimeString().slice(0, 8)}`, // 2027-01-31T18:30:05
+    clock: d => `${pad(d.getHours())}:${pad(d.getMinutes())}`,
     utc: s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)),
     add: (s, n) => new Date(D.utc(s) + n * 864e5).toISOString().slice(0, 10),
     diff: (a, b) => Math.round((D.utc(b) - D.utc(a)) / 864e5),

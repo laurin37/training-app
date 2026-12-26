@@ -77,16 +77,21 @@ const lauf = (dir, o = {}) => abgleich(dir, { key: 'geheim', jetzt: JETZT, api, 
     if (f) o.schreib('plan', id, f(Object.assign({}, p)));
     return p;
   };
-const kommend = dir => [...new Ordner(dir).plan.values()].filter(p => p.date >= HEUTE);
+// Was übertragen wird. Krafttrainings aus dem Trainingsplan haben keinen eigenen Text und bleiben in der App
+const kommend = dir => [...new Ordner(dir).plan.values()].filter(p => p.date >= HEUTE && T.icuText(p));
 const kanaele = s =>
   Object.entries({ time: s.time, watts: s.watts, heartrate: s.heart_rate, cadence: s.cadence }).map(([type, data]) => ({ type, data }));
 
 test('Plan anlegen, danach Ruhe, ändern, verschieben, ausfallen lassen, löschen', async () => {
   leer();
   const dir = beispiel({ t: HEUTE }),
-    k = kommend(dir),
+    [mitText, ...ohne] = [...new Ordner(dir).plan.values()].filter(p => p.date >= HEUTE && p.sport === 'gym');
+  assert.ok(ohne.length > 2);
+  plan(dir, mitText.id, p => ({ ...p, struct: '3 Übungen, je 3 Sätze' }));
+  const k = kommend(dir),
     r = await lauf(dir);
   assert.equal(I.ev.size, k.length);
+  assert.equal([...I.ev.values()].filter(x => x.type === 'WeightTraining').length, 1);
   assert.equal(r.status.verbunden, true);
   assert.match(r.status.meldung, new RegExp(`^${k.length} von ${k.length} Einheiten`));
   assert.deepEqual(r.status.ftp, [230, 242]);
@@ -487,6 +492,17 @@ test('Von Hand eingetragen: Kraft behält ihre Sätze, zwei verschiedene Fahrten
   assert.deepEqual(n.act.get('ich-1'), { id: 'ich-1', ...kraft });
   assert.equal(n.act.has('i1'), false);
   assert.ok(n.act.has('ich-2') && n.act.has('i2'));
+});
+test('Krafttraining aus der App und von der Uhr ist eins, auch wenn die Uhr länger lief', async () => {
+  const uhr = (id, start, sek) => fahrt(id, HEUTE, { type: 'WeightTraining', moving_time: sek, start_date_local: `${HEUTE}T${start}:00` }),
+    dir = ordner(uhr('i1', '17:50', 5400), uhr('i2', '06:30', 1500)),
+    app = { date: HEUTE, start: '18:05', sport: 'gym', name: 'Unterkörper 1', sec: 3300, src: 'ich', gt: 'uk1', gp: 'zweier-split' };
+  new Ordner(dir).schreib('act', 'ich-1', { ...app, ex: [['Kniebeuge', 3, 80, 8, 101]], k: ['80×8 80×8 80×7'] });
+  await lauf(dir);
+  const n = new Ordner(dir);
+  assert.equal(n.act.has('i1'), false, 'lief zur selben Zeit');
+  assert.ok(n.act.has('i2'), 'das Training am Morgen ist ein anderes');
+  assert.equal(n.act.get('ich-1').k[0], '80×8 80×8 80×7');
 });
 test('Unlesbare Datei hält den Rest nicht auf', async () => {
   leer();

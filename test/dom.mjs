@@ -143,7 +143,9 @@ class Element {
     d.activeElement.blur();
     d.activeElement = this;
     this.beimFokus = this.value;
+    this.melde('focusin');
   }
+  select() {}
   blur() {
     const d = this.welt.document;
     if (d.activeElement !== this || this === d.body) return;
@@ -254,10 +256,11 @@ export async function bis(f, was = f) {
   throw new Error('Zeit abgelaufen: ' + was);
 }
 
-// dir: Datenordner, heute: „heute“ in der App, gh: gemeinsam mit einem zweiten Gerät genutztes GitHub
-export async function oeffne({ dir, heute, gh = ghLokal({ dir }), hash = '' }) {
+// dir: Datenordner, heute: „heute“ in der App, gh: gemeinsam mit einem zweiten Gerät genutztes GitHub,
+// speicher: was das Gerät behält, wenn die App neu startet (localStorage), geraet: Angaben des Browsers wie { userAgent, standalone }
+export async function oeffne({ dir, heute, gh = ghLokal({ dir }), hash = '', speicher = new Map(), geraet = {} }) {
   const uhren = new Set(),
-    welt = { netz: true },
+    welt = { netz: true, sperren: new Set(), wachVerboten: false, toene: [] },
     dauernd =
       setzen =>
       (f, ms, ...x) => {
@@ -281,7 +284,44 @@ export async function oeffne({ dir, heute, gh = ghLokal({ dir }), hash = '' }) {
     addEventListener: (...a) => fenster.addEventListener(...a),
     location: { hostname: 'localhost', protocol: 'http:', hash, reload() {} },
     history: { pushState: (a, b, h) => (ctx.location.hash = h) },
-    navigator: { userAgent: 'Test' },
+    navigator: {
+      userAgent: 'Test',
+      ...geraet,
+      // Bildschirm wach halten: welt.sperren sind die, die gerade gelten
+      wakeLock: {
+        async request() {
+          if (welt.wachVerboten) throw new Error('NotAllowedError');
+          const s = new Element('sperre', welt);
+          s.release = async () => void (welt.sperren.delete(s) && s.melde('release'));
+          welt.sperren.add(s);
+          return s;
+        }
+      }
+    },
+    localStorage: {
+      getItem: k => speicher.get(k) ?? null,
+      setItem: (k, v) => void speicher.set(k, String(v)),
+      removeItem: k => void speicher.delete(k)
+    },
+    matchMedia: () => ({ matches: true }),
+    // Merkt sich, wann welcher Ton kommen soll: welt.toene
+    AudioContext: class {
+      state = 'running';
+      get currentTime() {
+        return (Date.now() + vor) / 1000;
+      }
+      createOscillator() {
+        const o = {
+          ...{ frequency: {}, connect() {} },
+          start: t => welt.toene.push(o) && (o.um = t),
+          stop: t => t == null && welt.toene.splice(welt.toene.indexOf(o), 1)
+        };
+        return o;
+      }
+      createGain() {
+        return { connect() {}, gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} } };
+      }
+    },
     scrollY: 0,
     scrollTo() {},
     confirm: () => true,
@@ -353,6 +393,13 @@ export async function oeffne({ dir, heute, gh = ghLokal({ dir }), hash = '' }) {
       },
       // Uhr der App vorstellen, das Datum setzt T.fakeToday
       vorstellen: ms => void (vor += ms),
+      // App in den Hintergrund und zurück: Der Browser gibt dabei die Sperre frei
+      async hintergrund(ja) {
+        doc.hidden = ja;
+        if (ja) for (const s of [...welt.sperren]) await s.release();
+        doc.melde('visibilitychange');
+        await warte(1);
+      },
       // Sofort speichern statt nach zehn Sekunden
       async fertig() {
         const toast = T.toast;

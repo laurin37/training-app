@@ -1,0 +1,179 @@
+/* Rückblick auf das Krafttraining (Fortschritt, Kraft): Gewichte je Übung, Sätze pro Woche und Muskel, Bestwerte */
+(function () {
+  'use strict';
+  const T = window.T,
+    D = T.D,
+    K = T.K,
+    esc = T.esc,
+    nf = T.nf,
+    viele = (n, eins, mehr) => `${nf(n)} ${n === 1 ? eins : mehr}`;
+  // Drei Stufen der Kraft-Farbe: Oberkörper, Unterkörper, Rumpf. Auf Unterscheidbarkeit geprüft, hell und dunkel
+  const mix = p => `color-mix(in oklab, var(--gym) ${p}%, var(--paper))`,
+    FARBEN = ['var(--gym)', mix(48), mix(70), 'var(--other)'];
+  // Was im Diagramm steht: [Name der Linie, Einheit, Erklärung]
+  const MASS = {
+    kg: [
+      'Gewicht im besten Satz',
+      'kg',
+      'Dazu das geschätzte Maximum für eine Wiederholung (nach Epley). Es steigt auch, wenn du mit gleichem Gewicht mehr schaffst.'
+    ],
+    plus: ['Zusatzgewicht', 'kg', 'Schwerstes Zusatzgewicht je Training. 0 kg heißt: nur mit dem eigenen Körper.'],
+    hilfe: ['Hilfsgewicht', 'kg', 'Das Gewicht hilft dir. Je tiefer die Linie, desto stärker bist du.'],
+    wdh: ['Wiederholungen', 'Wdh.', 'Meiste Wiederholungen in einem Satz.']
+  };
+
+  function verlauf(r, reihen, jobs) {
+    const l = r.l,
+      m = K.mass(l),
+      zeit = m === 'wdh' && K.zeit(l[0].n),
+      [name, einheit, info] = zeit ? ['Längster Satz', 's', 'Längster Satz in Sekunden.'] : MASS[m],
+      best = K.spitze(l, m),
+      satz = x => K.satz(...K.top(x, m), x.n),
+      t = K.trend(l),
+      ende = l[l.length - 1];
+    jobs.push(() =>
+      T.timeChart(T.$('#c-ex'), {
+        h: 250,
+        left: 46,
+        unit: einheit,
+        fmt: v => K.zahl(v),
+        label: `${r.n}: ${name} je Training`,
+        series: [
+          ...(m === 'kg' ? [{ n: 'geschätztes Maximum', c: mix(70), pts: l.map(x => [x.d, Math.round(K.wert(x, m))]), dash: 1 }] : []),
+          {
+            n: name,
+            c: 'var(--gym)',
+            pts: l.map(x => [x.d, K.top(x, m)[m === 'wdh' ? 1 : 0], K.saetze(x.s, x.n)]),
+            dots: 1,
+            lab: [0, l.length - 1]
+          }
+        ]
+      })
+    );
+    return `<figure class="fig wide gym"><label class="fld wahl"><span>Übung</span><select data-a-change="ex">${reihen
+      .map(x => `<option${x === r ? ' selected' : ''} value="${esc(x.n)}">${esc(x.n)} (${x.l.length}×)</option>`)
+      .join('')}</select></label>
+      <h3>${esc(r.n)}: ${l.length < 2 ? '' : 'zuletzt '}${satz(ende)}</h3>
+      <p class="muted sm">${best === ende ? 'Das ist der Bestwert in diesem Zeitraum.' : `Bestwert am ${D.short(best.d)}: ${satz(best)}.`} ${
+        t
+          ? t.gut
+            ? `Entwicklung: ${t.t}, verglichen sind die ersten und die letzten Trainings.`
+            : 'Stärke gehalten.'
+          : 'Für eine Entwicklung sind es noch zu wenig Trainings.'
+      } ${info}</p>
+      ${
+        m === 'kg'
+          ? T.legend([
+              ['var(--gym)', name, 'l'],
+              [mix(70), 'geschätztes Maximum', 'd']
+            ])
+          : ''
+      }<div class="plot" id="c-ex"></div>${T.tab(
+        ['Datum', 'Alle Sätze', ...(m === 'kg' ? ['Geschätztes Maximum'] : [])],
+        l
+          .slice()
+          .reverse()
+          .map(x => [D.mid(x.d), K.saetze(x.s, x.n), ...(m === 'kg' ? [nf(K.wert(x, m)) + ' kg'] : [])])
+      )}</figure>`;
+  }
+
+  // Wochen im Schnitt: nur ganze, seit dem ersten Training. In der allerersten Woche zählt die laufende
+  function schnitt(acts, von, heute) {
+    const l = K.wochen(acts, von, heute),
+      ganz = l.slice(0, -1);
+    return { l, ganz, w: ganz.length || 1, von: l[0].x, bis: ganz.length ? D.add(l[l.length - 1].x, -1) : heute };
+  }
+
+  T.progKraft = function (von, jobs) {
+    const heute = D.today(),
+      A = T.gymActs().filter(a => a.date >= von && a.date <= heute && Array.isArray(a.ex) && a.ex.length);
+    if (!A.length)
+      return `<div class="empty"><h2>Noch kein Krafttraining in diesem Zeitraum</h2><p style="margin-top:8px">Starte ein Training unter „Kraft“ oder trag ein altes nach. Danach stehen hier Gewichte, Sätze und Bestwerte.</p><div class="row" style="margin-top:16px"><button type="button" class="btn" data-a="go" data-v="kraft">${T.ic('gym', 's')}Zum Krafttraining</button></div></div>`;
+    const namen = K.namen(T.gymPlans()),
+      reihen = K.reihen(K.verlauf(A, namen)),
+      gewaehlt = reihen.find(r => r.n === T.ui.ex) || reihen.find(r => r.l.length > 3 && K.uebung(r.l[0].n).schwer === 3) || reihen[0],
+      S = schnitt(T.gymActs(), A[0].date, heute),
+      inW = T.gymActs().filter(a => a.date >= S.von && a.date <= S.bis),
+      je = x => x / S.w,
+      saetze = T.sum(inW, a => a.sets || 0),
+      geplant = T.plans().filter(p => p.sport === 'gym' && p.type !== 'ruhe' && p.date >= S.von && p.date <= S.bis).length,
+      // Bestwerte zählen gegen alles, was jemals davor war, nicht nur gegen den gewählten Zeitraum
+      alle = new Map([...K.verlauf(T.gymActs(), namen)].map(([k, l]) => [k, K.sauber(l)])),
+      rekorde = K.rekorde(alle).filter(x => x.d >= von),
+      M = K.muskeln(inW),
+      gross = Math.max(10, ...Object.values(M.je).map(je)),
+      andere = S.l.some(w => w.v[3]),
+      bereiche = K.BEREICH.slice(0, andere ? 4 : 3);
+    const zeitraum = S.ganz.length ? `in ${viele(S.w, 'ganzen Woche', 'ganzen Wochen')}` : 'in dieser Woche';
+    jobs.push(() =>
+      T.weekBars(T.$('#c-sets'), {
+        h: 230,
+        label: 'Arbeitssätze pro Woche',
+        cols: FARBEN,
+        names: bereiche,
+        rows: S.l.map(w => ({
+          x: w.x,
+          v: w.v.slice(0, bereiche.length),
+          note: w.n ? viele(w.n, 'Training', 'Trainings') : 'kein Training'
+        }))
+      })
+    );
+    return `<dl class="kpi" style="margin-bottom:26px">
+      <div><dt>Trainings pro Woche</dt><dd>${nf(je(inW.length), 1)}<small>${viele(inW.length, 'Training', 'Trainings')} ${zeitraum}</small></dd></div>
+      <div><dt>Geplant pro Woche</dt><dd>${geplant ? nf(je(geplant), 1) : '–'}<small>${geplant ? 'laut Kalender' : 'nichts im Kalender'}</small></dd></div>
+      <div><dt>Sätze pro Woche</dt><dd>${nf(je(saetze))}<small>ohne Aufwärmsätze</small></dd></div>
+      <div><dt>Neue Bestwerte</dt><dd>${nf(rekorde.length)}<small>${rekorde.length ? `zuletzt am ${D.short(rekorde[0].d)}` : 'in diesem Zeitraum'}</small></dd></div>
+    </dl>
+    <div class="figs">${verlauf(gewaehlt, reihen, jobs)}
+      ${T.fig(
+        'c-sets',
+        `${nf(je(saetze))} Sätze pro Woche im Schnitt`,
+        'Arbeitssätze je Woche. Weniger Beinsätze vor harten Radwochen sind Absicht.',
+        {
+          legend: T.legend(bereiche.map((n, i) => [FARBEN[i], n])),
+          after: T.tab(
+            ['Woche ab', 'Trainings', ...bereiche],
+            S.l
+              .slice()
+              .reverse()
+              .map(w => [D.mid(w.x), nf(w.n), ...w.v.slice(0, bereiche.length).map(x => nf(x))])
+          )
+        }
+      )}
+      <figure class="fig gym"><h3>Sätze pro Woche je Muskelgruppe</h3><p class="muted sm">Schnitt ${zeitraum}. Der Hauptmuskel einer Übung zählt ganz, ein Hilfsmuskel halb. Der Strich steht bei 10 Sätzen, einem üblichen Richtwert zum Aufbauen. Zum Halten reicht deutlich weniger.</p>
+        <ul class="muskeln">${Object.entries(M.je)
+          .map(
+            ([k, x]) =>
+              `<li><span>${K.GRUPPEN[k]}</span><span class="spur" aria-hidden="true"><i style="width:${(je(x) / gross) * 100}%"></i><b style="left:${(10 / gross) * 100}%"></b></span><strong class="num">${nf(je(x), 1)}</strong></li>`
+          )
+          .join(
+            ''
+          )}</ul>${M.fremd ? `<p class="muted sm" style="margin-top:8px">${viele(M.fremd, 'Satz gehört', 'Sätze gehören')} zu Übungen, deren Muskeln die App nicht kennt.</p>` : ''}</figure>
+      <figure class="fig wide"><h3>Alle Übungen</h3><p class="muted sm">Bester Satz am Anfang und am Ende des Zeitraums. Rechts die Entwicklung vom Schnitt der ersten zu dem der letzten Trainings (je höchstens drei): bei Gewichten das geschätzte Maximum, sonst Wiederholungen oder Zusatzgewicht. Tippe auf eine Übung, dann steht ihr Verlauf oben.</p>
+        <ul class="ueb wahl breit">${reihen
+          .map(r => {
+            const m = K.mass(r.l),
+              s = x => K.satz(...K.top(x, m), x.n),
+              t = K.trend(r.l);
+            return `<li><button type="button" data-a="guebung" data-n="${esc(r.n)}"><b>${esc(r.n)}</b><span class="${t && t.gut ? 'b' : 'muted'} num">${t ? t.t : 'zu wenig Daten'}</span>${T.ic('prog', 's')}<small>${r.l.length > 1 ? `${s(r.l[0])} → ` : ''}${s(r.l[r.l.length - 1])} · ${viele(r.l.length, 'Training', 'Trainings')}</small></button></li>`;
+          })
+          .join('')}</ul></figure>
+      ${
+        rekorde.length
+          ? `<figure class="fig wide"><h3>Neueste Bestwerte</h3><p class="muted sm">Verglichen mit allem, was du davor eingetragen hast.</p>
+        <ul class="ueb breit">${rekorde
+          .slice(0, 10)
+          .map(x => `<li><b>${esc(x.n)}</b><span class="num">${K.satz(x.kg, x.r, x.n)}</span><small>${D.mid(x.d)} · ${x.t}</small></li>`)
+          .join(
+            ''
+          )}</ul>${rekorde.length > 10 ? `<p class="muted sm" style="margin-top:8px">und ${viele(rekorde.length - 10, 'weiterer', 'weitere')}</p>` : ''}</figure>`
+          : ''
+      }</div>`;
+  };
+  // Antippen in der Liste zeigt den Verlauf der Übung im Diagramm darüber
+  T.ACT.guebung = b => {
+    T.go({ ex: b.dataset.n }, true);
+    T.$('[data-a-change="ex"]').focus({ preventScroll: true });
+    T.$('#c-ex').closest('figure').scrollIntoView({ block: 'start' });
+  };
+})();

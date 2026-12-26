@@ -26,15 +26,25 @@ App im Browser  ⇄  training-daten (privat)  ⇄  GitHub Action „Abgleich“ 
 4. **MyWhoosh und Wahoo verbinden:** In den Einstellungen von Intervals.icu müssen beide verbunden sein, mit Hochladen der geplanten und Herunterladen der fertigen Einheiten.
 5. **App öffnen:** Sie führt durch das Anlegen des Zugangsschlüssels. Der gilt nur für `training-daten`, bleibt im Browser und läuft nach einem Jahr ab. Am iPhone die App zuerst auf den Home-Bildschirm legen und dort verbinden.
 
+## Krafttraining
+
+Krafttraining planst, machst und siehst du ganz in der App, ohne Umweg über Intervals.icu.
+
+- **Pläne:** Unter „Kraft“ liegen beliebig viele Trainingspläne, einer ist aktiv. Den ersten legst du aus deinen letzten Trainings oder aus einer Vorlage an. Auch Claude kann im Daten-Repository Pläne schreiben und ändern.
+- **Training:** Das nächste steht oben, du startest oder überspringst es. Gewicht und Wiederholungen sind für jeden Satz vorausgefüllt: erst mehr Wiederholungen, dann mehr Gewicht. Nach jedem Haken läuft die Pause, die für diese Übung eingestellt ist.
+- **Schlechter Empfang:** Ein laufendes Training liegt auf dem Gerät, braucht kein Netz und übersteht einen Neustart der App.
+- **Bildschirm und Ton:** Während eines Trainings bleibt der Bildschirm an, am iPhone als App auf dem Home-Bildschirm ab iOS 18.4 und nicht im Stromsparmodus. Der Ton am Ende der Pause kommt nur, solange die App offen und das iPhone nicht stumm geschaltet ist.
+- **Rückblick:** Wie oft du trainierst, zeigt der Kalender unter „Kraft“. Gewichte je Übung, Sätze pro Woche und Muskel und Bestwerte stehen unter „Fortschritt“.
+
 ## Kosten
 
 Nichts. GitHub Pages ist für öffentliche Repositories frei. Der Abgleich läuft im privaten Repository und braucht etwa 550 der 2.000 freien Minuten im Monat, dazu kommt je Öffnen der App höchstens alle 20 Minuten eine. Ist das Kontingent aufgebraucht, hält GitHub die Automatik bis zum Monatswechsel an.
 
 ## Daten
 
-Fertige Einheiten holt die App über Intervals.icu, nicht über Strava. Strava erlaubt Programmen nur eine kurze Zwischenspeicherung und keine Nutzung der Daten mit KI. Was nur über Strava zu Intervals.icu kommt, gibt Intervals.icu deshalb nicht weiter. Die App zeigt solche Tage an, die Einheit lässt sich von Hand eintragen. Das gilt auch für Krafttraining.
+Fertige Einheiten holt die App über Intervals.icu, nicht über Strava. Strava erlaubt Programmen nur eine kurze Zwischenspeicherung und keine Nutzung der Daten mit KI. Was nur über Strava zu Intervals.icu kommt, gibt Intervals.icu deshalb nicht weiter. Die App zeigt solche Tage an, die Einheit lässt sich von Hand eintragen.
 
-- **Doch noch aufgezeichnet:** Kommt zu einer von Hand eingetragenen Fahrt später die Aufzeichnung an, ersetzt sie den Eintrag. Titel und Notiz bleiben erhalten. Krafttraining bleibt, wie du es eingetragen hast.
+- **Doch noch aufgezeichnet:** Kommt zu einer von Hand eingetragenen Fahrt später die Aufzeichnung an, ersetzt sie den Eintrag. Titel und Notiz bleiben erhalten. Krafttraining bleibt, wie du es gemacht oder eingetragen hast, auch wenn nebenbei eine Uhr lief.
 - **Löschen:** Lösche Einheiten immer in Intervals.icu, sonst holt der Abgleich sie wieder. Ist eine noch keine fünf Tage alt, verschwindet sie danach in ein bis zwei Stunden auch hier. Hast du ihren Puls geprüft, bleibt sie, bis du sie auch in der App löschst. Ältere löscht Claude auf Zuruf im Daten-Repository.
 - **Sicherung:** Jeder frühere Stand steht im Verlauf auf GitHub. Zusätzlich lädst du unter „Daten“ alles als eine Datei herunter. „Sicherung einspielen“ ergänzt nur, was fehlt, und überschreibt nichts. In einem leeren Daten-Repository bietet die App das gleich auf der Startseite an.
 

@@ -6,6 +6,7 @@
   const S = (T.S = {
     cfg: null,
     plan: new Map(),
+    gym: new Map(),
     act: new Map(),
     day: new Map(),
     block: new Map(),
@@ -21,7 +22,7 @@
     owner: null,
     state: 'load'
   });
-  const COLS = ['config', 'plan', 'act', 'day', 'block', 'event', 'test', 'insight', 'coach', 'arch', 'meta'];
+  const COLS = ['config', 'plan', 'gym', 'act', 'day', 'block', 'event', 'test', 'insight', 'coach', 'arch', 'meta'];
 
   /* ---------- Laden ---------- */
   // T.host.db() liefert die Datenbank: collection(c).onSnapshot(cb, fehler) und doc(pfad).get() / set() / delete()
@@ -215,6 +216,15 @@
     }
     return r;
   };
+
+  /* ---------- Kraft: Trainingspläne und Verlauf je Übung (siehe kraft.js) ---------- */
+  T.gymPlans = () => der('gym', () => [...S.gym.values()].map(T.K.plan).sort((a, b) => (a.name < b.name ? -1 : 1)));
+  T.gymAktiv = () => T.K.aktiv(T.gymPlans(), D.now());
+  T.gymVerlauf = () => der('gymVerlauf', () => T.K.verlauf(T.acts(), T.K.namen(T.gymPlans())));
+  T.gymActs = () => T.acts().filter(a => a.sport === 'gym');
+  // Krafttrainings im Kalender, die noch keine Aufzeichnung haben: Erledigt trägt sie die Automatik erst später als solche ein
+  T.gymKal = () =>
+    der('gymKal', () => T.plans().filter(p => p.sport === 'gym' && !T.dayOf(p.date).rows.some(r => r.p.id === p.id && r.acts.length)));
 
   /* ---------- Verlauf einer Einheit ---------- */
   S.trace = new Map();

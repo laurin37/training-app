@@ -7,30 +7,40 @@
     esc = T.esc,
     ic = T.ic;
   const NAV = [
-    ['start', 'home', 'Übersicht'],
-    ['kalender', 'cal', 'Kalender'],
-    ['fortschritt', 'prog', 'Fortschritt'],
-    ['analyse', 'ana', 'Analyse'],
-    ['daten', 'data', 'Daten']
-  ];
+      ['start', 'home', 'Übersicht'],
+      ['kalender', 'cal', 'Kalender'],
+      ['kraft', 'gym', 'Kraft'],
+      ['fortschritt', 'prog', 'Fortschritt'],
+      ['analyse', 'ana', 'Analyse'],
+      ['daten', 'data', 'Daten']
+    ],
+    // Am Handy ist unten Platz für fünf. „Daten“ steht dort oben rechts
+    LEISTEN = { nav: () => true, tabs: k => k !== 'daten', oben: k => k === 'daten' },
+    BEREICH = { training: 'kraft', kraftplan: 'kraft' }; // Ansichten innerhalb eines Bereichs
   T.ui = { view: 'start', mode: 'woche', date: D.today(), sport: 'ride', range: '6m' };
   const main = T.$('#main');
 
   /* ---------- Adresse und Navigation ---------- */
   const read = () => {
     const h = decodeURIComponent(location.hash.slice(1)),
-      m = h.match(/^tag-(\d{4}-\d\d-\d\d)$/);
+      m = h.match(/^tag-(\d{4}-\d\d-\d\d)$/),
+      plan = h.match(/^kraftplan-(.+)$/);
     if (m) {
       T.ui.view = 'kalender';
       T.ui.mode = 'tag';
       T.ui.date = m[1];
-    } else if (NAV.some(n => n[0] === h)) {
+    } else if (plan) {
+      T.ui.view = 'kraftplan';
+      T.ui.gp = plan[1];
+    } else if (h === 'training' || NAV.some(n => n[0] === h)) {
       T.ui.view = h;
       if (h === 'kalender' && T.ui.mode === 'tag') T.ui.mode = T.ui.back || 'woche';
     }
   };
   const write = () => {
-    const h = '#' + (T.ui.view === 'kalender' && T.ui.mode === 'tag' ? 'tag-' + T.ui.date : T.ui.view);
+    const { view, mode, date, gp } = T.ui,
+      h =
+        '#' + (view === 'kalender' && mode === 'tag' ? 'tag-' + date : view === 'kraftplan' ? 'kraftplan-' + encodeURIComponent(gp) : view);
     if (location.hash !== h) {
       try {
         history.pushState(null, '', h);
@@ -40,12 +50,15 @@
     }
   };
   const nav = () => {
-    for (const n of T.$$('.nav,.tabs')) {
+    for (const [wo, zeigt] of Object.entries(LEISTEN)) {
+      const n = T.$('nav.' + wo);
       n.hidden = S.state === 'login';
-      n.innerHTML = NAV.map(
-        ([k, i, t]) =>
-          `<button type="button" data-a="go" data-v="${k}"${T.ui.view === k ? ' aria-current="page"' : ''}>${ic(i)}<span>${t}</span></button>`
-      ).join('');
+      n.innerHTML = NAV.filter(x => zeigt(x[0]))
+        .map(
+          ([k, i, t]) =>
+            `<button type="button" data-a="go" data-v="${k}" aria-label="${t}"${(BEREICH[T.ui.view] || T.ui.view) === k ? ' aria-current="page"' : ''}>${ic(i)}<span>${t}</span></button>`
+        )
+        .join('');
     }
     T.$('.brand').disabled = S.state === 'login'; // sonst wäre ein halb eingegebener Zugangsschlüssel weg
   };
@@ -73,6 +86,9 @@
   const VIEW = {
     start: () => T.viewStart(main),
     kalender: () => T.viewCal(main),
+    kraft: () => T.viewKraft(main),
+    kraftplan: () => T.viewKraftplan(main),
+    training: () => T.viewTraining(main),
     fortschritt: () => T.viewProg(main),
     analyse: () => T.viewAna(main),
     daten: () => T.viewData(main)
@@ -94,8 +110,13 @@
       return;
     }
     late = false;
+    if (T.ui.view === 'training' && !T.laeuft()) T.ui.view = 'kraft';
+    const training = S.state === 'ok' && T.ui.view === 'training';
     nav();
     T.chips();
+    document.body.className = training ? 'imtraining' : '';
+    if (training && !force && T.$('.tr', main)) return; // hängt nicht an den Daten, und unter dem Finger soll nichts verrutschen
+    T.leiste();
     if (S.state !== 'ok') {
       main.innerHTML = state();
       sig = '';
@@ -435,6 +456,7 @@
 
   /* ---------- Start ---------- */
   if (location.hash.length > 1) read();
+  else if (T.imTraining()) T.ui.view = 'training'; // iOS beendet die App gern im Hintergrund, auch mitten in der Pause
   nav();
   T.chips();
   T.boot();

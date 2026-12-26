@@ -57,6 +57,8 @@
   --warn: light-dark(#9a5b00, #f2b84b);
   --bad: light-dark(#b3251b, #ff8d7e);
   --soft: light-dark(#f0f0e2, #1a323d);
+  --uhr: light-dark(#13242e, #20404d);
+  --uhr-um: light-dark(#22743a, #28703f);
 }
 :root[data-theme='light'] {
   color-scheme: light;
@@ -310,6 +312,13 @@ header.kopf {
   align-items: baseline;
   justify-content: space-between;
   margin-bottom: 14px;
+}
+.head.eng {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.head.eng > .row {
+  flex-wrap: nowrap;
 }
 .row {
   display: flex;
@@ -1386,6 +1395,7 @@ dialog .in {
   border-radius: 10px;
   padding: 12px 18px;
   font-weight: 600;
+  width: max-content;
   max-width: calc(100vw - 32px);
   transition: 0.2s;
 }
@@ -1395,6 +1405,7 @@ dialog .in {
   pointer-events: auto;
 }
 #toast button {
+  flex: none;
   border: 0;
   background: none;
   color: inherit;
@@ -1818,5 +1829,657 @@ table.chg3 td:nth-child(4) {
   }
   .puls .plot {
     padding: 6px 2px 2px;
+  }
+}
+
+/* Kraft: Trainings, Kalender, Pläne */
+.fld:empty {
+  display: none;
+}
+.f3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.scale label > span {
+  display: grid;
+}
+.scale label small {
+  color: inherit;
+  font-size: 13px;
+}
+details.tag {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+details.tag > summary {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 14px;
+  gap: 1px 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+}
+details.tag > summary::before {
+  grid-area: 1/3/3/4;
+}
+details.tag > :not(summary) {
+  margin: 0 16px 14px;
+}
+.tag .tile {
+  grid-row: 1/3;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--c) 15%, var(--paper));
+  color: var(--c);
+}
+.tag[open] .tile {
+  background: var(--c);
+  color: var(--paper);
+}
+.tag .t {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  align-items: center;
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 1.3;
+}
+.tag .btn {
+  flex: 1 1 auto;
+  padding: 0 12px;
+}
+@media (min-width: 721px) {
+  .tag .btn {
+    flex: none;
+    padding: 0 16px;
+  }
+}
+.tag .d {
+  grid-column: 2;
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink2);
+}
+.tag .dran {
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--c);
+  color: var(--paper);
+  font-size: 13px;
+}
+.ueb li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 14px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+.ueb:not(.breit) > li:first-child {
+  border-top: 0;
+}
+.tag > .ueb {
+  border-top: 1px solid var(--line);
+}
+.ueb.breit {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  gap: 0 clamp(24px, 3.4vw, 52px);
+  align-items: start;
+  margin-top: 14px;
+}
+.ueb b {
+  overflow-wrap: anywhere;
+}
+.ueb small {
+  grid-column: 1/-1;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink2);
+}
+.ueb.wahl {
+  margin-bottom: 14px;
+}
+.ueb.wahl li {
+  padding: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ueb.wahl button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18px;
+  gap: 0 14px;
+  align-items: center;
+  min-height: 52px;
+  padding: 9px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.ueb.wahl.breit button {
+  grid-template-columns: minmax(0, 1fr) auto 18px;
+}
+.ueb.wahl small {
+  grid-column: 1;
+}
+.ueb.wahl .ic {
+  grid-row: 1/3;
+  grid-column: -2;
+  color: var(--ink2);
+}
+.ueb.wahl.breit small {
+  grid-column: 1/3;
+}
+.kmo {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.kmo .wh {
+  padding: 2px 0;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--ink2);
+}
+.kt {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: 48px;
+  padding: 2px 0;
+  border: 1.5px solid transparent;
+  border-radius: 8px;
+  background: none;
+  font-size: 14px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.kt span {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+}
+.kt.soll {
+  border-color: var(--c);
+}
+.kt.heute {
+  background: var(--sky);
+}
+.kt.ja {
+  background: var(--c);
+  color: var(--paper);
+}
+.plaene li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 44px;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.plaene li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.spalten {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+/* Laufendes Training: am Handy im Studio, deshalb große Zahlen und Knöpfe */
+.imtraining header.kopf,
+.imtraining .tabs {
+  display: none;
+}
+.imtraining {
+  --kopf: calc(76px + env(safe-area-inset-top, 0px));
+}
+.imtraining main {
+  padding-bottom: 210px;
+}
+.tr {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0 max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px));
+}
+.trk {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  align-items: center;
+  margin: 0 -12px;
+  padding: max(8px, env(safe-area-inset-top, 0px)) 12px 8px;
+  background: var(--land);
+}
+.trk h1 {
+  overflow: hidden;
+  font-size: 19px;
+  line-height: 1.25;
+  letter-spacing: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fortschritt {
+  grid-column: 1/-1;
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--c) 20%, var(--paper));
+  overflow: hidden;
+}
+.fortschritt i {
+  display: block;
+  height: 100%;
+  background: var(--c);
+  transition: width 0.3s;
+}
+.tri {
+  display: grid;
+  gap: 10px;
+  padding-top: 4px;
+}
+.trs {
+  justify-content: space-between;
+}
+.trs > div {
+  flex: 1 1 180px;
+}
+.trs p > .ic {
+  vertical-align: -4px;
+  margin-right: 6px;
+}
+.schlaf > summary {
+  color: var(--warn);
+}
+.schlaf p {
+  padding-bottom: 8px;
+}
+.ueb-zu,
+.ueb-auf {
+  scroll-margin-top: var(--kopf);
+  border-radius: 12px;
+  background: var(--paper);
+}
+.ueb-zu {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) 22px;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 62px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  text-align: left;
+}
+.ueb-zu .t {
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.ueb-zu small {
+  display: block;
+  font-weight: 400;
+  font-size: 14px;
+  color: var(--ink2);
+}
+.ueb-zu > .ic {
+  color: var(--ink2);
+}
+.stand {
+  display: grid;
+  place-items: center;
+  height: 36px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--c) 15%, var(--paper));
+  font-weight: 700;
+}
+.ueb-zu.ok .stand {
+  background: var(--good);
+  color: var(--paper);
+}
+.ueb-auf {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 2px solid var(--c);
+}
+.uk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  gap: 10px;
+  align-items: start;
+}
+.uk h2 {
+  overflow-wrap: anywhere;
+}
+.hinweis {
+  padding-left: 10px;
+  border-left: 3px solid var(--c);
+  font-weight: 600;
+}
+.tr .satz {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr) 62px;
+  gap: 6px 8px;
+  align-items: center;
+  margin: 0 -8px;
+  padding: 5px 8px;
+  border-radius: 10px;
+}
+.tr .satz.kopf {
+  padding-block: 0;
+  margin-bottom: -8px;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--ink2);
+}
+.tr .satz.dran {
+  scroll-margin: var(--kopf) 0 220px;
+  background: var(--soft);
+}
+.tr .satz.ok {
+  background: color-mix(in srgb, var(--good) 13%, var(--paper));
+}
+.satz .nr {
+  grid-area: 1/1;
+  font-weight: 700;
+  text-align: center;
+}
+.tr .satz label {
+  display: contents;
+}
+.tr .satz input {
+  grid-area: 1/2;
+  height: 54px;
+  padding: 4px;
+  font-size: 21px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.tr .satz label + label input {
+  grid-column: 3;
+}
+.tr .satz.ok input {
+  border-color: transparent;
+  background: none;
+}
+.tr .satz .falsch {
+  grid-column: 1/-1;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--bad);
+}
+.tr .satz .falsch:empty {
+  display: none;
+}
+.haken {
+  grid-area: 1/4;
+  display: grid;
+  place-items: center;
+  height: 54px;
+  border: 2px solid var(--ink2);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink2);
+}
+.dran .haken {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.haken .ic {
+  width: 28px;
+  height: 28px;
+  stroke-width: 2.4;
+}
+.haken[aria-pressed='true'] {
+  border-color: var(--good);
+  background: var(--good);
+  color: var(--paper);
+}
+.pm {
+  grid-column: 2/4;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px 8px;
+}
+.pm button {
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.best {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  color: var(--good);
+}
+p.best {
+  font-weight: 700;
+}
+.best .ic {
+  margin-top: 3px;
+}
+.best span {
+  color: var(--ink);
+}
+.beste {
+  display: grid;
+  gap: 4px;
+}
+.fertig {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  scroll-margin-top: var(--kopf);
+}
+
+/* Leiste zum laufenden Training: in den anderen Ansichten der Weg zurück, im Training die Pause */
+#laeuft {
+  position: fixed;
+  z-index: 31;
+  left: 50%;
+  bottom: 16px;
+  width: min(560px, calc(100vw - 24px));
+  transform: translateX(-50%);
+  border-radius: 12px;
+  background: var(--uhr);
+  color: #fff;
+  box-shadow: 0 6px 24px rgb(0 0 0/0.28);
+  overflow: hidden;
+}
+#laeuft > button {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto 22px;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 58px;
+  padding: 6px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+#laeuft .t {
+  overflow: hidden;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#laeuft small {
+  display: block;
+  font-weight: 400;
+  font-size: 14px;
+}
+body:has(#laeuft:not([hidden], .pause)) main {
+  padding-bottom: 90px;
+}
+#laeuft.pause {
+  bottom: 0;
+  width: min(720px, 100vw);
+  padding: 14px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-radius: 16px 16px 0 0;
+}
+#laeuft.um {
+  background: var(--uhr-um);
+}
+.balken {
+  position: absolute;
+  inset: 0 auto auto 0;
+  height: 6px;
+  background: #fff;
+  opacity: 0.85;
+}
+.pz {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+}
+.pz strong {
+  min-width: 2.2em;
+  font-size: 46px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.pz p {
+  font-size: 15px;
+  line-height: 1.35;
+}
+.pk {
+  display: grid;
+  grid-template-columns: 1fr 1fr 2fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+.pk button,
+.rir button {
+  min-height: 48px;
+  border: 1px solid rgb(255 255 255/0.45);
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font-weight: 700;
+}
+.rir button {
+  min-height: 44px;
+}
+.pk .pri,
+.rir [aria-pressed='true'] {
+  background: #fff;
+  color: var(--uhr);
+}
+.rir {
+  margin-top: 8px;
+  font-size: 14px;
+}
+.rir div {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin-top: 4px;
+}
+#laeuft :focus-visible {
+  outline-color: #fff;
+  outline-offset: -4px;
+}
+.imtraining #toast {
+  bottom: calc(150px + env(safe-area-inset-bottom, 0px));
+}
+
+/* „Daten“ steht am Handy oben, unten ist Platz für fünf */
+.oben {
+  display: none;
+}
+@media (max-width: 720px) {
+  .oben {
+    display: block;
+  }
+  .oben button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+  }
+  .oben button[aria-current='page'] {
+    background: var(--sky);
+  }
+  .oben span {
+    display: none;
+  }
+  #laeuft:not(.pause) {
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+  }
+  body:has(#laeuft:not([hidden], .pause)) main {
+    padding-bottom: 150px;
+  }
+  body:has(#laeuft:not([hidden], .pause)) #toast {
+    bottom: calc(140px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Rückblick Kraft: ein Balken je Muskelgruppe, der Strich steht bei 10 Sätzen */
+.fig .fld.wahl {
+  max-width: 420px;
+  margin-bottom: 14px;
+}
+.fig.wide {
+  scroll-margin-top: 76px;
+}
+.muskeln {
+  display: grid;
+  gap: 9px;
+  margin-top: 14px;
+}
+.muskeln li {
+  display: grid;
+  grid-template-columns: minmax(0, 11.5em) minmax(0, 1fr) 3em;
+  gap: 12px;
+  align-items: center;
+  font-size: 15px;
+}
+.muskeln strong {
+  text-align: right;
+}
+.spur {
+  position: relative;
+  height: 14px;
+}
+.spur i {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--c);
+}
+.spur b {
+  position: absolute;
+  inset-block: -4px;
+  border-left: 1.5px dashed var(--ink2);
+}
+@media (max-width: 420px) {
+  .muskeln li {
+    grid-template-columns: minmax(0, 9em) minmax(0, 1fr) 2.4em;
   }
 }
