@@ -53,6 +53,21 @@ test('Wer seinen Plan zuletzt nur halb geschafft hat, bekommt auch eine vorsicht
   assert.ok(halb.quote > 0.55 && halb.quote < 0.75, String(halb.quote));
 });
 
+test('Eine geplante Woche ohne lesbares Datum hält die Prognose nicht auf', async () => {
+  const gut = bloecke(70, 18, 8);
+  assert.equal(
+    modell({ blocks: [...gut, { weeks: [{ h: 5 }, null, { from: 'Mai', h: 5 }] }, {}] }).at(tag(190)).w,
+    modell({ blocks: gut }).at(tag(190)).w
+  );
+  const w = welt();
+  w.lege('block/kaputt', { n: 99, name: 'Kaputt', from: '2028-01-03', to: '9999-01-09', weeks: [{ h: 5 }] });
+  const a = await w.oeffne();
+  for (const o of [{ view: 'start' }, { view: 'plan' }, { view: 'fortschritt', sport: 'ride' }]) {
+    a.T.go(o);
+    assert.doesNotMatch(a.text(), /lässt sich gerade nicht zeigen/, o.view);
+  }
+});
+
 test('Ein Ramp ohne FTP zählt mit der besten Minute, ein unpassender nur schwach', () => {
   const m = T.F.messungen(
     [

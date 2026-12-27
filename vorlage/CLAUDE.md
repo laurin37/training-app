@@ -81,9 +81,16 @@ Ein Trainingsplan ist eine Datei in `gym/`, zum Beispiel `gym/zweier-split.json`
 
 Er ändert Pläne auch selbst in der App, deshalb vorher `git pull` und nur die Stellen anfassen, um die es geht. Danach prüfen und hochladen wie oben.
 
+## Texte für Strava
+
+Auf Strava steht eine Einheit nur, wenn sie in der App mit „Auf Strava posten“ ausgewählt wurde. Titel und Text schlägt die App selbst vor. Gewünschte eigene Texte legst du als Entwurf ab: `post/<id der Einheit>.json` mit `{"name": "Titel", "text": "Zeile 1\nZeile 2"}`. Der Entwurf steht dann im Fenster, abgeschickt wird er dort von Hand.
+
+- **Du postest nie selbst.** `um` ist der Auftrag, `fertig`, `sid`, `grund`, `hinweis` und `uid` schreibt die Automatik. Diese Felder nie setzen, ändern oder löschen, `pruefen.mjs` lässt das nicht durch. Gibt es die Datei schon, ändere nur `name` und `text`
+- Den Text lesen andere. Nichts aus Notizen und Tages-Checks, kein Gewicht, kein Puls, keine Beschwerden, keine Namen anderer Leute
+
 ## Ordner
 
-- `config/main.json`: Gewicht, HFmax, CP, W′, `ftpHist` `[{from, in, out}]`, `kgHist` `[{from, kg}]` (Verlauf des Gewichts), Zonen, `prognose` (`realistisch` `[[Datum, W]]` = FTP-Ziele, die App rechnet dazu die Chance aus), `regeln`, `icu` (welche Sportarten übertragen werden), `aus` (Sportarten, die er in der App ausgeblendet hat, zum Beispiel `["swim"]`: dafür nichts planen, außer er fragt danach)
+- `config/main.json`: Gewicht, HFmax, CP, W′, `ftpHist` `[{from, in, out}]`, `kgHist` `[{from, kg}]` (Verlauf des Gewichts), Zonen, `prognose` (`realistisch` `[[Datum, W]]` = FTP-Ziele, die App rechnet dazu die Chance aus), `regeln`, `icu` (welche Sportarten übertragen werden), `aus` (Sportarten, die er in der App ausgeblendet hat, zum Beispiel `["swim"]`: dafür nichts planen, außer er fragt danach), `strava` (`id` der Verbindung, `ohne` = was im Text fehlen soll, `wer` es sieht: nicht ändern)
 - `block/`: Ziel und Wochen `[{from, h, t}]` (Seite „Plan“, dort stehen auch `regeln`, Zonen und Termine), nach Abschluss `sum` (Rückblick)
 - `day/<datum>.json`: Tages-Check: `legs` 1–5, `sleep` h, `stomach` 0–3, `gh` g KH/h, `felt` (−1 leichter, 0 wie geplant, 1 schwerer), `krank: 1`, `weh` Schmerzen 0–3 mit Stelle `wo`, `note`
 - `act/`: fertige Einheiten. `iv` = Belastungsblöcke `[Start s, Dauer s, W, Puls, Kadenz, Kadenz Anfang, Kadenz Ende, kJ davor]`, `rd` = Runden vom Gerät `[Start s, Dauer s, Meter]`, leer heißt keine; Kraft: `ex` `[[Übung, Sätze, kg, Wdh., geschätztes Maximum]]`, `k` = Sätze als Text, ohne Aufwärmsätze, `rir` = Reserve je Satz („–“ ohne Angabe), `gp` und `gt` = Plan und Training, zu dem es gehört, `leicht` = bewusst leichter, `rpe` = Anstrengung 1–10 (daraus die Belastung: Stunden × rpe², ohne Angabe 6, leicht 4), `txt` = seine Notiz
@@ -92,7 +99,8 @@ Er ändert Pläne auch selbst in der App, deshalb vorher `git pull` und nur die 
 - `trace/`: Verlauf zum Diagramm, `h` = ungefilterter Puls alle 5 Sekunden, `v` = Tempo in cm/s, `alt` = Höhe in m
 - `arch/`: ältere Einheiten und Tages-Checks gebündelt in `items`; eine Datei in `act/` oder `day/` geht vor
 - `test/<datum>-<ramp|cp>.json`: Tests. `ftp` gilt immer indoor, `best` und `cp` sind gemessen, `in: 0` heißt draußen getestet (ohne Angabe indoor). Nach jedem Test auch `ftpHist` ergänzen, mit `in` und `out`
-- `event/`: Rennen und Termine, er trägt sie auch selbst ein (Seite „Plan“). `name`, `date`, `to` = letzter Tag, `prio` A, B oder C, bei Terminen stattdessen `kind: "termin"`, `tent: 1` = Tag noch offen, `dist` Strecke oder Ort, `goal`, `res` = Ergebnis, `info`. Freiwillig `bis` = Text nach „Noch … Tage bis“ und `kurz` = kurzer Name fürs Handy, beide fallen weg, wenn er den Namen ändert. Mit `bereich: "run"` und `lauf: [4, 3, 30]` zählt die App unter „Fortschritt“, Laufen mit: 4 Wochen lang 3 Läufe ab 30 min ohne Schmerzen, auch am Folgetag
+- `event/`: Rennen und Termine, er trägt sie auch selbst ein (Seite „Plan“). `name`, `date`, `to` = letzter Tag, `prio` A, B oder C, bei Terminen stattdessen `kind: "termin"`, `tent: 1` = Tag noch offen, `dist` Strecke oder Ort, `goal`, `res` = Ergebnis, `info`. Freiwillig `bis` = Text nach „Noch … Tage bis“ und `kurz` = kurzer Name fürs Handy, beide fallen weg, wenn er den Namen ändert. Mit `bereich: "run"` und `lauf: [4, 3, 30]` zählt die App unter „Fortschritt“, Laufen mit: 4 Wochen lang 3 Läufe ab 30 min ohne Schmerzen, auch am Folgetag. Steht bei einem Radrennen die Strecke als „100 km, 1.000 hm“ in `dist`, rechnet die App daraus die Zeit, allein und in der Gruppe. Mit einer Zeit in `goal` („unter 3:10 h“) steht auch da, wie viel Watt es dafür braucht. Dieselben Zahlen gibt `befunde.mjs` aus
+- `post/`: Titel und Text für Strava und was daraus geworden ist, siehe oben
 - `insight/`: deine Notizen, stehen zugeklappt unter „Fortschritt“, Alle. Nur was die App nicht selbst rechnen kann. `art` gut / schwierig / offen, `titel`, `text`, `folge`, `sicher`, `beleg`, `pos`
 - `coach/<datum>-stand.json`: Hinweis oben auf der Seite „Plan“ (`art: "stand"`, `date`, `titel`, `text`), der neueste gewinnt
 - `meta/`: schreibt die Automatik. Nicht ändern

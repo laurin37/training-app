@@ -10,8 +10,8 @@ Dieses Repository enthält nur das Programm. Die Trainingsdaten liegen in einem 
 App im Browser  ⇄  training-daten (privat)  ⇄  GitHub Action „Abgleich“  ⇄  Intervals.icu  ⇄  MyWhoosh, Wahoo
 (GitHub Pages)       eine JSON-Datei                jede Stunde, bei jeder
                      je Einheit, Tag, Test          Planänderung, beim Öffnen
-                              ⇅
-                     Claude plant und wertet aus
+                              ⇅                  ↘  GitHub Action „Strava“  →  Strava
+                     Claude plant und wertet aus      nur, was du auswählst
 ```
 
 - Die App hat keinen eigenen Server. Sie liest und schreibt die Dateien direkt über die GitHub-Schnittstelle. Änderungen kurz nacheinander fasst sie zu einem Commit zusammen, jeder frühere Stand lässt sich zurückholen.
@@ -25,15 +25,16 @@ App im Browser  ⇄  training-daten (privat)  ⇄  GitHub Action „Abgleich“ 
 3. **Intervals.icu verbinden:** Dort unter Settings → Developer Settings den API-Schlüssel kopieren. In `training-daten` unter Settings → Secrets and variables → Actions als neues Secret mit dem Namen `INTERVALS_KEY` eintragen.
 4. **MyWhoosh und Wahoo verbinden:** In den Einstellungen von Intervals.icu müssen beide verbunden sein, mit Hochladen der geplanten und Herunterladen der fertigen Einheiten.
 5. **App öffnen:** Sie führt durch das Anlegen des Zugangsschlüssels. Der gilt nur für `training-daten`, bleibt im Browser und läuft nach einem Jahr ab. Am iPhone die App zuerst auf den Home-Bildschirm legen und dort verbinden.
+6. **Strava, wenn du willst:** Die App führt unter „Einstellungen“ Schritt für Schritt durch die Verbindung. Mehr dazu unter [Auf Strava posten](#auf-strava-posten).
 
 ## Was wo steht
 
 - **Übersicht:** Noch wie viele Tage, vier Werte, heute mit dem Tages-Check, die Tage davor und danach und die Saison als Bild, wahlweise mit Fitness oder FTP.
-- **Kalender:** Monat, Woche, Tag und jede Einheit für sich. Einheiten verschiebst, planst und trägst du hier ein.
-- **Plan:** Phasen und Wochen, Rennen und Termine, Kraftplan, Zonen und wie du mit Claude planst.
+- **Kalender:** Monat, Woche, Tag und jede Einheit für sich. Einheiten verschiebst, planst und trägst du hier ein. An jeder fertigen Einheit steht der Knopf für Strava.
+- **Plan:** Phasen und Wochen, Rennen und Termine, Kraftplan, Zonen und wie du mit Claude planst. Bei Radrennen mit Strecke steht, welche Zeit zu erwarten ist, und für jede andere Strecke lässt sie sich ausrechnen.
 - **Kraft:** Trainieren, sonst nichts.
-- **Fortschritt:** Was sich verändert hat, erst für alle Sportarten, dann für jede einzeln. Oben stehen wenige Bilder, der Rest liegt darunter zum Aufklappen. FTP-Tests trägst du bei „Rad“ ein, dein Gewicht bei „Alle“.
-- **Einstellungen** (Regler oben rechts): Sportarten ausblenden, Pulsgrenzen, Verbindung zu Intervals.icu, Sicherung.
+- **Fortschritt:** Was sich verändert hat, erst für alle Sportarten, dann für jede einzeln. Oben stehen wenige Bilder, der Rest liegt darunter zum Aufklappen. Beim Rad stehen dort auch, wie lange du deine FTP hältst, und eine geschätzte VO2max. FTP-Tests trägst du bei „Rad“ ein, dein Gewicht bei „Alle“.
+- **Einstellungen** (Regler oben rechts): Sportarten ausblenden, Pulsgrenzen, Verbindung zu Intervals.icu und Strava, Sicherung.
 
 ## Krafttraining
 
@@ -47,13 +48,29 @@ Krafttraining planst, machst und siehst du ganz in der App, ohne Umweg über Int
 - **Bildschirm und Ton:** Während eines Trainings bleibt der Bildschirm an, am iPhone als App auf dem Home-Bildschirm ab iOS 18.4 und nicht im Stromsparmodus. Der Ton am Ende der Pause kommt nur, solange die App offen und das iPhone nicht stumm geschaltet ist.
 - **Rückblick:** Unter „Fortschritt“, Kraft siehst du, was sich gegenüber den Wochen davor geändert hat, Gewichte je Übung und Sätze pro Woche. Alle Übungen mit Entwicklung und Bestwert stehen darunter zum Aufklappen.
 
+## Auf Strava posten
+
+Von selbst geht nichts an Strava. An jeder fertigen Einheit steht „Auf Strava posten“: Die App schlägt Titel und Text vor, du änderst sie, wenn du magst, und schickst genau diese Einheit ab.
+
+- **Text:** Er nennt die Blöcke mit Watt und Prozent der FTP, NP, IF, TSS und kJ, Bestwerte, Zonen, Fitness und Form. Beim Krafttraining stehen darin alle Übungen mit ihren Sätzen, der Umfang und neue Bestwerte. Was du abwählst, schlägt die App künftig nicht mehr vor. Notizen, Gewicht, Puls und der Tages-Check kommen nie hinein.
+- **Krafttraining:** Zusätzlich zum Text bekommt Strava jeden Satz mit Übung, Wiederholungen und Gewicht. Kennt Strava eine Übung nicht, fehlen ihre Sätze dort, und an der Einheit steht welche.
+- **Später ändern:** Titel und Text änderst du in der App. Die Sätze eines Krafttrainings bleiben in Strava, wie sie beim Posten waren. Löschen und mehr Leuten zeigen geht nur in Strava, das lässt Strava keine App tun.
+- **Ohne Verbindung:** Der Text lässt sich kopieren und in Strava einfügen.
+
+Voraussetzungen für die Verbindung:
+
+- ein Abo bei Strava, sonst gibt Strava keinen Zugang
+- das automatische Hochladen zu Strava ist in der Wahoo-App und in MyWhoosh aus, sonst steht jede Einheit schon dort
+- in Strava steht bei „Wer kann Aktivitäten sehen“ nicht „Nur du“, denn so erscheinen sie, wenn du postest
+- der Workflow `strava.yml` aus `vorlage/.github/workflows/` liegt in `training-daten`, und dort gibt es zwei Secrets: `STRAVA_SECRET` und `SECRETS_KEY`. Woher sie kommen, steht in der App
+
 ## Kosten
 
-Nichts. GitHub Pages ist für öffentliche Repositories frei. Der Abgleich läuft im privaten Repository und braucht etwa 550 der 2.000 freien Minuten im Monat, dazu kommt je Öffnen der App höchstens alle 20 Minuten eine. Ist das Kontingent aufgebraucht, hält GitHub die Automatik bis zum Monatswechsel an.
+Nichts, nur die Verbindung zu Strava setzt dort ein Abo voraus. GitHub Pages ist für öffentliche Repositories frei. Der Abgleich läuft im privaten Repository und braucht etwa 550 der 2.000 freien Minuten im Monat, dazu kommt je Öffnen der App höchstens alle 20 Minuten eine und je Posten auf Strava eine. Ist das Kontingent aufgebraucht, hält GitHub die Automatik bis zum Monatswechsel an.
 
 ## Daten
 
-Fertige Einheiten holt die App über Intervals.icu, nicht über Strava. Strava erlaubt Programmen nur eine kurze Zwischenspeicherung und keine Nutzung der Daten mit KI. Was nur über Strava zu Intervals.icu kommt, gibt Intervals.icu deshalb nicht weiter. Die App zeigt solche Tage an, die Einheit lässt sich von Hand eintragen.
+Fertige Einheiten holt die App über Intervals.icu, nicht über Strava. An Strava schickt sie nur, von dort holt sie nichts. Strava erlaubt Programmen nur eine kurze Zwischenspeicherung und keine Nutzung der Daten mit KI. Was nur über Strava zu Intervals.icu kommt, gibt Intervals.icu deshalb nicht weiter. Die App zeigt solche Tage an, die Einheit lässt sich von Hand eintragen.
 
 - **Doch noch aufgezeichnet:** Kommt zu einer von Hand eingetragenen Fahrt später die Aufzeichnung an, ersetzt sie den Eintrag. Titel und Notiz bleiben erhalten. Krafttraining bleibt, wie du es gemacht oder eingetragen hast, auch wenn nebenbei eine Uhr lief.
 - **Löschen:** Lösche Einheiten immer in Intervals.icu, sonst holt der Abgleich sie wieder. Ist eine noch keine fünf Tage alt, verschwindet sie danach in ein bis zwei Stunden auch hier. Hast du ihren Puls geprüft, bleibt sie, bis du sie auch in der App löschst. Ältere löscht Claude auf Zuruf im Daten-Repository.
@@ -65,7 +82,7 @@ Node.js ab Version 22, sonst nichts. Kein Bauschritt, keine Abhängigkeiten.
 
 ```
 npm start         App unter http://localhost:4173, mit ../training-daten oder Beispieldaten
-npm test          Tests für Kennzahlen, Speicher, Abgleich, Prüfung und Oberfläche
+npm test          Tests für Kennzahlen, Speicher, Abgleich, Strava, Prüfung und Oberfläche
 npm run format    Code einheitlich formatieren (Prettier)
 npm run pruefen   Pläne in ../training-daten prüfen und mit main vergleichen
 npm run befunde   Auswertungen aus ../training-daten als Text

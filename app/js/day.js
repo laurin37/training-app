@@ -488,7 +488,7 @@
   ${p && T.mitOrt(p, main) !== p ? `<p class="muted" style="margin-top:10px">Geplant war ${T.ort(p).toLowerCase()}.${p.code ? ` Die Soll-Watt gelten hier für deine FTP ${T.ort(main).toLowerCase()}, ${nf(T.ftpAt(S.cfg, p.date, !!main.in))} W.` : ''}</p>` : ''}
   ${sp !== 'gym' ? `<div class="plot" data-plot></div>${has ? '<div data-pb></div>' : ''}` : ''}
   ${spalten(
-    `<div style="margin-top:14px;max-width:560px">${werte(rows.filter(r => !r[3]))}${weitere.length ? `<details class="tabv"><summary>Weitere Werte</summary>${werte(weitere)}</details>` : ''}</div>
+    `<div style="margin-top:14px;max-width:560px">${werte(rows.filter(r => !r[3]))}${weitere.length ? `<details class="tabv"><summary>Weitere Werte</summary>${werte(weitere)}</details>` : ''}</div>${has ? T.postZeile(acts, is) : ''}
   ${has ? (sp === 'gym' ? '' : '<div class="einzel" data-einzel></div>') : sp === 'ride' ? sollBloecke(p) : ''}
   ${main && main.ex ? `<div style="margin-top:16px">${T.gymSaetze(main, true)}</div>` : ''}${sp === 'gym' && st === 'planned' ? T.gymGeplant(p) : ''}
   ${main && main.txt ? `<p class="muted" style="margin-top:12px">Notiz zur Aufzeichnung: ${T.br(main.txt)}</p>` : ''}

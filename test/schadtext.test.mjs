@@ -47,6 +47,12 @@ before(async () => {
   neu('day', HEUTE, { date: HEUTE, legs: 2, sleep: 7.5, stomach: 1, gh: 50, felt: 1, note: 'Notiz', krank: 1, weh: 1, wo: 'Knöchel' });
   neu('config', 'main', { kgHist: [{ from: '2027-02-01', kg: 73 }, { from: '2027-03-01', kg: 72 }] }); // prettier-ignore
   neu('event', 'marke', { name: 'Entscheidung', date: '2027-05-31', kind: 'marke', bereich: 'run', info: 'Info', lauf: [4, 3, 30] });
+  // Für Strava: eine Einheit ist dort, bei der anderen hat es nicht geklappt. Der Hinweis steht nur einen Tag lang da
+  const um = new Date().toISOString();
+  neu('config', 'main', { strava: { id: '12345', ohne: ['form'], wer: 'follower' } });
+  neu('meta', 'strava', { seit: um, um, meldung: 'Meldung' });
+  neu('post', fahrt.id, { name: 'Titel', text: 'Text', wer: 'ich', um, fertig: um, sid: '123', hinweis: 'Hinweis' });
+  neu('post', kraft.id, { name: 'Titel', text: 'Text', wer: '', um, fertig: um, uid: '5', grund: 'Grund' });
   neu('meta', 'status', {
     ...{ verbunden: true, meldung: 'Meldung', einheitenMsg: 'Einheiten', geraete: 'MyWhoosh', ftp: [231, 241], nurStrava: ['2027-03-09'] },
     vermisst: { [fahrt.id]: '2026-01-01T10:00Z' },
@@ -121,6 +127,8 @@ const ZEIGE = {
   verschieben: () => app.T.moveDlg(plan.id),
   termin: () => app.T.terminDlg('alt'),
   ftptest: () => app.T.testDlg(app.T.acts().find(a => a.best)),
+  posten: () => app.T.postDlg(fahrt.id),
+  postenKraft: () => app.T.postDlg(kraft.id),
   // Krafttraining: Übersicht, Plan mit seinen Fenstern und ein laufendes Training
   plan: () => app.T.go({ view: 'plan' }),
   trainings: () => app.T.go({ view: 'kraft' }),
@@ -165,7 +173,9 @@ const TAGE = ['heute', 'fahrt', 'kraft', 'krafttag', 'lauf', 'geplant', 'ausgefa
       'eintrag',
       'gemacht',
       'ftptest',
-      'trainings'
+      'trainings',
+      'posten',
+      'postenKraft'
     ],
     plan: [
       'start',
@@ -180,16 +190,21 @@ const TAGE = ['heute', 'fahrt', 'kraft', 'krafttag', 'lauf', 'geplant', 'ausgefa
       'gemacht',
       'verschieben',
       'trainings',
-      'laeuftFrei'
+      'laeuftFrei',
+      'posten'
     ],
-    gym: ['start', 'plan', 'heute', 'kraft', 'gym', 'trainings', 'trainingsplan', 'planname', 'planTraining', 'planUebung', ...LAEUFT],
-    config: ['start', 'startftp', 'plan', 'geplant', 'alle', 'rad', 'daten', 'ftptest'],
+    gym: [
+      ...['start', 'plan', 'heute', 'kraft', 'gym', 'trainings', 'trainingsplan', 'planname', 'planTraining', 'planUebung', 'postenKraft'],
+      ...LAEUFT
+    ],
+    config: ['start', 'startftp', 'plan', 'geplant', 'fahrt', 'alle', 'rad', 'daten', 'ftptest', 'posten'],
     day: ['start', 'heute', 'krafttag', 'fahrt', 'alle', 'rad'],
     block: ['start', 'plan', 'woche', 'monat', 'geplant'],
     event: ['start', 'startftp', 'plan', 'termin', 'woche', 'monat', 'alle', 'rad', 'laufen'],
     test: ['start', 'startftp', 'alle', 'rad', 'daten'],
     insight: ['analyse'],
     coach: ['start', 'plan', 'heute'],
+    post: ['fahrt', 'kraft', 'posten', 'postenKraft'],
     meta: ['start', 'geplant', 'fahrt', 'daten']
   };
 

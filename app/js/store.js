@@ -14,6 +14,7 @@
     test: new Map(),
     insight: new Map(),
     coach: new Map(),
+    post: new Map(),
     arch: new Map(),
     meta: new Map(),
     v: 0,
@@ -22,7 +23,7 @@
     owner: null,
     state: 'load'
   });
-  const COLS = ['config', 'plan', 'gym', 'act', 'day', 'block', 'event', 'test', 'insight', 'coach', 'arch', 'meta'];
+  const COLS = ['config', 'plan', 'gym', 'act', 'day', 'block', 'event', 'test', 'insight', 'coach', 'post', 'arch', 'meta'];
 
   /* ---------- Laden ---------- */
   // T.host.db() liefert die Datenbank: collection(c).onSnapshot(cb, fehler) und doc(pfad).get() / set() / delete()
@@ -196,6 +197,12 @@
         ...{ cfg: S.cfg, today: D.today(), end: bisWann() }
       })
     );
+  // Zeiten auf Strecken: Modell aus eigenen Fahrten draußen, und was es für ein Rennen erwartet (siehe leistung.js)
+  T.strecke = () => ({
+    ...{ modell: der('strecke', () => T.L.strecke(T.acts(), S.cfg, D.today())), ftp: T.ftpModell() },
+    ...{ cfg: S.cfg, heute: D.today(), plans: T.plans() }
+  });
+  T.rennzeit = e => (T.an('ride') ? T.L.rennen(e, T.strecke()) : null);
   T.loadAt = (d, nur) => {
     const L = T.loadAll(nur);
     if (!L.length) return null;

@@ -411,7 +411,7 @@
   // Ziel, vier Zahlen und was Claude nach dem Abschluss dazu geschrieben hat
   function rueckblick(b) {
     const t = D.today(),
-      ms = (b.weeks || []).filter(w => w.from <= t),
+      ms = T.wochen(b).filter(w => w.from <= t),
       R = T.env().rows.filter(r => r.p.date >= b.from && r.p.date <= b.to),
       done = R.filter(r => r.st === 'done').length,
       ist = T.sum(ms, w => T.weekStat(w.from).ist.ride),

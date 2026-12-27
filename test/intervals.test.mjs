@@ -473,6 +473,8 @@ test('Von Hand eingetragen, dann doch noch aufgezeichnet: Die Aufzeichnung erset
     };
   o.schreib('plan', HEUTE + '-ride', { date: HEUTE, sport: 'ride', type: 'ga', title: 'GA', in: 1, dur: 2400, pin: ['ich-1'] });
   o.schreib('act', 'ich-1', ich);
+  const post = { name: 'Ausfahrt', text: '', um: HEUTE + 'T19:00:00.000Z', fertig: HEUTE + 'T19:00:00.000Z', sid: '5' };
+  o.schreib('post', 'ich-1', post);
   I.stromDown = 500;
   await lauf(dir);
   assert.ok(new Ordner(dir).act.has('ich-1'), 'ohne Verlauf wird noch nichts ersetzt');
@@ -485,6 +487,7 @@ test('Von Hand eingetragen, dann doch noch aufgezeichnet: Die Aufzeichnung erset
   assert.ok(n.act.get('i1').np > 100);
   assert.equal(n.act.get('i1').txt, 'Ausfahrt mit Tim\nBeine schwer');
   assert.deepEqual([p.status, p.act, p.pin], ['done', ['i1'], ['i1']]);
+  assert.deepEqual([...n.post], [['i1', { id: 'i1', ...post }]], 'steht sie schon auf Strava, gilt das weiter');
   I.akt[0].moving_time -= 60; // neuer Import: Die Notiz bleibt trotzdem
   await lauf(dir);
   assert.equal(new Ordner(dir).act.get('i1').txt, 'Ausfahrt mit Tim\nBeine schwer');

@@ -31,7 +31,7 @@ function anders(pfad) {
         .filter(Boolean);
   try {
     const basis = git('merge-base', 'HEAD', 'origin/main').trim(),
-      ordner = ['act', 'arch', 'day', 'gym', 'test', 'trace'];
+      ordner = ['act', 'arch', 'day', 'gym', 'post', 'test', 'trace'];
     return {
       alle: new Set(liste('ls-tree', '-r', '-z', '--name-only', basis)),
       dateien: liste('diff', '-z', '--name-only', '--no-renames', '--diff-filter=DM', '--relative', basis, '--', ...ordner).map(f => {
@@ -62,13 +62,20 @@ function verluste(pfad, o) {
         fehler.push(`${w}: selbst geprüfte Pulsabschnitte (hrOk) geändert`);
       else if (leerer('act', alt, neu)) weg.add(w);
     },
-    tag = (d, alt) => leerer('day', alt, tage.get(d)) && weg.add(`day/${d}.json`);
+    tag = (d, alt) => leerer('day', alt, tage.get(d)) && weg.add(`day/${d}.json`),
+    // Gepostet wird nur, was in der App ausgewählt ist. Titel und Text vorzuschlagen, ist in Ordnung
+    auftrag = (id, alt) => {
+      const neu = o.post.get(id) || {};
+      if (['um', 'fertig', 'sid'].some(k => neu[k] !== alt[k]))
+        fehler.push(`post/${id}.json: um, fertig und sid ändern nur die App und die Automatik, sonst ginge die Einheit an Strava`);
+    };
   for (const [f, alt] of dateien) {
     const [art, id] = f.replace(/\.json$/, '').split('/');
     if (kaputt.has(f)) continue; // steht schon bei den Fehlern
     if (art === 'trace') {
       if (!o.lies('trace', id) && (o.act.has(id) || acts.has(id))) weg.add(f);
     } else if (!alt) continue;
+    else if (art === 'post') auftrag(id, alt);
     else if (art === 'act') einheit(id, alt);
     else if (art === 'day') tag(alt.date || id, alt);
     else if (art === 'test' || art === 'gym') leerer(art, alt, o[art].get(id)) && weg.add(f);
@@ -76,6 +83,8 @@ function verluste(pfad, o) {
     else if (id.startsWith('acts')) for (const x of alt.items || []) alle.has(`act/${x.id}.json`) || einheit(x.id, x);
     else if (id.startsWith('days')) for (const x of alt.items || []) alle.has(`day/${x.date}.json`) || tag(x.date, x);
   }
+  // Neue Dateien nennt der Vergleich nicht
+  if (alle.size) for (const id of o.post.keys()) if (!alle.has(`post/${id}.json`)) auftrag(id, {});
   const l = [...weg],
     text = l.slice(0, 5).join(', ') + (l.length > 5 ? ` und ${l.length - 5} weitere` : '');
   if (l.length > WENIGE) fehler.push(`${l.length} Einträge fehlen oder sind leerer als auf main: ${text}`);
@@ -177,6 +186,12 @@ export function pruefen(pfad, t = heute()) {
   fehler.push(...v.fehler, ...kraft.fehler);
   hinweise.push(...v.hinweise, ...kraft.hinweise);
   for (const [id, a] of o.act) if (!D.ok(a.date)) fehler.push(`act/${id}.json: date fehlt oder ist kein echter Tag`);
+  const acts = new Set(o.acts().map(a => a.id));
+  for (const [id, x] of o.post) {
+    if (['name', 'text'].some(k => x[k] != null && typeof x[k] !== 'string'))
+      fehler.push(`post/${id}.json: name und text müssen Text sein`);
+    if (!x.um && !acts.has(id)) hinweise.push(`post/${id}.json: Eine fertige Einheit mit dieser Kennung gibt es nicht`);
+  }
   const plaene = o.plaene(),
     by = new Map();
   for (const p of plaene) by.set(p.date, (by.get(p.date) || []).concat(p));

@@ -11,11 +11,13 @@ require('../../app/js/kraft.js');
 require('../../app/js/befunde.js');
 require('../../app/js/einzel.js');
 require('../../app/js/ftp.js');
+require('../../app/js/leistung.js');
+require('../../app/js/strava.js');
 export const GH = require('../../app/js/gh.js');
 export const D = T.D;
 export const K = T.K;
 
-export const SAMMLUNGEN = ['config', 'plan', 'gym', 'act', 'day', 'block', 'event', 'test', 'insight', 'coach', 'arch', 'meta'];
+export const SAMMLUNGEN = ['config', 'plan', 'gym', 'act', 'day', 'block', 'event', 'test', 'insight', 'coach', 'post', 'arch', 'meta'];
 
 export function heute(jetzt = new Date(), zone = 'Europe/Berlin') {
   return new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(jetzt);

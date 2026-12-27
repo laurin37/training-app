@@ -7,7 +7,8 @@ Trainings-App ohne Server und ohne Bauschritt. Überblick und Einrichtung stehen
 - **Dieses Repository ist öffentlich.** Keine echten Trainingsdaten, Namen, Gesundheitsangaben oder Schlüssel in Code, Tests, Beispielen, Commit-Texten oder Screenshots. Tests laufen mit den erfundenen Daten aus `test/beispiel.mjs`.
 - **Es muss kostenlos bleiben.** Keine bezahlten Dienste. Der Abgleich läuft im privaten Repository und verbraucht dort Actions-Minuten (2.000 im Monat frei).
 - **Keine fremden Adressen.** Die App lädt nichts nach außer von sich selbst und `api.github.com`, das erzwingt die Content-Security-Policy in `app/index.html`. Schriften und Skripte liegen im Projekt.
-- **Kein Import über die Strava-Schnittstelle.** Deren Regeln verbieten dauerhaftes Speichern und die Nutzung der Daten mit KI.
+- **Kein Import über die Strava-Schnittstelle.** Deren Regeln verbieten dauerhaftes Speichern und die Nutzung der Daten mit KI. Hochladen geht. Zurück kommen nur die Kennung und wer die Einheit dort sieht.
+- **An Strava geht nur, was in der App ausgewählt wurde.** Den Auftrag (`um` in `post/`) setzt allein `posten.js` nach einem Klick auf „Posten“, kein Skript, keine Automatik und nicht Claude.
 - **Vom Nutzer geprüfte Pulsabschnitte (`hrBy: 1`) überschreibt nichts**, auch kein neuer Import.
 - Schlüssel erscheinen in keiner Ausgabe und in keinem Commit. Nie danach fragen.
 
@@ -35,6 +36,8 @@ Gewöhnliche Skripte in fester Reihenfolge (siehe `app/index.html`), jedes in ei
 | `app/js/befunde.js` (`T.B`) | Statistik für „Fortschritt“, ohne Oberfläche |
 | `app/js/einzel.js` (`T.Z`) | Analyse einer einzelnen Einheit ohne Oberfläche: Entkopplung mit Begründung, Blöcke, Runden, ähnliche Einheiten. Gezeichnet wird sie in `einzelbild.js` unter der Einheit |
 | `app/js/ftp.js` (`T.F`) | FTP zwischen den Tests und Prognose mit Spannweite, ohne Oberfläche. Annahmen in `F.A`. Gezeichnet in `season.js` (`T.ftpBild`) für Übersicht und „Fortschritt“ |
+| `app/js/leistung.js` (`T.L`) | Wie lange die FTP gehalten wurde, geschätzte VO2max und Zeiten auf Strecken, ohne Oberfläche. Annahmen in `L.A`. Gezeichnet unter „Fortschritt“, Rad und bei den Rennen auf „Plan“ |
+| `app/js/strava.js` (`T.P`) | Titel und Text für Strava aus einer Einheit (`P.abschnitte`, `P.text`), Zustand eines Auftrags (`P.stand`), ohne Oberfläche |
 | `app/js/util.js` | Text, Symbole, Diagramme (`timeChart`, `weekBars`, `dotChart`, `spark`) und ihr Rahmen (`fig`, `mehr`), Tabellen, Hinweise, Zahlenfelder (`zahlFeld`, `feldZahl`) |
 | `app/js/gh.js` (`GH`) | Speicher über die GitHub-Schnittstelle: lesen, zusammenführen, Zwischenspeicher, ein Commit je Schub (10 s nach der letzten Änderung, spätestens nach 60 s, beim Verlassen der App sofort) |
 | `app/js/store.js` | Zustand `T.S`, `T.put`, `T.del`, abgeleitete Listen (`T.acts()`, `T.plans()`, `T.env()`), ohne ausgeblendete Sportarten (`T.an`). Alles steht in `T.alleActs()` und `T.allePlans()` |
@@ -44,12 +47,15 @@ Gewöhnliche Skripte in fester Reihenfolge (siehe `app/index.html`), jedes in ei
 | `progress.js` | Seite „Fortschritt“: Aufbau je Sportart (`SEITE`), Zeitraum, Verläufe. `T.zuThema` führt von anderen Seiten direkt in ein Thema |
 | `analyse.js` | Bausteine dafür (`T.ANA`): Kacheln, geplant und gemacht, Puls, Einheiten, Zusammenhänge, Rückblick je Phase, Notizen |
 | `kraftplan.js`, `kraftverlauf.js` | Bereich „Kraft“, Plan-Editor (erreichbar über „Plan“), Rückblick unter „Fortschritt“ |
+| `posten.js` | Knopf und Fenster „Auf Strava posten“, Verbindung zu Strava in den Einstellungen. Legt nur Aufträge in `post/` ab und wartet auf das Ergebnis |
 | `training.js` | laufendes Krafttraining: Sätze abhaken, Pausentimer, wacher Bildschirm, Abschluss |
 | `app/js/app.js` | Navigation, Klicks (`data-a="…"` ruft `T.ACT[…]`), Zeichnen |
 | `app/sw.js` | Start ohne Netz und bei schwachem Empfang |
 | `scripts/abgleich.mjs`, `scripts/lib/intervals.mjs` | Austausch mit Intervals.icu. Runden vom Gerät stehen nur in der Originaldatei, `scripts/lib/fit.mjs` liest sie |
+| `scripts/strava.mjs`, `scripts/lib/strava.mjs` | führt Aufträge aus `post/` aus: Aufzeichnung von Intervals.icu holen, hochladen, Titel und Text ändern, Zugang erneuern. Schreibt das Ergebnis in dieselbe Datei. Die Adresse der Schnittstelle steht nur in `ruf` |
+| `scripts/lib/stravakraft.mjs`, `scripts/lib/stravaliste.mjs` | Krafttraining als Sätze für Strava: ordnet deutsche und englische Übungsnamen den 656 Kennungen von Strava zu (`kennung`) und baut die Datei (`kraftdatei`) |
 | `scripts/pruefen.mjs`, `scripts/befunde.mjs` | Pläne prüfen und mit `main` vergleichen, Auswertungen als Text (beides nutzt Claude im Daten-Repository) |
-| `test/dom.mjs` | kleiner Ersatz für den Browser: `oeffne` startet die ganze App in Node, zum Klicken und Tippen, auch auf mehreren Geräten. `test/welt.mjs` legt ein Daten-Repository mit den Beispieldaten dazu an |
+| `test/dom.mjs` | kleiner Ersatz für den Browser: `oeffne` startet die ganze App in Node, zum Klicken und Tippen, auch auf mehreren Geräten. `test/welt.mjs` legt ein Daten-Repository mit den Beispieldaten dazu an. `test/stravalokal.mjs` ist ein nachgebautes Strava |
 | `vorlage/` | Startinhalt für das Daten-Repository |
 
 Die Felder der Daten beschreibt `vorlage/CLAUDE.md`. Ändert sich dort etwas, beide `CLAUDE.md` und die Datei im Daten-Repository anpassen.
@@ -62,8 +68,9 @@ Die Felder der Daten beschreibt `vorlage/CLAUDE.md`. Ändert sich dort etwas, be
 - Ein laufendes Training liegt nach jeder Änderung in `localStorage` (`training.laeuft`) und kommt erst mit „Speichern“ in die Daten.
 - Eine unlesbare Datei überschreiben weder App noch Abgleich, und sie hält alles andere nicht auf.
 - Der Abgleich löscht eine Einheit erst, wenn sie in Intervals.icu mindestens 45 Minuten fehlt, höchstens drei auf einmal und nie eine mit geprüftem Puls.
-- `scripts/pruefen.mjs` lässt keinen Zweig durch, in dem mehr als drei Einheiten, Tages-Checks, Tests, Trainingspläne oder Verläufe fehlen oder geprüfter Puls anders ist.
-- Einen Fehler zuerst in einem Test nachstellen: Speicher in `test/gh.test.mjs`, Import in `test/intervals.test.mjs`, Oberfläche in `test/oberflaeche.test.mjs`, Kraft in `test/{kraft,kraftplan,training}.test.mjs`.
+- `scripts/pruefen.mjs` lässt keinen Zweig durch, in dem mehr als drei Einheiten, Tages-Checks, Tests, Trainingspläne oder Verläufe fehlen, geprüfter Puls anders ist oder etwas an Strava ginge.
+- Auf Strava entsteht nichts doppelt: Die Ergebnisse eines Laufs liegen in einer Datei (`--merk`), bis sie gespeichert sind, und die Kennung (`sid`) bleibt auch, wenn danach etwas nicht klappt. Den neuen Zugang legt das Skript ab, bevor es hochlädt, denn der alte gilt dann nicht mehr.
+- Einen Fehler zuerst in einem Test nachstellen: Speicher in `test/gh.test.mjs`, Import in `test/intervals.test.mjs`, Oberfläche in `test/oberflaeche.test.mjs`, Kraft in `test/{kraft,kraftplan,training}.test.mjs`, Strava in `test/strava.test.mjs` (App) und `test/posten.test.mjs` (Hochladen).
 
 ## Häufige Aufgaben
 
@@ -80,6 +87,12 @@ Die Felder der Daten beschreibt `vorlage/CLAUDE.md`. Ändert sich dort etwas, be
 **Ampel und Laufziel:** `T.ampel` und `T.laufZiel` in `app/js/model.js`, ohne Oberfläche und mit Tests in `test/metrics.test.mjs`.
 
 **FTP-Prognose:** Ein neuer Einfluss gehört in `F.last` und `F.anpassen` (`app/js/ftp.js`), aber erst, wenn `rueck()` damit frühere Tests besser trifft. Bei wenigen Tests bestimmen die Annahmen in `F.A` das Ergebnis, deshalb steht immer die Spanne dabei.
+
+**Rennzeit:** `L.strecke` lernt den Luftwiderstand aus eigenen Fahrten draußen, `L.prognose` rechnet daraus Zeit und Spanne. Strecke und Zielzeit liest `L.lies` und `L.ziel` aus den Feldern des Rennens. Jede Annahme steht bei der Zeit unter „Details“ (`L.text`).
+
+**Übung, die Strava nicht kennt:** Zeile in `UEBUNGEN` (`scripts/lib/stravakraft.mjs`) mit Muster, Kennung und genaueren Kennungen je Merkmal (Gerät, Griff, Haltung). Die erste passende Zeile gilt. Nennt der Name kein Gerät, gilt die Kennung ohne Gerät. Lieber keine Zuordnung als eine falsche: Dann fehlen die Sätze dort, und die App sagt es.
+
+**Text für Strava:** Ein neuer Abschnitt gehört in `P.TEILE` und `P.abschnitte` (`app/js/strava.js`). Er nennt nur, was zur Einheit gehört, nie Notizen, Gewicht, Puls oder den Tages-Check: Den Text sehen andere.
 
 **Neues Diagramm unter „Fortschritt“:** In `SEITE` (`app/js/progress.js`) zu einem Thema (`themen`), nicht nach oben (`haupt`): Dort stehen je Sportart höchstens fünf Bilder. Vorher prüfen, ob ein vorhandenes dasselbe sagt. Ein Thema ist `[Kürzel, Name, Befund, Inhalt]`: Der Befund steht schon zugeklappt da, und ohne Daten gibt es das Thema nicht. Welche vier Werte als Kachel erscheinen, legt `ZUERST` in `analyse.js` fest, die übrigen stehen in der Tabelle darunter.
 

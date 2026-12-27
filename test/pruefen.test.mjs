@@ -201,6 +201,42 @@ test('Selbst geprüfter Puls darf weder verschwinden noch sich ändern', () => {
   o.schreib('act', r.geprueft, { ...o.act.get(r.geprueft), name: 'Neuer Name' });
   assert.equal(r.fehler(), '', 'anderes darf sich ändern');
 });
+test('Einträge für Strava: Titel und Text vorschlagen geht, posten kann nur die App', () => {
+  const r = repo(),
+    [a, b, c] = [...r.o().act.keys()],
+    um = '2026-12-20T18:00:00.000Z';
+  let o = r.o();
+  o.schreib('post', a, { name: 'Alt', text: 'Alt', um, fertig: um, sid: '1' });
+  o.schreib('post', b, { name: 'Entwurf', text: '' });
+  r.git('add', '-A');
+  r.git('commit', '-qm', 'Zwei Einträge');
+  r.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  // Vorschläge sind in Ordnung, neu oder geändert
+  o = r.o();
+  o.schreib('post', b, { name: 'Neuer Titel', text: 'Neuer Text' });
+  o.schreib('post', c, { name: 'Titel', text: 'Text' });
+  o.schreib('post', a, { ...o.post.get(a), text: 'Neu' });
+  assert.equal(r.fehler(), '');
+  r.zurueck();
+  for (const [was, tun] of Object.entries({
+    'neuer Auftrag': o => o.schreib('post', c, { name: 'Titel', text: 'Text', um }),
+    'Auftrag aus einem Entwurf': o => o.schreib('post', b, { ...o.post.get(b), um }),
+    'noch einmal posten': o => o.schreib('post', a, { ...o.post.get(a), um: '2026-12-21T18:00:00.000Z' }),
+    'andere Kennung': o => o.schreib('post', a, { ...o.post.get(a), sid: '2' }),
+    gelöscht: o => o.loesch('post', a)
+  })) {
+    tun(r.o());
+    assert.match(r.fehler(), /um, fertig und sid ändern nur die App und die Automatik/, was);
+    r.zurueck();
+  }
+  assert.equal(r.fehler(), '');
+  // Auch ohne Vergleich mit main: Text ist Text, und die Einheit gibt es
+  o = new Ordner(beispiel({ t: T0 }));
+  o.schreib('post', 'gibtsnicht', { name: 'Titel', text: ['Zeile'] });
+  const p = pruefen(o.pfad, T0);
+  assert.match(p.fehler.join(), /post\/gibtsnicht\.json: name und text müssen Text sein/);
+  assert.match(p.hinweise.join(), /post\/gibtsnicht\.json: Eine fertige Einheit mit dieser Kennung gibt es nicht/);
+});
 test('Einheit ohne Tag fällt auf', () => {
   const dir = beispiel({ t: T0 }),
     o = new Ordner(dir),
