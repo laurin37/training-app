@@ -38,7 +38,7 @@ Eine Datei je Einheit: `plan/<datum>-<sport>.json`, zum Beispiel `plan/2027-01-0
 - `type`: ride: ga lang sst dur vo2 test rekom race frei; gym: ok uk kraft; run: lauf ga lang test race; swim: schwimm test race; Ruhetag: ruhe
 - `code`: Workout-Text im Format von Intervals.icu. Jeder Schritt braucht ein Ziel in % oder Watt. Dauer und Belastung rechnet die App daraus mit der FTP, die an dem Tag gilt
 - `dur`: Sekunden, nur ohne `code` nötig (Kraft)
-- `in`: 1 = Trainer, 0 = draußen (andere FTP). `key`: 1 = Schlüsseleinheit
+- `in`: 1 = Trainer (in der App „Indoor“), 0 = draußen („Outdoor“, andere FTP). Beim Rad immer angeben. `key`: 1 = Schlüsseleinheit
 - `alt`: Ausweichvarianten `[{"t": "Ersatz: 1:00 h locker", "code": "…", "in": 1}]`
 
 Verschieben: `date` ändern, Dateiname bleibt, `was` = ursprüngliches Datum. Fällt aus: `"status": "skipped"` und den Grund in `why`, nicht löschen, sonst stimmt die Planerfüllung nicht. Erledigt setzt die Automatik (`status: done`, `act`). Falsche Zuordnung: `pin: ["<id der Einheit>"]`.
@@ -91,7 +91,7 @@ Er ändert Pläne auch selbst in der App, deshalb vorher `git pull` und nur die 
 - Puls in `act/`: `hrOk` = gültige Abschnitte `[[von s, bis s]]`, `hrBy: 1` = von ihm selbst geprüft. Alle Pulswerte kommen nur aus `hrOk`. **Geprüfte Abschnitte nie ändern**
 - `trace/`: Verlauf zum Diagramm, `h` = ungefilterter Puls alle 5 Sekunden, `v` = Tempo in cm/s, `alt` = Höhe in m
 - `arch/`: ältere Einheiten und Tages-Checks gebündelt in `items`; eine Datei in `act/` oder `day/` geht vor
-- `test/<datum>-<ramp|cp>.json`: Tests. Nach jedem Test auch `ftpHist` ergänzen
+- `test/<datum>-<ramp|cp>.json`: Tests. `ftp` gilt immer indoor, `best` und `cp` sind gemessen, `in: 0` heißt draußen getestet (ohne Angabe indoor). Nach jedem Test auch `ftpHist` ergänzen, mit `in` und `out`
 - `event/`: Rennen und Termine (`bis` = Text nach „Noch … Tage bis“). Mit `bereich: "run"` und `lauf: [4, 3, 30]` zählt die App unter „Fortschritt“, Laufen mit: 4 Wochen lang 3 Läufe ab 30 min ohne Schmerzen, auch am Folgetag
 - `insight/`: deine Notizen, stehen zugeklappt unter „Fortschritt“, Alle. Nur was die App nicht selbst rechnen kann. `art` gut / schwierig / offen, `titel`, `text`, `folge`, `sicher`, `beleg`, `pos`
 - `coach/<datum>-stand.json`: Hinweis oben auf der Seite „Plan“ (`art: "stand"`, `date`, `titel`, `text`), der neueste gewinnt

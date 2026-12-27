@@ -107,6 +107,16 @@
     r = r || { in: 220, out: 220 };
     return indoor ? r.in : r.out || r.in;
   };
+  // Was das Powermeter draußen mehr anzeigt als der Trainer. Teilen macht Outdoor-Watt mit denen vom Trainer vergleichbar
+  T.outF = cfg => (cfg && cfg.outFactor) || 1;
+  // Wo eine Radeinheit war oder geplant ist: 1 indoor, 0 outdoor. Bei Plänen ohne Angabe gilt indoor, bei anderen Sportarten null
+  T.drin = x => (!x || x.sport !== 'ride' ? null : x.sec != null ? +!!x.in : +(x.in !== 0));
+  T.ORT = ['Outdoor', 'Indoor'];
+  T.ort = x => T.ORT[T.drin(x)] || '';
+  // Gefahren zählt mehr als geplant, bei mehreren Aufzeichnungen die längste
+  T.haupt = acts => acts.reduce((m, a) => (!m || a.sec > m.sec ? a : m), null);
+  // Der Plan mit dem Ort, an dem wirklich gefahren wurde: Prozente vom Plan heißen dort andere Watt
+  T.mitOrt = (p, a) => (p && a && T.drin(a) != null && T.drin(p) != null && T.drin(a) !== T.drin(p) ? { ...p, in: T.drin(a) } : p);
   T.ref = cfg => ({ w: 150, hr: 125, k: 0.42, max: (cfg && cfg.hfMax) || 193 });
 
   /* ---------- Belastung schätzen, wenn keine Leistung vorliegt ---------- */
@@ -118,7 +128,7 @@
     if (sport === 'ride') {
       const f = T.ftpAt(cfg, date, true),
         np = n.match(/NP:\s*(\d+)/);
-      if (np) return h * (np[1] / f) ** 2 * 100;
+      if (np) return h * (np[1] / T.ftpAt(cfg, date, T.isIndoor(a))) ** 2 * 100;
       const w = (n.match(/\d{2,3}(?=\s?W\b)/g) || []).map(Number).filter(x => x > 80 && x < 420),
         hard = /interval|sweet|\dx\d|test/i.test(n);
       if (hard) return h * 68;
@@ -265,18 +275,19 @@
         if (r.p.sport !== a.sport || r.p.type === 'ruhe' || r.p.status === 'skipped') continue;
         if (r.acts.length && !(r.acts.reduce((s, x) => s + x.sec, 0) < 0.75 * r.p.dur && a.sec < 1.3 * r.p.dur)) continue;
         let sc = Math.abs((r.p.dur || a.sec) - a.sec) / 60 + (r.acts.length ? 40 : 0);
+        const ort = T.drin(r.p) === T.drin(a) ? 0 : 30; // entscheidet nur zwischen zwei Radeinheiten am selben Tag
         if (a.sport === 'gym') {
           const k = x => (/unter|uk\d/i.test(x) ? 'u' : /ober|ok\d/i.test(x) ? 'o' : '');
           const x = k(r.p.title),
             y = k(a.name);
           if (x && y && x !== y) sc += 200;
         }
-        if (sc < bs) {
-          bs = sc;
+        if (sc < 200 && sc + ort < bs) {
+          bs = sc + ort;
           best = r;
         }
       }
-      if (best && bs < 200) {
+      if (best) {
         best.acts.push(a);
         used.add(a.id);
       }

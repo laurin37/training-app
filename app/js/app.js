@@ -417,7 +417,7 @@
       getippt = Date.now();
       return T.saveCheck(f, x);
     }
-    if (x.id === 't-best' || x.id === 't-cp') T.testOut();
+    if (x.id === 't-best' || x.id === 't-cp' || x.id === 't-ort') T.testOut();
   });
   document.addEventListener('keydown', e => {
     if (

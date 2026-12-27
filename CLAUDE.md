@@ -85,6 +85,8 @@ Die Felder der Daten beschreibt `vorlage/CLAUDE.md`. Ändert sich dort etwas, be
 
 **Neue Ansicht oder neuer Knopf:** `data-a="name"` ins HTML, Funktion nach `T.ACT.name`.
 
+**Indoor und Outdoor:** Den Ort einer Radeinheit immer über `T.drin`, `T.ort` und `T.ortTag` holen. Watt draußen und am Trainer sind nicht dasselbe: FTP über `T.ftpAt(cfg, tag, indoor)`, Bestwerte durch `T.outF` teilen, Puls bei fester Leistung nur innerhalb eines Orts vergleichen.
+
 **Auswahl von Sportarten:** immer `T.SPORT.filter(T.an)`, nie eine eigene Liste. Was in den Einstellungen ausgeblendet ist (`aus` in `config/main.json`), darf nirgends auftauchen.
 
 **Neues Feld in den Daten:** auch in `test/beispiel.mjs` aufnehmen. `test/schadtext.test.mjs` prüft dann, dass es überall als Text erscheint.

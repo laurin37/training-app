@@ -103,8 +103,8 @@
   const zonen = function (c, t) {
     const fi = T.ftpAt(c, t, true),
       fo = T.ftpAt(c, t, false);
-    return `<details class="panel hinw"><summary><span>Zonen<small>FTP ${nf(fi)} W am Trainer, ${nf(fo)} W draußen</small></span></summary>${T.table(
-      ['Zone', '% FTP', 'Trainer', 'Draußen', 'Puls'],
+    return `<details class="panel hinw"><summary><span>Zonen<small>FTP ${nf(fi)} W indoor, ${nf(fo)} W outdoor</small></span></summary>${T.table(
+      ['Zone', '% FTP', 'Indoor', 'Outdoor', 'Puls'],
       c.zonen.map(z => [
         `${z[0]} ${z[1]}`,
         ...[100, fi, fo].map(f =>

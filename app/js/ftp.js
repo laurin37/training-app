@@ -22,13 +22,14 @@
   F.Z80 = 1.2816; // 80 % der Normalverteilung liegen innerhalb von ± 1,28
 
   /* ---------- Messungen ---------- */
-  // Ein Ramp ohne FTP zählt mit seiner besten Minute. Passen beste Minute und eingetragene FTP nicht zusammen, war es kein voller Test:
+  // ftp gilt immer indoor, best ist gemessen, bei in: 0 also draußen. Ein Ramp ohne FTP zählt mit seiner besten Minute. Passen beste Minute und eingetragene FTP nicht zusammen, war es kein voller Test:
   // Dann zählt der eingetragene Wert, aber nur schwach
   F.messungen = (tests, cfg) =>
     tests
       .filter(x => x.kind !== 'ref')
       .map(x => {
-        const r = x.kind !== 'cp' && x.best > 0 && cfg.ramp && cfg.ramp.ftp ? x.best * cfg.ramp.ftp : null,
+        const r =
+            x.kind !== 'cp' && x.best > 0 && cfg.ramp && cfg.ramp.ftp ? (x.best * cfg.ramp.ftp) / (x.in === 0 ? T.outF(cfg) : 1) : null,
           w = x.ftp > 0 ? x.ftp : r;
         if (!w) return null;
         const passt = !(x.ftp > 0 && r) || Math.abs(Math.log(x.ftp / r)) < 0.05,

@@ -135,7 +135,7 @@
           y: {
             legs: c.legs,
             legs1: n.legs,
-            h150: a.hr150,
+            h150: a.in ? a.hr150 : null, // draußen zeigen die Pedale andere Watt, das verschiebt den Puls bei 150 W
             dec: a.dec,
             kad: lb.length ? Math.min(...lb.map(i => i[6] - i[5])) : null,
             felt: c.felt,
@@ -151,10 +151,10 @@
     a.in && p && ['sst', 'dur', 'ga', 'lang'].includes(p.type)
       ? (a.iv || []).filter(i => i[1] >= 480 && i[3] && i[2] >= 0.84 * a.ftp && i[2] <= 1.02 * a.ftp)
       : [];
-  const bestOf = (E, d) => a => (a.best && a.best[d] ? a.best[d] / (a.in ? 1 : E.cfg.outFactor || 1) : null);
-  const each = f => (E, r) =>
+  const bestOf = (E, d) => a => (a.best && a.best[d] ? a.best[d] / (a.in ? 1 : T.outF(E.cfg)) : null);
+  const each = f => (E, r, ort) =>
     E.rides
-      .filter(x => inR(x.a.date, r))
+      .filter(x => inR(x.a.date, r) && (ort == null || T.drin(x.a) === ort))
       .map(x => f(x, E))
       .flat()
       .filter(v => v != null && isFinite(v));
@@ -162,7 +162,7 @@
   const wk = r => (D.diff(r[0], r[1]) + 1) / 7,
     inA = (E, r) => E.acts.filter(a => inR(a.date, r));
   // dir: +1 mehr ist besser, -1 weniger ist besser, 0 ohne Wertung; eq: darunter gilt es als unverändert; saeule: Summe je Woche;
-  // sp: Sportart, unter der die Analyse den Wert zeigt, alle = für jede Sportart wichtig
+  // ort: indoor und outdoor nie mischen, es zählt der Ort mit mehr Messungen. sp: Sportart, unter der die Analyse den Wert zeigt, alle = für jede Sportart wichtig
   // Strecke eines Laufs, notfalls aus der Notiz
   B.laufKm = a => {
     const m = (a.txt || '').match(/(\d+(?:,\d+)?)\s*km/);
@@ -206,11 +206,11 @@
     };
   };
   B.WERTE = [
-    { k: 'h150', sp: 'ride', n: 'Puls bei 150 W', u: 'bpm', d: 0, dir: -1, eq: 2, f: med, v: each(x => x.a.hr150), puls: 1 },
+    { k: 'h150', sp: 'ride', n: 'Puls bei 150 W', u: 'bpm', d: 0, dir: -1, eq: 2, f: med, v: each(x => x.a.hr150), puls: 1, ort: 1 },
     {
       k: 'wps',
       sp: 'ride',
-      n: 'Watt je Herzschlag im Sweet Spot',
+      n: 'Watt je Herzschlag im Sweet Spot, indoor',
       u: '',
       d: 2,
       dir: 1,
@@ -219,11 +219,11 @@
       v: each(x => B.sweet(x).map(i => i[2] / i[3])),
       puls: 1
     },
-    { k: 'dec', sp: 'ride', n: 'Entkopplung', u: '%', d: 1, dir: -1, eq: 0.8, f: med, v: each(x => x.a.dec), puls: 1 },
+    { k: 'dec', sp: 'ride', n: 'Entkopplung', u: '%', d: 1, dir: -1, eq: 0.8, f: med, v: each(x => x.a.dec), puls: 1, ort: 1 },
     {
       k: 'kad',
       sp: 'ride',
-      n: 'Kadenzverlust in langen Blöcken',
+      n: 'Kadenzverlust in langen Blöcken, indoor',
       u: 'rpm',
       d: 0,
       dir: 1,
@@ -396,7 +396,7 @@
   ];
   // urteil: besser, schlechter, gleich, offen (Unterschied noch nicht sicher), duenn (zu wenig Daten), kein (kein neuer Bestwert), mehr, weniger
   // Derselbe Wert in Abschnitten von so vielen Tagen, für die kleine Kurve dazu. null: in dem Abschnitt nichts gemessen
-  B.verlauf = function (E, w, von, bis, tage) {
+  B.verlauf = function (E, w, von, bis, tage, ort) {
     const o = [];
     for (let d = von; d <= bis; d = D.add(d, tage)) {
       const e = D.add(d, tage - 1),
@@ -405,7 +405,7 @@
         const x = w.one(E, r);
         o.push(x ? x.v : null);
       } else {
-        const l = w.v(E, r);
+        const l = w.v(E, r, ort);
         o.push(l.length ? (w.max ? Math.max(...l) : w.f(l)) : null);
       }
     }
@@ -417,7 +417,8 @@
         b,
         na,
         nb,
-        p = null; // a davor, b jetzt
+        p = null, // a davor, b jetzt
+        ort = null;
       if (w.one) {
         const x = w.one(E, davor),
           y = w.one(E, jetzt);
@@ -426,8 +427,12 @@
         na = x ? x.n : 0;
         nb = y ? y.n : 0;
       } else {
-        const x = w.v(E, davor),
-          y = w.v(E, jetzt),
+        if (w.ort) {
+          const n = o => Math.min(w.v(E, davor, o).length, w.v(E, jetzt, o).length) * 1e4 + w.v(E, jetzt, o).length;
+          ort = n(0) > n(1) ? 0 : 1;
+        }
+        const x = w.v(E, davor, ort),
+          y = w.v(E, jetzt, ort),
           f = w.max ? l => (l.length ? Math.max(...l) : null) : w.f;
         a = f(x);
         b = f(y);
@@ -456,7 +461,7 @@
                   : d * w.dir > 0
                     ? 'besser'
                     : 'schlechter';
-      return { w, a, b, d, na, nb, p, u, klar: p == null || p < 0.05 };
+      return { w, n: ort == null ? w.n : `${w.n}, ${T.ORT[ort].toLowerCase()}`, ort, a, b, d, na, nb, p, u, klar: p == null || p < 0.05 };
     }).filter(Boolean);
   };
 
@@ -582,7 +587,7 @@
       jaDn: 'sind die Beine am Folgetag frischer'
     },
     h150: {
-      n: 'Puls bei 150 W',
+      n: 'Puls bei 150 W, indoor',
       kurz: 'Puls 150 W',
       u: 'bpm',
       up: 'höher der Puls bei 150 W',

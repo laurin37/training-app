@@ -8,6 +8,11 @@
   T.$$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = (T.esc = s =>
     String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]));
+  // Indoor oder Outdoor mit Symbol, leer bei allem außer Rad. kurz: nur das Symbol
+  T.ortTag = (x, kurz) => {
+    const o = T.ort(x);
+    return o ? `<span class="ort"${kurz ? ` title="${o}"` : ''}>${T.ic(o === 'Indoor' ? 'haus' : 'sun', 's')}${kurz ? '' : o}</span>` : '';
+  };
   T.br = s => esc(s).replace(/\n/g, '<br>');
 
   /* ---------- Icons (Strich, 24er Raster) ---------- */
@@ -44,6 +49,7 @@
     up: '<path d="m5 15 7-7 7 7"/>',
     down: '<path d="m5 9 7 7 7-7"/>',
     mehr: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
+    haus: '<path d="M3.5 11.5 12 4l8.5 7.5M6 9.500V20h12V9.500M10 20v-5.500h4V20"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
     ton: '<path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4zM15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/>',
     stumm: '<path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4zM16 9.5l5 5M21 9.5l-5 5"/>'

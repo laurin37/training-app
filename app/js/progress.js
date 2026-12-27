@@ -477,14 +477,15 @@
   /* ---------- Rad ---------- */
   // Prognose an den Rennen und an den Zielen aus den Einstellungen (prognose.realistisch), dort mit der Chance, sie zu erreichen
   const prognose = (m, c) => {
-    const ziele = ((c.prognose || {}).realistisch || []).filter(z => z[0] > m.heute && z[0] <= m.bis),
+    const aussen = T.ftpAt(c, m.heute, false) / T.ftpAt(c, m.heute, true),
+      ziele = ((c.prognose || {}).realistisch || []).filter(z => z[0] > m.heute && z[0] <= m.bis),
       an = d => (T.events().find(e => e.date === d) || {}).name,
       tage = T.events()
         .filter(e => !e.done && !e.kind && e.date > m.heute && e.date <= m.bis)
         .map(e => e.date)
         .concat(ziele.map(z => z[0]));
     return T.table(
-      ['Prognose', 'Datum', 'FTP', 'In 8 von 10 Fällen', 'W/kg', ...(ziele.length ? ['Ziel', 'Chance darauf'] : [])],
+      ['Prognose', 'Datum', 'FTP indoor', 'In 8 von 10 Fällen', 'W/kg', 'FTP outdoor', ...(ziele.length ? ['Ziel', 'Chance darauf'] : [])],
       [...new Set(tage.length ? tage : [m.bis])].sort().map(d => {
         const r = m.at(d),
           z = ziele.find(y => y[0] === d);
@@ -494,6 +495,7 @@
           nf(r.w) + '\u00a0W',
           `${nf(r.lo)}–${nf(r.hi)} W`,
           nf(r.w / c.kg, 2),
+          `${nf(r.w * aussen)}\u00a0W`,
           ...(ziele.length ? (z ? [z[1] + '\u00a0W', `etwa ${nf(Math.round(m.chance(d, z[1]) * 20) * 5)} %`] : ['–', '–']) : [])
         ];
       })
@@ -502,10 +504,11 @@
   // Alle Tests, dazu was das Modell vorher erwartet hätte
   const testTab = (l, vor, c, spanne) =>
     T.table(
-      ['Datum', 'Test', 'Beste Minute', 'FTP', 'Vorher erwartet', 'CP', 'W/kg', 'Anmerkung'],
+      ['Datum', 'Test', 'Wo', 'Beste Minute', 'FTP indoor', 'Vorher erwartet', 'CP', 'W/kg', 'Anmerkung'],
       l.map(x => [
         D.mid(x.date),
         x.kind === 'cp' ? 'CP-Test' : 'Ramp',
+        T.ORT[x.in === 0 ? 0 : 1],
         x.best ? x.best + ' W' : '–',
         x.ftp ? x.ftp + '\u00a0W' : '–',
         vor.has(x.date) ? spanne(vor.get(x.date).erwartet) : '–',
@@ -609,7 +612,7 @@
       lab = ['5 s', '15 s', '30 s', '1 min', '2 min', '5 min', '8 min', '10 min', '20 min', '30 min', '60 min'],
       ax = ['5 s', '15', '30 s', '1 min', '2', '5', '8', '10', '20', '30', '60 min'],
       axs = ['5 s', '', '30 s', '', '2 min', '', '8 min', '', '20 min', '', '60 min'],
-      of = c.outFactor || 1;
+      of = T.outF(c);
     const bl = T.blocks()
         .filter(b => acts.some(a => a.best && a.date >= b.from && a.date <= b.to))
         .slice(-3),
@@ -640,9 +643,9 @@
           up != null && up > 0
             ? `Beste 20 Minuten: ${nf(last.v[i20])} W, ${nf(up)} W mehr als in den Blöcken davor`
             : `Beste 20 Minuten: ${nf(allv[i20])} W`,
-          '',
+          'In Indoor-Watt',
           {
-            info: `Beste Durchschnittsleistung je Dauer und Block. Fahrten draußen sind durch ${nf(of, 2)} geteilt, damit sie zum Trainer passen. Lange Dauern sind oft Trainingsvorgaben, keine Maximaltests.`,
+            info: `Beste Durchschnittsleistung je Dauer und Block. Fahrten draußen sind durch ${nf(of, 2)} geteilt, damit sie zu den Indoor-Watt passen. Lange Dauern sind oft Trainingsvorgaben, keine Maximaltests.`,
             legend: T.legend(cur.map((x, i) => [cs[i], x.b.name, 'l'])),
             tab: T.table(
               ['Dauer', ...cur.map(x => x.b.name), 'Bestwert', 'W/kg'],
@@ -669,6 +672,7 @@
     fitness(from, h, 'ride');
     return h;
   }
+  const mitOrt = a => [a.name, T.ort(a)].filter(Boolean).join(' · ');
   const fahrten = from => T.acts().filter(a => a.sport === 'ride' && a.date >= from && !a.cm);
   function entkopplung(from) {
     const t = D.today(),
@@ -680,10 +684,10 @@
         fig('c-dec', `Entkopplung in ${g} von ${E.length} Fahrten unter 5 %`, 'Große Punkte: über 2 Stunden', {
           info: 'Wie stark der Puls im gleichmäßigen Teil gegenüber der Leistung wegläuft, nur aus gültigen Pulsdaten. Unter 5 % gilt die Grundlage für diese Dauer als stabil.',
           tab: T.table(
-            ['Datum', 'Einheit', 'Gewertete Minuten', 'Entkopplung'],
+            ['Datum', 'Einheit', 'Wo', 'Gewertete Minuten', 'Entkopplung'],
             E.slice()
               .reverse()
-              .map(x => [D.mid(x.date), x.name, x.decMin, nf(x.dec, 1) + ' %'])
+              .map(x => [D.mid(x.date), x.name, T.ort(x), x.decMin, nf(x.dec, 1) + ' %'])
           )
         })
       );
@@ -701,7 +705,7 @@
             {
               n: 'über 2 h',
               c: col('ride'),
-              pts: E.filter(a => a.decMin >= 110).map(x => [x.date, x.dec, x.name]),
+              pts: E.filter(a => a.decMin >= 110).map(x => [x.date, x.dec, mitOrt(x)]),
               dots: 1,
               r: 7,
               line: false
@@ -709,7 +713,7 @@
             {
               n: 'bis 2 h',
               c: 'color-mix(in oklab,var(--ride) 55%,var(--paper))',
-              pts: E.filter(a => a.decMin < 110).map(x => [x.date, x.dec, x.name]),
+              pts: E.filter(a => a.decMin < 110).map(x => [x.date, x.dec, mitOrt(x)]),
               dots: 1,
               r: 4.5,
               line: false
@@ -719,6 +723,65 @@
       );
     }
     return h;
+  }
+  // Indoor und Outdoor nebeneinander: Umfang je Woche und was die Fahrten auszeichnet. Watt wie gemessen, nicht umgerechnet
+  function drinDraussen(from) {
+    const t = D.today(),
+      A = fahrten(from);
+    if (!A.length) return [];
+    const G = [1, 0].map(o => A.filter(a => T.drin(a) === o)),
+      sec = l => T.sum(l, a => a.sec),
+      ges = sec(A),
+      cs = ['color-mix(in oklab,var(--ride) 40%,var(--paper))', 'color-mix(in oklab,var(--ride) 80%,var(--ink))'],
+      mit = (k, f) => l => {
+        const x = l.filter(a => a[k] != null);
+        return x.length ? `${f(med(x.map(a => a[k])))} (${nf(x.length)})` : '–';
+      },
+      best = d => l => {
+        const x = l.filter(a => a.best && a.best[d]);
+        return x.length ? nf(Math.max(...x.map(a => a.best[d]))) + '\u00a0W' : '–';
+      },
+      zeilen = [
+        ['Fahrten', l => nf(l.length)],
+        ['Zeit', l => hh(sec(l))],
+        ['Dauer im Schnitt', l => (l.length ? hm(sec(l) / l.length) : '–')],
+        ['Belastung', l => nf(T.sum(l, T.tssVon)) + ' TSS'],
+        ['FTP heute', (l, o) => nf(T.ftpAt(S.cfg, t, o)) + '\u00a0W'],
+        ['Fahrten mit Leistung', l => nf(l.filter(a => a.w).length)],
+        ['NP, Median', mit('np', v => nf(v) + '\u00a0W')],
+        ['Beste 5 Minuten', best(300)],
+        ['Beste 20 Minuten', best(1200)],
+        ['Puls bei 150 W, Median', mit('hr150', v => nf(v) + '\u00a0bpm')],
+        ['Entkopplung, Median', mit('dec', v => nf(v, 1) + '\u00a0%')]
+      ],
+      W = weeks(from, t).map(m => ({ x: m, v: G.map(l => sec(l.filter(a => a.date >= m && a.date <= D.add(m, 6))) / 3600) }));
+    jobs.push(() =>
+      T.weekBars(T.$('#c-ort'), {
+        h: 240,
+        label: 'Radstunden pro Woche, indoor und outdoor',
+        fmt: std,
+        cols: cs,
+        names: ['indoor', 'outdoor'],
+        rows: W
+      })
+    );
+    return [
+      fig(
+        'c-ort',
+        `${nf((sec(G[0]) / ges) * 100)}\u00a0% der Radzeit indoor`,
+        `${nf(G[0].length)} Fahrten indoor, ${nf(G[1].length)} outdoor`,
+        {
+          legend: T.legend([
+            [cs[0], 'indoor'],
+            [cs[1], 'outdoor']
+          ])
+        }
+      ),
+      `<figure class="fig"><h3>Im Vergleich</h3><p class="muted sm">Watt wie gemessen, in Klammern die Zahl der Fahrten</p>${T.table(
+        ['', 'Indoor', 'Outdoor'],
+        zeilen.map(([n, f]) => [n, f(G[0], true), f(G[1], false)])
+      )}${T.mehr(`Draußen zeigen deine Pedale andere Watt als der Trainer, dafür gibt es die eigene FTP. Der gleiche Puls gehört deshalb nicht zur gleichen Wattzahl. Wetter, Verkehr und Höhenmeter kommen dazu.`)}</figure>`
+    ];
   }
   // Längste Fahrt je Woche
   function laengste(from) {
@@ -731,7 +794,11 @@
       }),
       top = lg.reduce((m, x) => (x.a && (!m || x.a.sec > m.sec) ? x.a : m), null);
     if (top) {
-      h.push(fig('c-long', `Längste Fahrt: ${hh(top.sec)} am ${D.short(top.date)}`, 'Je Woche die längste', { info: S.cfg.zielLang }));
+      h.push(
+        fig('c-long', `Längste Fahrt: ${hh(top.sec)} am ${D.short(top.date)}, ${T.ort(top).toLowerCase()}`, 'Je Woche die längste', {
+          info: S.cfg.zielLang
+        })
+      );
       jobs.push(() =>
         T.weekBars(T.$('#c-long'), {
           h: 220,
@@ -739,7 +806,7 @@
           fmt: v => nf(v, v % 1 ? 1 : 0) + ' h',
           cols: [col('ride')],
           names: ['längste Fahrt'],
-          rows: lg.map(x => ({ x: x.m, v: [x.a ? x.a.sec / 3600 : 0], note: x.a ? x.a.name : '' }))
+          rows: lg.map(x => ({ x: x.m, v: [x.a ? x.a.sec / 3600 : 0], note: x.a ? mitOrt(x.a) : '' }))
         })
       );
     }
@@ -882,6 +949,7 @@
       haupt: ride(Z.from),
       leer: none('Noch keine Radeinheit.'),
       themen: [
+        ['ort', 'Indoor und Outdoor', 'Zeit, Leistung und Puls im Vergleich', () => drinDraussen(Z.from)],
         ['puls', 'Puls und Ausdauer', 'Puls bei gleicher Leistung, Entkopplung, VO2max', () => T.ANA.puls(E, Z, entkopplung(Z.from))],
         ['einheiten', 'Einheiten', 'Schlüsseleinheiten, lange Fahrten, Verpflegung', () => T.ANA.einheiten(E, laengste(Z.from))],
         ['einfluss', 'Zusammenhänge', 'Was macht Beine, Puls und Kadenz besser oder schlechter?', () => T.ANA.bezug(E)],

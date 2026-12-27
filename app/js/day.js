@@ -377,7 +377,7 @@
   const cmp = (p, acts) => {
     const s = f => T.sum(acts, f),
       one = acts.length === 1 && acts[0],
-      q = p && T.planOf(p),
+      q = p && T.planOf(T.mitOrt(p, T.haupt(acts))),
       rows = [['Dauer', p ? hm(p.dur) : null, acts.length ? hm(s(a => a.sec)) : null]];
     if ((p && p.sport === 'gym') || (one && one.sport === 'gym')) {
       const tr = p && T.trainingZu(p);
@@ -434,8 +434,9 @@
       ['So soll es sich anfühlen', p && p.feel],
       ['Wofür', p && p.goal]
     ].filter(x => x[1]);
-    return `<article class="unit ${sp}"><div class="uh"><span class="tile">${ic(sp)}</span><div><h1>${esc(p ? p.title : main.name || T.SP[sp])}</h1><p class="muted">${esc([p ? T.TY[p.type] || T.SP[sp] : main.gt ? T.TY[main.art] : 'ungeplant', has && main.leicht && !(p && T.K.sollLeicht(p, main)) ? 'leicht' : '', p && p.key ? 'Schlüsseleinheit' : '', p && sp === 'ride' ? (p.in === 0 ? 'draußen' : 'indoor') : '', p && p.was ? 'verschoben vom ' + D.day(p.was) : '', has ? `${main.start} Uhr` + (p && main.name && main.name !== p.title && !T.K.passt(p, main) ? `, aufgezeichnet als „${main.name}“` : '') : ''].filter(Boolean).join(' · '))}</p></div>${v ? `<span class="st ${v.k === 'ok' ? 'ok' : 'warn'}">${ic(v.k === 'ok' ? 'check' : 'warn')}${esc(v.t)}</span>` : T.badge(st)}</div>
+    return `<article class="unit ${sp}"><div class="uh"><span class="tile">${ic(sp)}</span><div><h1>${esc(p ? p.title : main.name || T.SP[sp])}</h1><p class="muted">${esc([p ? T.TY[p.type] || T.SP[sp] : main.gt ? T.TY[main.art] : 'ungeplant', has && main.leicht && !(p && T.K.sollLeicht(p, main)) ? 'leicht' : '', p && p.key ? 'Schlüsseleinheit' : '', T.ort(main || p), p && p.was ? 'verschoben vom ' + D.day(p.was) : '', has ? `${main.start} Uhr` + (p && main.name && main.name !== p.title && !T.K.passt(p, main) ? `, aufgezeichnet als „${main.name}“` : '') : ''].filter(Boolean).join(' · '))}</p></div>${v ? `<span class="st ${v.k === 'ok' ? 'ok' : 'warn'}">${ic(v.k === 'ok' ? 'check' : 'warn')}${esc(v.t)}</span>` : T.badge(st)}</div>
   ${p && p.why && st === 'skipped' ? `<p class="muted" style="margin-top:10px">${esc(p.why)}</p>` : ''}${p && p.cond && !has ? `<p class="cond">${ic('warn')}<span>${esc(p.cond)}</span></p>` : ''}
+  ${p && T.mitOrt(p, main) !== p ? `<p class="muted" style="margin-top:10px">Geplant war ${T.ort(p).toLowerCase()}.${p.code ? ` Die Soll-Watt gelten hier für deine FTP ${T.ort(main).toLowerCase()}, ${nf(T.ftpAt(S.cfg, p.date, !!main.in))} W.` : ''}</p>` : ''}
   ${sp !== 'gym' ? `<div class="plot" data-plot></div>${has ? '<div data-pb></div>' : ''}` : ''}
   ${spalten(
     `<div style="margin-top:14px;max-width:560px">${T.table(
@@ -454,7 +455,7 @@
     .join('')}
   ${f.length ? `<dl class="facts">${f.map(([a, b]) => `<div><dt>${a}</dt><dd>${T.br(b)}</dd></div>`).join('')}</dl>` : ''}
   ${p && p.code ? `<details style="margin-top:12px"><summary>Workout-Text für Intervals.icu</summary><pre class="code">${esc(p.code)}</pre><div class="row" style="margin-top:10px"><button type="button" class="btn q" data-a="copy" data-id="${esc(p.id)}">${ic('copy', 's')}Kopieren</button></div></details>` : ''}
-  ${p && p.alt ? p.alt.map((x, k) => `<details><summary>${esc(x.t)}</summary><pre class="code">${esc(x.code)}</pre><div class="row" style="margin-top:10px"><button type="button" class="btn q" data-a="copy" data-id="${esc(p.id)}" data-n="${k}">${ic('copy', 's')}Kopieren</button>${st === 'planned' && is ? `<button type="button" class="btn q" data-a="usealt" data-id="${esc(p.id)}" data-n="${k}">Stattdessen planen</button>` : ''}</div></details>`).join('') : ''}
+  ${p && p.alt ? p.alt.map((x, k) => `<details><summary>${esc(x.t)}${sp === 'ride' && x.in != null && !!x.in !== (p.in !== 0) ? ` (${T.ORT[+!!x.in]})` : ''}</summary><pre class="code">${esc(x.code)}</pre><div class="row" style="margin-top:10px"><button type="button" class="btn q" data-a="copy" data-id="${esc(p.id)}" data-n="${k}">${ic('copy', 's')}Kopieren</button>${st === 'planned' && is ? `<button type="button" class="btn q" data-a="usealt" data-id="${esc(p.id)}" data-n="${k}">Stattdessen planen</button>` : ''}</div></details>`).join('') : ''}
   ${p && is ? `<div class="row" style="margin-top:16px">${!has ? `<button type="button" class="btn q" data-a="edit" data-id="${esc(p.id)}">${ic('edit', 's')}Bearbeiten</button><button type="button" class="btn q" data-a="move" data-id="${esc(p.id)}">${ic('move', 's')}Verschieben</button><button type="button" class="btn q" data-a="skip" data-id="${esc(p.id)}">${st === 'skipped' ? 'Doch machen' : 'Fällt aus'}</button>` : `<button type="button" class="btn q" data-a="edit" data-id="${esc(p.id)}">${ic('edit', 's')}Plan bearbeiten</button>`}${!has && p.date <= t && p.status !== 'done' ? `<button type="button" class="btn q" data-a="log" data-id="${esc(p.id)}">${ic('check', 's')}Gemacht, eintragen</button>` : ''}</div>${st === 'planned' && T.ziele ? T.ziele(p) : ''}` : ''}${main && main.src === 'ich' && is ? `<div class="row" style="margin-top:12px"><button type="button" class="btn q" data-a="log" data-act="${esc(main.id)}">${ic('edit', 's')}Eintrag ändern</button></div>` : ''}`,
     rechts
   )}</article>`;
@@ -465,11 +466,15 @@
       l = T.plans().filter(
         x => x.id !== p.id && x.sport === p.sport && x.type === p.type && x.date < p.date && (p.sport !== 'gym' || k(x) === k(p))
       );
+    let sonst = null;
     for (let i = l.length - 1; i >= 0; i--) {
       const r = T.dayOf(l[i].date).rows.find(y => y.p.id === l[i].id);
-      if (r && r.acts.length) return { p: l[i], a: r.acts.slice().sort((x, y) => y.sec - x.sec)[0], c: T.days().get(l[i].date) || {} };
+      if (!r || !r.acts.length) continue;
+      const x = { p: l[i], a: T.haupt(r.acts), c: T.days().get(l[i].date) || {} };
+      if (T.drin(x.a) === T.drin(p)) return x;
+      sonst = sonst || x;
     }
-    return null;
+    return sonst; // indoor mit indoor vergleichen, nur ohne passende Einheit auch über Kreuz
   };
   const FELT = { '-1': 'deutlich leichter als geplant', 0: 'wie geplant', 1: 'deutlich schwerer als geplant' };
   const side = function (p, acts) {
@@ -496,7 +501,7 @@
       ].filter(Boolean);
     return (
       h +
-      `<div class="panel ${p.sport}"><h3>Letztes Mal: <button type="button" class="lnk" data-a="day" data-d="${x.p.date}" data-id="${esc(x.p.id)}">${esc(D.day(x.p.date))}</button></h3><p class="muted" style="margin:2px 0 8px">${esc(x.p.title)}</p>${
+      `<div class="panel ${p.sport}"><h3>Letztes Mal: <button type="button" class="lnk" data-a="day" data-d="${x.p.date}" data-id="${esc(x.p.id)}">${esc(D.day(x.p.date))}</button></h3><p class="muted" style="margin:2px 0 8px">${esc([x.p.title, T.ort(a)].filter(Boolean).join(' · '))}</p>${
         a.ex ? T.gymSaetze(a) : T.table(['', ''], R).replace(/<thead>.*?<\/thead>/, '')
       }</div>`
     );
@@ -538,16 +543,16 @@
     const box = T.$('[data-plot]', el);
     if (!box) return;
     const a = acts.slice().sort((m, n) => n.sec - m.sec)[0];
-    if (p) T.ridePlot(box, p, null, null);
+    if (p) T.ridePlot(box, T.mitOrt(p, a), null, null);
     if (!a) return;
     const tr = await T.trace(a.id),
       ez = T.$('[data-einzel]', el);
     if (!ez || !ez.isConnected || !el.contains(box)) return; // inzwischen steht dort etwas anderes
     if (tr) {
-      T.ridePlot(box, p, a, tr);
+      T.ridePlot(box, T.mitOrt(p, a), a, tr);
       T.pulsBox(T.$('[data-pb]', el), a, tr);
     } else if (!p) box.remove();
-    T.einzelBox(ez, p, a, tr);
+    T.einzelBox(ez, T.mitOrt(p, a), a, tr);
   };
 
   /* ---------- Regeln beim Verschieben ---------- */
@@ -606,7 +611,7 @@
   // Was im Fenster „Einheit bearbeiten“ steht. Beim Speichern zählt nur, was sich seit dem Öffnen geändert hat
   let offen = null;
   const felder = () => {
-    const o = { in: T.$('#e-in').checked, key: T.$('#e-key').checked };
+    const o = { in: T.$('#e-in').value === '1', key: T.$('#e-key').checked };
     for (const k of ['title', 'date', 'sport', 'type', 'dur', 'code', 'struct', 'fuel', 'cond']) o[k] = T.$('#e-' + k).value.trim();
     return o;
   };
@@ -626,8 +631,8 @@
     .map(s => `<option value="${s}"${s === sp ? ' selected' : ''}>${T.SP[s]}</option>`)
     .join(
       ''
-    )}</select></label><label class="fld">Art<select id="e-type"></select></label><label class="fld">Dauer (h:mm)<input id="e-dur" value="${p.dur ? Math.floor(p.dur / 3600) + ':' + String(Math.round(p.dur / 60) % 60).padStart(2, '0') : ''}" placeholder="1:15" inputmode="text"></label></div>
-  <div class="row" style="gap:6px 24px"><label class="sw" id="e-inw"><input type="checkbox" id="e-in"${p.in !== 0 ? ' checked' : ''}>Indoor</label><label class="sw"><input type="checkbox" id="e-key"${p.key ? ' checked' : ''}>Schlüsseleinheit</label></div>
+    )}</select></label><label class="fld">Art<select id="e-type"></select></label><label class="fld">Dauer (h:mm)<input id="e-dur" value="${p.dur ? Math.floor(p.dur / 3600) + ':' + String(Math.round(p.dur / 60) % 60).padStart(2, '0') : ''}"  placeholder="1:15" inputmode="text"></label><label class="fld" id="e-inw">Wo<select id="e-in"><option value="1">Indoor</option><option value="0"${p.in === 0 ? ' selected' : ''}>Outdoor</option></select></label></div>
+  <div class="row" style="gap:6px 24px"><label class="sw"><input type="checkbox" id="e-key"${p.key ? ' checked' : ''}>Schlüsseleinheit</label></div>
   <label class="fld" id="e-codew">Workout-Text <small>Format von Intervals.icu, z. B. „- 20m 90% 85-90rpm“. Dauer und Belastung rechne ich daraus.</small><textarea class="mono" id="e-code" spellcheck="false">${esc(p.code || '')}</textarea></label><div id="e-prev" class="${sp}"></div>
   <label class="fld">Ablauf<textarea id="e-struct">${esc(p.struct || '')}</textarea></label><div class="f2"><label class="fld">Verpflegung<textarea id="e-fuel">${esc(p.fuel || '')}</textarea></label><label class="fld">Bedingung<textarea id="e-cond">${esc(p.cond || '')}</textarea></label></div>
   <div class="row" style="justify-content:space-between"><button class="btn pri">Speichern</button>${id ? `<button type="button" class="btn dan" data-a="del" data-id="${esc(id)}">${ic('trash', 's')}Löschen</button>` : ''}</div></form>`
@@ -649,13 +654,13 @@
         box.innerHTML = '';
         return;
       }
-      const x = { date: T.$('#e-date').value || D.today(), sport: s, in: T.$('#e-in').checked ? 1 : 0, code },
+      const x = { date: T.$('#e-date').value || D.today(), sport: s, in: +T.$('#e-in').value, code },
         q = T.planOf(x);
       if (!q) {
         box.innerHTML = '<p class="muted sm">Noch kein lesbarer Schritt. Jede Zeile beginnt mit „- “ und enthält Dauer und Ziel.</p>';
         return;
       }
-      box.innerHTML = `${T.mini(x, 160, 40).replace('class="mini"', 'class="mini" style="height:60px"')}<p class="sm muted" style="margin-top:6px">${hm(q.sec)} · ${nf(q.tss)} TSS · NP ${nf(q.np)} W</p>`;
+      box.innerHTML = `${T.mini(x, 160, 40).replace('class="mini"', 'class="mini" style="height:60px"')}<p class="sm muted" style="margin-top:6px">${hm(q.sec)} · ${nf(q.tss)} TSS · NP ${nf(q.np)} W${s === 'ride' ? ` · FTP ${T.ort(x).toLowerCase()} ${nf(q.ftp)} W` : ''}</p>`;
       T.$('#e-dur').value = Math.floor(q.sec / 3600) + ':' + String(Math.round(q.sec / 60) % 60).padStart(2, '0');
     };
     T.$('#e-sport').onchange = typ;

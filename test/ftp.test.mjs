@@ -113,7 +113,7 @@ test('Übersicht und Fortschritt zeigen dieselbe Prognose, ohne Rad verschwindet
         .querySelector('h3').textContent;
   assert.ok(a.$('#s-ftp svg'));
   const t = titel('s-ftp');
-  assert.match(t, /^FTP bis zum Frühjahrsrennen: etwa \d+ bis \d+ W$/);
+  assert.match(t, /^FTP indoor bis zum Frühjahrsrennen: etwa \d+ bis \d+ W$/);
   a.klick('[data-a="kurve"].btn');
   assert.equal(titel('c-ftp'), t);
   assert.match(a.text(), /Vorher erwartet/);

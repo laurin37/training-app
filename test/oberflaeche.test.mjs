@@ -516,7 +516,7 @@ test('Einheit bearbeiten: eigene Änderungen kommen vollständig an, Rückgängi
   setze('struct', '');
   setze('code', '- 45m 65% 88rpm');
   a.$('#e-key').checked = false;
-  a.$('#e-in').checked = false;
+  a.$('#e-in').value = '0';
   f.melde('submit');
   await a.fertig();
   const o = w.lies(PLAN);

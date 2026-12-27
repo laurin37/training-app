@@ -306,7 +306,7 @@
       id,
       Math.abs(r.d) < 2 ? 'So effizient wie sonst' : `${nf(Math.abs(r.d))} % ${r.d > 0 ? 'effizienter' : 'weniger effizient'} als sonst`,
       rad
-        ? `${schlaege ? `${schlaege} ${schlaege === 1 ? 'Schlag' : 'Schläge'} ${r.dhr < 0 ? 'weniger' : 'mehr'}` : 'Gleicher Puls'} bei ${nf(r.ich.x)} W, verglichen mit ${r.n} ähnlichen Einheiten`
+        ? `${schlaege ? `${schlaege} ${schlaege === 1 ? 'Schlag' : 'Schläge'} ${r.dhr < 0 ? 'weniger' : 'mehr'}` : 'Gleicher Puls'} bei ${nf(r.ich.x)} W, verglichen mit ${r.n} ähnlichen Fahrten ${T.ort(a).toLowerCase()}`
         : `${nf(r.ich.ef, 2)} statt ${nf(r.m, 2)} ${u}, verglichen mit ${r.n} ähnlichen Einheiten`,
       {
         legend: T.legend([

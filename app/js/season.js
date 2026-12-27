@@ -168,8 +168,8 @@
       r = m.at(e.date),
       n = m.tests.length;
     return {
-      titel: `FTP ${e.bis ? `bis ${e.bis}` : `am ${D.mid(e.date)}`}: etwa ${spanne(r)}`,
-      kurz: `Geschätzt aus ${n} ${n === 1 ? 'Test' : 'Tests'} und deinem Radtraining. Heute etwa ${w0(m.at(m.heute).w)}, eingestellt sind ${w0(T.ftpAt(T.S.cfg, m.heute, true))}`
+      titel: `FTP indoor ${e.bis ? `bis ${e.bis}` : `am ${D.mid(e.date)}`}: etwa ${spanne(r)}`,
+      kurz: `Geschätzt aus ${n} ${n === 1 ? 'Test' : 'Tests'} und deinem Radtraining. Heute etwa ${w0(m.at(m.heute).w)}, eingestellt sind ${w0(T.ftpAt(T.S.cfg, m.heute, true))}, outdoor ${w0(T.ftpAt(T.S.cfg, m.heute, false))}`
     };
   };
   T.ftpLegende = m =>
@@ -206,7 +206,7 @@
       ...{ h, left: 54, fmt: w0, today: t },
       x0: mess[0].d,
       x1: m ? m.bis : t,
-      label: 'FTP: Tests, Verlauf und Prognose',
+      label: 'FTP indoor: Tests, Verlauf und Prognose',
       bands: m ? [{ c: 'var(--ride)', lo: P.map(p => [p[0], p[3].lo]), hi: P.map(p => [p[0], p[3].hi]) }] : [],
       series: [
         ...(m

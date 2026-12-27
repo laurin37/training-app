@@ -40,7 +40,7 @@
         ''
       )}</select></label><label class="fld">Titel<input id="g-name" value="${esc((a && a.name) || (p && p.title) || '')}" maxlength="120" required></label>
     <label class="fld">Tag<input type="date" id="g-date" value="${esc(datum)}" max="${D.today()}" required></label><label class="fld">Beginn<input type="time" id="g-zeit" value="${esc((a && a.start) || (vor && vor.a.start) || `${String(jetzt.getHours()).padStart(2, '0')}:00`)}" required></label>
-    <label class="fld">Dauer (h:mm oder Minuten)<input id="g-dauer" value="${alsText((a && a.sec) || (p && p.dur))}" placeholder="0:55" inputmode="text" required></label><label class="fld" id="g-kmw">Strecke (km)${T.zahlFeld('g-km', 0, 2000, (a && a.km) || '')}</label></div>
+    <label class="fld">Dauer (h:mm oder Minuten)<input id="g-dauer" value="${alsText((a && a.sec) || (p && p.dur))}" placeholder="0:55" inputmode="text" required></label><label class="fld" id="g-kmw">Strecke (km)${T.zahlFeld('g-km', 0, 2000, (a && a.km) || '')}</label><label class="fld" id="g-ortw">Wo<select id="g-ort"><option value="0">Outdoor</option><option value="1"${(a && a.sport === 'ride' ? a : p && p.sport === 'ride' ? p : 0) && T.drin(a || p) ? ' selected' : ''}>Indoor</option></select></label></div>
     <div id="g-ueb"><p class="muted sm">Je Satz kg × Wiederholungen. „3×60×8“ heißt drei Sätze.${vor && vor.a.ex ? ` Vorausgefüllt mit den Werten vom ${esc(D.day(vor.p.date))}` : ''}</p><div id="g-liste" class="list" style="margin:8px 0">${uebungen.join('') || Array.from({ length: 4 }, () => zeile()).join('')}</div><button type="button" class="btn q" data-a="uebung">${ic('plus', 's')}Übung</button></div>
     ${T.rpeFeld('g-rpe', a && a.rpe)}
     <label class="fld">Notiz<textarea id="g-txt">${esc((a && a.txt) || '')}</textarea></label><p id="g-out" class="b" role="status"></p>
@@ -48,6 +48,7 @@
     );
     const wahl = () => {
       const g = T.$('#g-sport').value === 'gym';
+      T.$('#g-ortw').hidden = T.$('#g-sport').value !== 'ride';
       T.$('#g-ueb').hidden = !g;
       T.$('#g-kmw').hidden = g;
     };
@@ -94,6 +95,8 @@
     o.src = 'ich';
     if (w('txt')) o.txt = w('txt'); // vollständig, actBase kürzt lange Beschreibungen
     delete o.cm;
+    delete o.in;
+    if (sport === 'ride' && w('ort') === '1') o.in = 1;
     if (sport === 'gym') {
       delete o.tss;
       delete o.est;

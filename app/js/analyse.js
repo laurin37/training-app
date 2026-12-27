@@ -54,17 +54,17 @@
         .slice(0, 4),
       kachel = c => {
         plot('a-w-' + c.w.k, el =>
-          T.spark(el, { v: B.verlauf(E, c.w, R.davor[0], R.jetzt[1], 7 * R.k), cut: R.w / R.k, bars: c.w.saeule })
+          T.spark(el, { v: B.verlauf(E, c.w, R.davor[0], R.jetzt[1], 7 * R.k, c.ort), cut: R.w / R.k, bars: c.w.saeule })
         );
-        return `<li><h3>${esc(c.w.n)}</h3><p class="wert"><b class="num">${esc(wert(c.w, c.b))}</b> <span class="muted sm num">statt ${esc(wert(c.w, c.a))}</span></p><div id="a-w-${c.w.k}"></div>${urteil(c).html}</li>`;
+        return `<li><h3>${esc(c.n)}</h3><p class="wert"><b class="num">${esc(wert(c.w, c.b))}</b> <span class="muted sm num">statt ${esc(wert(c.w, c.a))}</span></p><div id="a-w-${c.w.k}"></div>${urteil(c).html}</li>`;
       };
     if (!l.length) return '';
     return `<section class="band" style="background:var(--soft)"><h2>Was sich verändert hat</h2>${zeiten(R)}<ul class="kacheln">${l.map(kachel).join('')}</ul>${T.mehr(
-      `„Eher“ heißt: Der Unterschied könnte noch Zufall sein. „Noch unklar“: Die Werte streuen zu stark.${sp === 'ride' ? ' Bestwerte draußen sind auf den Trainer umgerechnet.' : ''} Ein Punkt in der Kurve oder eine Säule steht für ${R.k === 1 ? 'eine Woche' : `${nf(R.k)} Wochen`}.`,
+      `„Eher“ heißt: Der Unterschied könnte noch Zufall sein. „Noch unklar“: Die Werte streuen zu stark.${sp === 'ride' ? ' Puls bei 150 W und Entkopplung vergleichen nur indoor mit indoor oder outdoor mit outdoor. Bestwerte von draußen sind auf Indoor-Watt umgerechnet.' : ''} Ein Punkt in der Kurve oder eine Säule steht für ${R.k === 1 ? 'eine Woche' : `${nf(R.k)} Wochen`}.`,
       T.table(
         ['Wert', 'Davor → jetzt', 'Urteil', 'Messungen'],
         C.map(c => [
-          c.w.n,
+          c.n,
           { html: `<span class="num">${esc(wert(c.w, c.a))} → <b>${esc(wert(c.w, c.b))}</b></span>` },
           urteil(c),
           `${c.na} / ${c.nb}`
@@ -129,10 +129,10 @@
           eq
             ? 'Gleicher Puls bei gleicher Leistung'
             : `Gleiche Leistung, ${pl(Math.abs(d), 'Schlag', 'Schläge')} ${d < 0 ? 'weniger' : 'mehr'}`,
-          `${q.A.length} Fahrten davor, ${q.C.length} jetzt. ${sicher(q.p, q.A.length + q.C.length)}`,
+          `Indoor: ${q.A.length} Fahrten davor, ${q.C.length} jetzt. ${sicher(q.p, q.A.length + q.C.length)}`,
           {
             legend: zeiten(R),
-            info: `${eq ? '' : `Bei gleichem Puls trittst du rund ${w} W ${d < 0 ? 'mehr' : 'weniger'} als in den ${wn}. `}Gezeigt sind gleichmäßige 5-Minuten-Stücke am Trainer bis Minute 80.`
+            info: `${eq ? '' : `Bei gleichem Puls trittst du rund ${w} W ${d < 0 ? 'mehr' : 'weniger'} als in den ${wn}. `}Gezeigt sind gleichmäßige 5-Minuten-Stücke indoor bis Minute 80.`
           }
         )
       );
@@ -157,7 +157,7 @@
         fig(
           'a-pl',
           'Puls zu Leistung: noch zu wenig gültige Fahrten',
-          `Es braucht je Zeitraum 3 am Trainer, davor sind es ${q.A.length}, jetzt ${q.C.length}.`,
+          `Es braucht je Zeitraum 3 Fahrten indoor, davor sind es ${q.A.length}, jetzt ${q.C.length}.`,
           { plot: false }
         )
       );
@@ -174,9 +174,9 @@
         fig(
           'a-drift',
           `Nach ${t} h liegt dein Puls ${pl(Math.round(v), 'Schlag', 'Schläge')} höher als am Anfang${u != null ? `, davor waren es ${nf(u)}` : ''}`,
-          i ? `${a.n[i]} Fahrten davor, ${b.n[i]} jetzt` : `Aus ${b.n[j]} Fahrten`,
+          i ? `Indoor: ${a.n[i]} Fahrten davor, ${b.n[i]} jetzt` : `Aus ${b.n[j]} Fahrten indoor`,
           {
-            info: 'Auf gleiche Leistung umgerechnet, nur lockere Teile langer Trainerfahrten. Weniger Anstieg heißt bessere Ausdauer.',
+            info: 'Auf gleiche Leistung umgerechnet, nur lockere Teile langer Fahrten indoor. Weniger Anstieg heißt bessere Ausdauer.',
             legend: T.legend([...(a.L.length ? [[DAVOR, wn, 'l']] : []), [JETZT, `letzte ${R.w} Wochen`, 'l']]),
             tab: T.table(
               ['Fahrt', ...B.BINS.slice(1).map(x => 'nach ' + x[2])],
@@ -245,9 +245,9 @@
         fig(
           'a-wps',
           `Sweet Spot: ${nf(z.w / z.h, 2)} Watt je Herzschlag, am Anfang ${nf(f.w / f.h, 2)}`,
-          `${nf(P.length)} Fahrten, zuletzt ${nf(z.w)} W bei ${nf(z.h)} bpm`,
+          `${nf(P.length)} Fahrten indoor, zuletzt ${nf(z.w)} W bei ${nf(z.h)} bpm`,
           {
-            info: 'Mittel aller Blöcke ab 8 Minuten zwischen 84 und 102 % der FTP, je Fahrt am Trainer, ohne VO2max und Tests.',
+            info: 'Mittel aller Blöcke ab 8 Minuten zwischen 84 und 102 % der FTP, je Fahrt indoor, ohne VO2max und Tests.',
             tab: T.table(
               ['Fahrt', 'Blöcke', 'Ø Watt', 'Ø Puls', 'Watt je Schlag'],
               P.slice()
@@ -321,7 +321,7 @@
         spaet
           ? `Spät in der Fahrt verlierst du ${nf(-mh)} rpm, früh nur ${nf(Math.max(0, -ml))}`
           : `Kadenz in langen Blöcken: ${d10.length === 1 ? 'einer' : d10.length} von ${pts.length} mit mehr als 10 rpm Verlust`,
-        `${pts.length} Blöcke.${spaet ? ' ' + sicher(p, pts.length) : ''}`,
+        `${pts.length} Blöcke indoor.${spaet ? ' ' + sicher(p, pts.length) : ''}`,
         {
           info: `Kadenz am Ende minus Anfang in Blöcken von 14 bis 25 Minuten (ohne die 60-rpm-Blöcke), nach geleisteter Arbeit davor.${big != null ? ` Der ${d10.length === 1 ? 'einzige' : 'früheste'} Einbruch um mehr als 10 rpm kam nach ${nf(big)} kJ.` : ''}`
         }
