@@ -192,14 +192,16 @@ export function beispiel({ dir = mkdtempSync(join(tmpdir(), 'training-')), t = h
     }
     if (!art) continue;
     const key = art === 'vo2' || art === 'sst' || undefined,
-      ftp = T.ftpAt(cfg, d, true);
+      aussen = D.dow(d) === 6 && n % 2 === 0, // jeden zweiten Sonntag draußen
+      doch = n === 65, // einmal indoor geplant und doch draußen gefahren
+      ftp = T.ftpAt(cfg, d, !(aussen || doch));
     o.schreib('plan', `${d}-ride`, {
       date: d,
       sport: 'ride',
       type: art,
       title: NAME[art],
       key: key && 1,
-      in: 1,
+      in: aussen ? 0 : 1,
       code: CODE[art],
       struct: 'Wie im Workout',
       fuel: '1 × 750 ml mit 60 g Zucker und 1 g Salz',
@@ -216,9 +218,9 @@ export function beispiel({ dir = mkdtempSync(join(tmpdir(), 'training-')), t = h
       {
         id: `bsp${1000 + n}`,
         name: NAME[art],
-        sport_type: 'VirtualRide',
+        sport_type: aussen || doch ? 'Ride' : 'VirtualRide',
         start_local: `${d}T${n % 2 ? '17' : '12'}:30:00`,
-        is_trainer: true,
+        is_trainer: !(aussen || doch),
         summary: { moving_time: s.time.length, distance: s.time.length * 8.6 }
       },
       cfg

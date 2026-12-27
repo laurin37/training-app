@@ -26,17 +26,18 @@
       t = acts.length ? T.sum(acts, a => a.tss) : p.tss;
     return [s ? hm(s) : '', t && p.sport !== 'gym' ? nf(t) + ' TSS' : ''].filter(Boolean).join(' · ') || (st === 'done' ? 'erledigt' : '');
   };
+  const mitOrtTag = (x, text) => [T.ortTag(x), esc(text)].filter(Boolean).join(' · ');
   T.keym = p => (p.key ? `<span class="keym" title="Schlüsseleinheit">${ic('key')}</span>` : '');
   const wann = x => (x ? `<span class="w">${esc(x)}</span>` : '');
   T.ses = function (r, o = {}) {
     // Einheit als Karte, mit o.wann steht der Tag darin
     const { p, acts } = r,
       st = T.stateOf(p, acts, D.today());
-    return `<button type="button" class="ses ${p.sport} ${st}" data-a="day" data-d="${p.date}" data-id="${esc(p.id)}"${st === 'planned' && o.drag ? ' draggable="true"' : ''}><span class="tile">${ic(p.sport)}</span>${wann(o.wann)}<span class="t">${T.keym(p)}${esc(p.title)}</span><span class="d">${esc(meta(p, acts, st))}</span>${T.badge(st, T.verdict(p, acts))}${o.mini !== false && p.sport !== 'gym' && st !== 'skipped' && st !== 'missed' ? T.mini(p) : ''}</button>`;
+    return `<button type="button" class="ses ${p.sport} ${st}" data-a="day" data-d="${p.date}" data-id="${esc(p.id)}"${st === 'planned' && o.drag ? ' draggable="true"' : ''}><span class="tile">${ic(p.sport)}</span>${wann(o.wann)}<span class="t">${T.keym(p)}${esc(p.title)}</span><span class="d">${mitOrtTag(T.haupt(acts) || p, meta(p, acts, st))}</span>${T.badge(st, T.verdict(p, acts))}${o.mini !== false && p.sport !== 'gym' && st !== 'skipped' && st !== 'missed' ? T.mini(p) : ''}</button>`;
   };
   // Ohne geplante Einheit im Kalender. Ein Training aus dem Trainingsplan (gt) ist deshalb nicht ungeplant
   T.xtra = (a, o = {}) =>
-    `<button type="button" class="ses ${a.sport} ${a.gt ? 'done' : 'extra'}" data-a="day" data-d="${a.date}" data-id="${esc(a.id)}"><span class="tile">${ic(a.sport)}</span>${wann(o.wann)}<span class="t">${esc(a.name || T.SP[a.sport])}</span><span class="d">${esc([hm(a.sec), a.km ? nf(a.km, 1) + ' km' : '', a.gt ? '' : 'ungeplant'].filter(Boolean).join(' · '))}</span>${a.gt ? T.badge('done') : ''}</button>`;
+    `<button type="button" class="ses ${a.sport} ${a.gt ? 'done' : 'extra'}" data-a="day" data-d="${a.date}" data-id="${esc(a.id)}"><span class="tile">${ic(a.sport)}</span>${wann(o.wann)}<span class="t">${esc(a.name || T.SP[a.sport])}</span><span class="d">${mitOrtTag(a, [hm(a.sec), a.km ? nf(a.km, 1) + ' km' : '', a.gt ? '' : 'ungeplant'].filter(Boolean).join(' · '))}</span>${a.gt ? T.badge('done') : ''}</button>`;
   const evOn = d => T.events().filter(e => e.date <= d && (e.to || e.date) >= d);
   T.evTag = d =>
     evOn(d)
@@ -88,7 +89,7 @@
         })
         .join('') || '<p class="muted">Noch nichts geplant.</p>'
     }</div>
-  <p class="muted sm" style="margin-top:10px">${[w.ses ? (past ? `${w.d} von ${w.ses} geplanten Einheiten erledigt` : `${w.ses} Einheiten geplant`) : '', past ? `Belastung ${nf(w.tI)}${w.tS ? ' von ' + nf(w.tS) : ''} TSS` : w.tS ? `Belastung ${nf(w.tS)} TSS` : '', tot ? `Rad: ${nf((q[0] / tot) * 100)} % locker, ${nf((q[1] / tot) * 100)} % mittel, ${nf((q[2] / tot) * 100)} % hart` : '', bl && bl.w && !w.ses && bl.w.h ? `Blockziel ~${nf(bl.w.h, bl.w.h % 1 ? 1 : 0)} h Rad` : ''].filter(Boolean).join(' · ')}</p>`;
+  <p class="muted sm" style="margin-top:10px">${[w.ses ? (past ? `${w.d} von ${w.ses} geplanten Einheiten erledigt` : `${w.ses} Einheiten geplant`) : '', past ? `Belastung ${nf(w.tI)}${w.tS ? ' von ' + nf(w.tS) : ''} TSS` : w.tS ? `Belastung ${nf(w.tS)} TSS` : '', w.wo[0] || w.wo[1] ? `Rad: ${[w.wo[1] && hh(w.wo[1]) + ' indoor', w.wo[0] && hh(w.wo[0]) + ' outdoor'].filter(Boolean).join(', ')}` : '', tot ? `Rad: ${nf((q[0] / tot) * 100)} % locker, ${nf((q[1] / tot) * 100)} % mittel, ${nf((q[2] / tot) * 100)} % hart` : '', bl && bl.w && !w.ses && bl.w.h ? `Blockziel ~${nf(bl.w.h, bl.w.h % 1 ? 1 : 0)} h Rad` : ''].filter(Boolean).join(' · ')}</p>`;
   };
 
   /* ---------- Hinweise aus den Daten ---------- */
@@ -149,10 +150,8 @@
     const x = p || acts[0],
       st = p ? T.stateOf(p, acts, D.today()) : 'done',
       vor = st === 'planned',
-      info = p
-        ? [T.TY[p.type], meta(p, acts, st), p.sport === 'ride' ? (p.in === 0 ? 'draußen' : 'indoor') : '']
-        : [x.gt ? T.TY[x.art] : 'ungeplant', meta(x, acts, st), x.km ? nf(x.km, 1) + ' km' : ''];
-    return `<article class="${x.sport}"><div class="uh"><span class="tile">${ic(x.sport)}</span><div><h3><button type="button" class="zu" data-a="day" data-d="${x.date}" data-id="${esc(x.id)}">${p ? T.keym(p) + esc(p.title) : esc(x.name || T.SP[x.sport])}${ic('right', 's')}</button></h3><p class="muted">${esc(info.filter(Boolean).join(' · '))}</p></div>${T.badge(st, p && T.verdict(p, acts))}</div>${p ? T.mini(p, 160, 40).replace('class="mini"', 'class="mini" style="height:54px;margin-top:14px"') : ''}${vor && p.cond ? `<p class="cond">${ic('warn')}<span>${esc(p.cond)}</span></p>` : ''}${vor && p.struct ? `<p style="margin-top:12px">${esc(p.struct)}</p>` : ''}${vor && p.fuel ? `<p class="muted" style="margin-top:8px">Verpflegung: ${esc(p.fuel)}</p>` : ''}${vor && p.sport === 'gym' ? T.gymGeplant(p, true) : ''}</article>`;
+      info = p ? [T.TY[p.type], meta(p, acts, st)] : [x.gt ? T.TY[x.art] : 'ungeplant', meta(x, acts, st), x.km ? nf(x.km, 1) + ' km' : ''];
+    return `<article class="${x.sport}"><div class="uh"><span class="tile">${ic(x.sport)}</span><div><h3><button type="button" class="zu" data-a="day" data-d="${x.date}" data-id="${esc(x.id)}">${p ? T.keym(p) + esc(p.title) : esc(x.name || T.SP[x.sport])}${ic('right', 's')}</button></h3><p class="muted">${mitOrtTag(T.haupt(acts) || p, info.filter(Boolean).join(' · '))}</p></div>${T.badge(st, p && T.verdict(p, acts))}</div>${p ? T.mini(p, 160, 40).replace('class="mini"', 'class="mini" style="height:54px;margin-top:14px"') : ''}${vor && p.cond ? `<p class="cond">${ic('warn')}<span>${esc(p.cond)}</span></p>` : ''}${vor && p.struct ? `<p style="margin-top:12px">${esc(p.struct)}</p>` : ''}${vor && p.fuel ? `<p class="muted" style="margin-top:8px">Verpflegung: ${esc(p.fuel)}</p>` : ''}${vor && p.sport === 'gym' ? T.gymGeplant(p, true) : ''}</article>`;
   };
   // Heute und Tages-Check in einem Block. Ohne Einheit bleibt er klein und fragt nur nach Beinen und Schlaf
   const heute = function (t) {
@@ -269,7 +268,7 @@
       w = T.weekStat(D.mon(t)),
       fm = T.ftpModell();
     el.innerHTML = `<section class="hero"><div class="top"><div><h1>${A ? (n === 0 ? `Heute: ${esc(A.name)}` : `Noch ${n} ${n === 1 ? 'Tag' : 'Tage'} bis ${esc(A.bis || A.name)}`) : 'Dein Training'}</h1></div>
-  <div class="kzs">${T.an('ride') ? kennzahl('c-ftp', 'FTP', nf(ft) + ' W', nf(ft / c.kg, 2) + ' W/kg') : ''}${kennzahl('c-fit', 'Fitness', L ? nf(L.c) : '–', L && L4 ? `${L.c >= L4.c ? '+' : '−'}${nf(Math.abs(L.c - L4.c))} in 4 Wochen` : '')}${kennzahl('c-form', 'Form', `${fp > 0 ? '+' : fp < 0 ? '−' : ''}${nf(Math.abs(fp))} %`, T.formText(fp))}${T.an('ride') ? kennzahl('c-vol', 'Rad diese Woche', hh(w.ist.ride || 0), w.soll.ride ? `von ${hh(w.soll.ride)}` : 'nichts geplant') : ''}</div></div>${L ? `<h2 class="sh">${T.an('ride') && T.loadAll('ride').length ? 'Rad-Fitness' : 'Fitness'}</h2>` : ''}<div id="season"></div></section>${T.an('ride') && fm ? ftpBand(fm) : ''}
+  <div class="kzs">${T.an('ride') ? kennzahl('c-ftp', 'FTP indoor', nf(ft) + ' W', `outdoor ${nf(T.ftpAt(c, t, false))}\u00a0W`) : ''}${kennzahl('c-fit', 'Fitness', L ? nf(L.c) : '–', L && L4 ? `${L.c >= L4.c ? '+' : '−'}${nf(Math.abs(L.c - L4.c))} in 4 Wochen` : '')}${kennzahl('c-form', 'Form', `${fp > 0 ? '+' : fp < 0 ? '−' : ''}${nf(Math.abs(fp))} %`, T.formText(fp))}${T.an('ride') ? kennzahl('c-vol', 'Rad diese Woche', hh(w.ist.ride || 0), w.soll.ride ? `von ${hh(w.soll.ride)}` : 'nichts geplant') : ''}</div></div>${L ? `<h2 class="sh">${T.an('ride') && T.loadAll('ride').length ? 'Rad-Fitness' : 'Fitness'}</h2>` : ''}<div id="season"></div></section>${T.an('ride') && fm ? ftpBand(fm) : ''}
   <section class="band"><div class="wrap">${heute(t)}
   <div class="paar"><div><h2>Zuletzt</h2>${zuletzt(t, 3).join('') || '<p class="muted">Noch keine Einheit.</p>'}</div><div><h2>Als Nächstes</h2>${naechste(t, 3).join('') || '<p class="muted">Nichts geplant. Leg im Kalender eine Einheit an oder bitte Claude um den nächsten Block.</p>'}</div></div><div class="row"><button type="button" class="btn q" data-a="go" data-v="plan">${ic('plan', 's')}Zum Trainingsplan</button></div></div></section>
   ${woche(t)}`;
@@ -328,13 +327,13 @@
           .join('')}${x.rows
           .map(r => {
             const st = T.stateOf(r.p, r.acts, t);
-            return `<button type="button" class="pill ${r.p.sport} ${st}" data-a="day" data-d="${d}" data-id="${esc(r.p.id)}"${st === 'planned' ? ' draggable="true"' : ''} title="${esc(r.p.title)}">${ic(r.p.sport)}<span>${esc(r.p.title)}</span></button>`;
+            return `<button type="button" class="pill ${r.p.sport} ${st}" data-a="day" data-d="${d}" data-id="${esc(r.p.id)}"${st === 'planned' ? ' draggable="true"' : ''} title="${esc([r.p.title, T.ort(T.haupt(r.acts) || r.p)].filter(Boolean).join(', '))}">${ic(r.p.sport)}<span>${esc(r.p.title)}</span>${T.ortTag(T.haupt(r.acts) || r.p, 1)}</button>`;
           })
           .join('')}${x.extra
           .filter(a => !a.cm)
           .map(
             a =>
-              `<button type="button" class="pill ${a.sport} ${a.gt ? 'done' : 'extra'}" data-a="day" data-d="${d}" data-id="${esc(a.id)}" title="${esc(a.name)}">${ic(a.sport)}<span>${esc(a.name)}</span></button>`
+              `<button type="button" class="pill ${a.sport} ${a.gt ? 'done' : 'extra'}" data-a="day" data-d="${d}" data-id="${esc(a.id)}" title="${esc([a.name, T.ort(a)].filter(Boolean).join(', '))}">${ic(a.sport)}<span>${esc(a.name)}</span>${T.ortTag(a, 1)}</button>`
           )
           .join('')}</div>`;
       }
@@ -346,6 +345,6 @@
       h += `<div class="ws"><b>${hh(m <= t ? ist : soll || (bl && bl.w ? bl.w.h * 3600 : 0))}</b>${m <= t && soll ? 'von ' + hh(soll) : soll ? 'geplant' : bl && bl.w ? 'Rad, Blockziel' : ''}<br>${s.tI || s.tS ? nf(m <= t ? s.tI : s.tS) + ' TSS' : ''}${bl && bl.w ? `<br><span class="muted">${esc(bl.b.name)}</span>` : ''}</div>`;
     }
     const sp = T.SPORT.filter(T.an);
-    return `<div class="mo">${h}</div>${T.legend([...sp.map(s => [`var(--${s})`, T.SP[s]]), ['var(--ink)', 'Rennen']])}<p class="muted sm">Gefüllt: erledigt. Hell: geplant. Durchgestrichen: ausgefallen. Umrandet: ungeplant. Geplante Einheiten kannst du am Computer auf einen anderen Tag ziehen.</p>`;
+    return `<div class="mo">${h}</div>${T.legend([...sp.map(s => [`var(--${s})`, T.SP[s]]), ['var(--ink)', 'Rennen']])}<p class="muted sm">Gefüllt: erledigt. Hell: geplant. Durchgestrichen: ausgefallen. Umrandet: ungeplant. ${T.an('ride') ? 'Haus: Rad indoor. Sonne: Rad outdoor. ' : ''}Geplante Einheiten kannst du am Computer auf einen anderen Tag ziehen.</p>`;
   };
 })();

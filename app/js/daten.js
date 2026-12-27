@@ -10,7 +10,7 @@
   let laedt = false, // Sicherung wird gerade zusammengestellt
     sagt = ''; // Meldung dazu
   const test = (c, t) =>
-    `<div class="panel"><h2>Neuer Test</h2><p class="muted" style="margin:4px 0 14px">FTP = beste Minute im Ramp-Test × ${nf(c.ramp.ftp, 3)}</p><form class="form" id="f-test"><div class="f2"><label class="fld">Datum<input type="date" id="t-date" value="${t}" required></label><label class="fld">Beste Minute (W)${T.zahlFeld('t-best', 100, 700, null, 'placeholder="370"')}</label><label class="fld">oder CP (W)${T.zahlFeld('t-cp', 100, 500)}</label></div><p class="b" id="t-out"></p><button class="btn">Übernehmen</button></form></div>`;
+    `<div class="panel"><h2>Neuer Test</h2><p class="muted" style="margin:4px 0 14px">FTP = beste Minute im Ramp-Test × ${nf(c.ramp.ftp, 3)}</p><form class="form" id="f-test"><div class="f2"><label class="fld">Datum<input type="date" id="t-date" value="${t}" required></label><label class="fld">Beste Minute (W)${T.zahlFeld('t-best', 100, 700, null, 'placeholder="370"')}</label><label class="fld">oder CP (W)${T.zahlFeld('t-cp', 100, 500)}</label><label class="fld">Wo<select id="t-ort"><option value="1">Indoor</option><option value="0">Outdoor</option></select></label></div><p class="b" id="t-out"></p><button class="btn">Übernehmen</button></form></div>`;
   // Je Sportart eine Zeile mit Schalter. Ausgeblendet heißt nur: nicht mehr zu sehen, gelöscht wird nichts
   const sportarten = () => {
     const an = T.SPORT.filter(T.an),
@@ -49,14 +49,20 @@
   <div class="wrap">${T.host.claude()}
   <div class="panel"><h2>Sicherung</h2><p style="margin:4px 0 14px">Alles in einer Datei. Einspielen ergänzt nur, was hier fehlt.</p><div class="row"><button type="button" class="btn" data-a="export"${laedt ? ' disabled' : ''}>${ic('dl', 's')}Alles herunterladen</button>${is ? '<button type="button" class="btn q" data-a="einspielen">Sicherung einspielen</button>' : ''}</div><p id="sich-out" class="b" style="margin-top:12px" role="status">${esc(sagt)}</p></div></div></div></div></section>`;
   };
+  // FTP indoor und outdoor aus dem Test. Gemessen ist nur eine von beiden, die andere folgt über outFactor
   T.testOut = () => {
     const c = S.cfg,
       b = T.zahl(T.$('#t-best').value, 100, 700),
       cp = T.zahl(T.$('#t-cp').value, 100, 500),
       f = cp ? Math.round(cp * 0.95) : b ? Math.round(b * c.ramp.ftp) : 0,
       e = T.$('#t-out');
-    e.textContent = f ? `FTP ${f} W am Trainer (${nf(f / c.kg, 2)} W/kg), ${Math.round(f * (c.outFactor || 1))} W draußen` : '';
-    return f;
+    const r = !f
+      ? null
+      : T.$('#t-ort').value === '0'
+        ? { in: Math.round(f / T.outF(c)), out: f }
+        : { in: f, out: Math.round(f * T.outF(c)) };
+    e.textContent = r ? `FTP ${r.in} W indoor (${nf(r.in / c.kg, 2)} W/kg), ${r.out} W outdoor` : '';
+    return r;
   };
   T.saveTest = async function () {
     const c = S.cfg,
@@ -71,20 +77,20 @@
     }
     const id = `${d}-${cp ? 'cp' : 'ramp'}`,
       alt = S.test.get(id), // an diesem Tag schon einmal eingetragen
-      of = c.outFactor || 1;
+      aussen = T.$('#t-ort').value === '0';
     await T.put(
       'test',
       id,
       Object.assign(
         { note: 'In der App eingetragen' },
         alt,
-        { id, date: d, kind: cp ? 'cp' : 'ramp', ftp: f, cp: cp || Math.round(b * c.ramp.cp) },
+        { id, date: d, kind: cp ? 'cp' : 'ramp', ftp: f.in, cp: cp || Math.round(b * c.ramp.cp), in: aussen ? 0 : 1 },
         b ? { best: b } : {}
       )
     ).catch(() => {});
     // Immer auf dem neuesten Stand aufsetzen: Ein anderes Gerät kann inzwischen auch einen Test eingetragen haben
-    const neu = { from: d, in: f, out: Math.round(f * of), note: cp ? 'CP-Test' : 'Ramp' },
-      cpNeu = cp || Math.round(b * c.ramp.cp),
+    const neu = { from: d, ...f, note: cp ? 'CP-Test' : 'Ramp' },
+      cpNeu = Math.round((cp || b * c.ramp.cp) / (aussen ? T.outF(c) : 1)), // gilt wie überall indoor
       am = () => (S.cfg.ftpHist || []).filter(x => x.from === d),
       mit = l => ({
         ftpHist: (S.cfg.ftpHist || [])
@@ -95,7 +101,7 @@
       vorher = am(),
       cpAlt = S.cfg.cp;
     await T.put('config', 'main', Object.assign({}, S.cfg, mit([neu]), { cp: cpNeu })).catch(() => {});
-    T.toast(`FTP ab ${D.short(d)}: ${f} W`, async () => {
+    T.toast(`FTP ab ${D.short(d)}: ${f.in} W indoor, ${f.out} W outdoor`, async () => {
       await (alt ? T.put('test', id, alt) : T.del('test', id)).catch(() => {});
       // Nur zurücknehmen, was noch von diesem Eintrag stammt
       const meiner = window.GH.gleich(am(), [neu]);

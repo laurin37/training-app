@@ -335,7 +335,7 @@
       return o;
     }
     if (s.ftp && (s.ftp[0] !== fi || s.ftp[1] !== fo))
-      los(`Intervals.icu rechnet mit ${s.ftp[0]} W am Trainer und ${s.ftp[1]} W draußen, dein Plan mit ${fi} W und ${fo} W.`);
+      los(`Intervals.icu rechnet mit ${s.ftp[0]} W indoor und ${s.ftp[1]} W outdoor, dein Plan mit ${fi} W und ${fo} W.`);
     const st = (s.nurStrava || []).filter(d => T.dayOf(d).rows.some(x => x.p.sport !== 'gym' && x.p.type !== 'ruhe' && !x.acts.length));
     if (st.length)
       los(`Am ${st.map(D.day).join(', ')} kam deine Einheit nur über Strava in Intervals.icu an. Verbinde MyWhoosh und Wahoo dort direkt.`);
@@ -414,9 +414,9 @@
             ['Plan', s.meldung],
             ['Fertige Einheiten', s.einheitenMsg],
             ['Angeschlossen', s.geraete],
-            ['FTP in Intervals.icu', s.ftp ? `${s.ftp[0]} W am Trainer, ${s.ftp[1]} W draußen` : '']
+            ['FTP in Intervals.icu', s.ftp ? `${s.ftp[0]} W indoor, ${s.ftp[1]} W outdoor` : '']
           ])}
-    ${s.ftp && (s.ftp[0] !== fi || s.ftp[1] !== fo) ? `<p class="cond">${ic('warn')}<span>Dein Plan rechnet mit ${T.nf(fi)} W am Trainer und ${T.nf(fo)} W draußen. Trag in Intervals.icu dieselben Werte ein, sonst stimmen die Watt in MyWhoosh nicht.</span></p>` : ''}
+    ${s.ftp && (s.ftp[0] !== fi || s.ftp[1] !== fo) ? `<p class="cond">${ic('warn')}<span>Dein Plan rechnet mit ${T.nf(fi)} W indoor und ${T.nf(fo)} W outdoor. Trag in Intervals.icu dieselben Werte ein, sonst stimmen die Watt in MyWhoosh nicht.</span></p>` : ''}
     ${bad.length ? `<ul class="ziele" style="margin-top:12px">${bad.map(p => `<li class="w">${ic('warn', 's')}<span><b>${esc(D.day(p.date))}, ${esc(p.title)}:</b> ${esc(T.icuNote(p) || 'nicht übernommen')}</span></li>`).join('')}</ul>` : ''}`
         : `<p>Damit dein Plan in MyWhoosh und auf den Wahoo kommt und fertige Einheiten hier erscheinen, braucht die Automatik einmal deinen API-Schlüssel von Intervals.icu.</p>
     <ol class="steps" style="margin-top:16px"><li><span>Kopiere den Schlüssel aus den <a href="https://intervals.icu/settings" target="_blank" rel="noopener">Einstellungen von Intervals.icu</a>, ganz unten bei „Developer Settings“.</span></li><li><span>Lege ihn auf GitHub als Secret mit dem Namen <b>INTERVALS_KEY</b> ab. Danach kann ihn niemand mehr auslesen, auch die App und Claude nicht.<br><a class="btn" href="${esc(web('/settings/secrets/actions/new'))}" target="_blank" rel="noopener">Secret anlegen</a></span></li><li><span>Starte den ersten Abgleich.</span></li></ol>${s && s.meldung ? `<p class="cond">${ic('warn')}<span>${esc(s.meldung)}</span></p>` : ''}`

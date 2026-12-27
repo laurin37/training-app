@@ -44,7 +44,7 @@ const L = E.loadAt(t),
 zeile(`# Stand ${D.long(t)}`);
 if (L)
   zeile(
-    `Fitness ${nf(L.c)}, Ermüdung ${nf(L.f)}, Form ${nf(T.formPct(L))} % (alle Sportarten, Kraft geschätzt).${R ? ` Nur Rad: Fitness ${nf(R.c)}, Ermüdung ${nf(R.f)}, Form ${nf(T.formPct(R))} %.` : ''} FTP ${T.ftpAt(o.cfg, t, true)} W am Trainer, ${T.ftpAt(o.cfg, t, false)} W draußen.${wk ? ` ${wk.b.name}, Woche ${wk.i + 1} von ${wk.n}.` : ''}`
+    `Fitness ${nf(L.c)}, Ermüdung ${nf(L.f)}, Form ${nf(T.formPct(L))} % (alle Sportarten, Kraft geschätzt).${R ? ` Nur Rad: Fitness ${nf(R.c)}, Ermüdung ${nf(R.f)}, Form ${nf(T.formPct(R))} %.` : ''} FTP ${T.ftpAt(o.cfg, t, true)} W indoor, ${T.ftpAt(o.cfg, t, false)} W outdoor.${wk ? ` ${wk.b.name}, Woche ${wk.i + 1} von ${wk.n}.` : ''}`
   );
 if (T.aus(o.cfg).length)
   zeile(
@@ -55,7 +55,15 @@ if (T.aus(o.cfg).length)
 
 kopf(`Letzte ${wochen} Wochen gegen die ${wochen} Wochen davor`);
 for (const c of B.changes(E, jetzt, davor))
-  zeile(`- ${c.w.n}: ${v(c.w, c.a)} → ${v(c.w, c.b)} (${URTEIL[c.u]}${c.p != null ? `, p ${nf(c.p, 2)}` : ''}; Messungen ${c.na}/${c.nb})`);
+  zeile(`- ${c.n}: ${v(c.w, c.a)} → ${v(c.w, c.b)} (${URTEIL[c.u]}${c.p != null ? `, p ${nf(c.p, 2)}` : ''}; Messungen ${c.na}/${c.nb})`);
+for (const [n, r] of [
+  ['davor', davor],
+  ['jetzt', jetzt]
+]) {
+  const l = E.acts.filter(a => a.sport === 'ride' && !a.cm && a.date >= r[0] && a.date <= r[1]),
+    f = d => (x => `${T.hh(T.sum(x, a => a.sec))} in ${x.length} Fahrten`)(l.filter(a => T.drin(a) === d));
+  if (l.length) zeile(`- Rad ${n}: indoor ${f(1)}, outdoor ${f(0)}`);
+}
 const q = B.pulsLeistung(E, jetzt, davor);
 if (q.ok)
   zeile(
@@ -71,7 +79,7 @@ if (F && !T.aus(o.cfg).includes('ride')) {
   const w = d => (x => `${nf(x.w)} W (${nf(x.lo)} bis ${nf(x.hi)})`)(F.at(d)),
     ziele = ((o.cfg.prognose || {}).realistisch || []).filter(z => z[0] > t && z[0] <= F.bis),
     rueck = F.rueck();
-  kopf('FTP-Prognose (Trainer, Spanne: 8 von 10 Fällen)');
+  kopf('FTP-Prognose (indoor, Spanne: 8 von 10 Fällen)');
   zeile(
     `Heute geschätzt ${w(t)}, aus ${F.tests.length} ${F.tests.length === 1 ? 'Test' : 'Tests'}${F.fahrten.length ? ` und ${F.fahrten.length} ${F.fahrten.length === 1 ? 'starken Fahrt' : 'starken Fahrten'}` : ''}. Angenommen: ${nf(F.quote * 100)} % des Plans werden geschafft.`
   );
@@ -196,13 +204,13 @@ for (let i = 13; i >= 0; i--) {
       l
         .map(
           y =>
-            `${y.name} ${T.hm(y.sec)}${y.np ? ` NP ${y.np} W` : ''}${y.tss ? ` ${y.tss} TSS` : ''}${y.hr ? ` Puls ${y.hr} (${y.hrq} % gewertet)` : ''}${y.dec != null ? ` Entkopplung ${nf(y.dec, 1)} %` : ''}${y.sport === 'gym' && y.sets ? ` ${y.sets} Sätze${y.leicht ? ', leicht' : ''}${y.rpe ? `, Anstrengung ${y.rpe}/10` : ''}` : ''}${y.sport === 'gym' && y.txt ? ` „${y.txt.replace(/\s+/g, ' ')}“` : ''}`
+            `${y.name}${y.sport === 'ride' ? ` (${T.ort(y).toLowerCase()})` : ''} ${T.hm(y.sec)}${y.np ? ` NP ${y.np} W` : ''}${y.tss ? ` ${y.tss} TSS` : ''}${y.hr ? ` Puls ${y.hr} (${y.hrq} % gewertet)` : ''}${y.dec != null ? ` Entkopplung ${nf(y.dec, 1)} %` : ''}${y.sport === 'gym' && y.sets ? ` ${y.sets} Sätze${y.leicht ? ', leicht' : ''}${y.rpe ? `, Anstrengung ${y.rpe}/10` : ''}` : ''}${y.sport === 'gym' && y.txt ? ` „${y.txt.replace(/\s+/g, ' ')}“` : ''}`
         )
         .join(' + '),
     l = [];
   for (const r of x.rows)
     l.push(
-      `geplant „${r.p.title}“: ${r.acts.length ? a(r.acts) : { done: 'erledigt', skipped: 'fällt aus', missed: 'nicht gemacht', planned: 'steht an' }[T.stateOf(r.p, r.acts, t)]}`
+      `geplant „${r.p.title}“${r.p.sport === 'ride' ? ` (${T.ort(r.p).toLowerCase()})` : ''}: ${r.acts.length ? a(r.acts) : { done: 'erledigt', skipped: 'fällt aus', missed: 'nicht gemacht', planned: 'steht an' }[T.stateOf(r.p, r.acts, t)]}`
     );
   for (const y of x.extra) if (!y.cm) l.push('ungeplant: ' + a([y]));
   const ck = [
