@@ -85,7 +85,9 @@ const felder = s => {
 const tag = date => app.T.go({ view: 'kalender', mode: 'tag', date }),
   einheit = (id, puls = null) => app.T.go({ view: 'kalender', mode: 'tag', einheit: id, puls }),
   kalender = mode => app.T.go({ view: 'kalender', mode, date: HEUTE }),
-  fortschritt = sport => app.T.go({ view: 'fortschritt', sport, range: 'all' });
+  fortschritt = sport => app.T.go({ view: 'fortschritt', sport, range: 'all', auf: {} }),
+  // mit allen Themen aufgeklappt
+  analyse = sport => app.T.go({ view: 'fortschritt', sport, range: '12w', auf: new Proxy({}, { get: () => true }) });
 const ZEIGE = {
   start: () => app.T.go({ view: 'start' }),
   woche: () => kalender('woche'),
@@ -106,14 +108,11 @@ const ZEIGE = {
   gym: () => fortschritt('gym'),
   laufen: () => fortschritt('run'),
   schwimmen: () => fortschritt('swim'),
-  analyse: () => app.T.go({ view: 'analyse', sport: 'alle' }),
-  anaRad: () => app.T.go({ view: 'analyse', sport: 'ride', ana: 'ueber' }),
-  anaPuls: () => app.T.go({ view: 'analyse', sport: 'ride', ana: 'puls' }),
-  anaEinheiten: () => app.T.go({ view: 'analyse', sport: 'ride', ana: 'einheiten' }),
-  anaEinfluss: () => app.T.go({ view: 'analyse', sport: 'ride', ana: 'einfluss' }),
-  anaKraft: () => app.T.go({ view: 'analyse', sport: 'gym' }),
-  anaLauf: () => app.T.go({ view: 'analyse', sport: 'run' }),
-  anaSchwimm: () => app.T.go({ view: 'analyse', sport: 'swim' }),
+  analyse: () => analyse('alle'),
+  anaRad: () => analyse('ride'),
+  anaKraft: () => analyse('gym'),
+  anaLauf: () => analyse('run'),
+  anaSchwimm: () => analyse('swim'),
   daten: () => app.T.go({ view: 'einstellungen' }),
   bearbeiten: () => app.T.editDlg(plan.id),
   eintrag: () => app.T.logDlg({ a: app.T.acts().find(a => a.id === kraft.id), d: HEUTE }),
@@ -223,7 +222,7 @@ test('Der Schadtext würde auffallen', async () => {
 for (const s of Object.keys(WO))
   test(`Kein Feld aus ${s}/ wird zu HTML`, async () => {
     const funde = [];
-    // Die Analyse rechnet lange, für sie reicht ein Durchgang mit allen Feldern zugleich
+    // Alle Themen aufgeklappt rechnet lange, dafür reicht ein Durchgang mit allen Feldern zugleich
     for (const l of s === 'insight' ? [felder(s)] : felder(s).map(w => [w])) funde.push(...(await suche(s, l, WO[s])));
     assert.deepEqual(funde, []);
   });
@@ -236,7 +235,7 @@ test('Auch im Trainingsplan und im laufenden Training steht der Verlauf nur als 
   for (const w of kraftfelder) funde.push(...(await suche('act', [w], ['trainingsplan', 'planneu', 'planUebung', ...LAEUFT])));
   assert.deepEqual(funde, []);
 });
-test('Auch die Analyse zeigt Texte nur als Text', async () => {
+test('Auch die aufgeklappten Themen zeigen Texte nur als Text', async () => {
   const texte = ['name', 'title', 'txt', 'note', 'goal', 'sum', 'titel', 'text', 'start', 'type'],
     funde = [];
   for (const s of ['act', 'plan', 'day', 'block'])
@@ -244,7 +243,7 @@ test('Auch die Analyse zeigt Texte nur als Text', async () => {
       ...(await suche(
         s,
         felder(s).filter(w => texte.includes(w.at(-1))),
-        ['analyse', 'anaRad', 'anaPuls', 'anaEinheiten', 'anaEinfluss', 'anaKraft', 'anaLauf', 'anaSchwimm']
+        ['analyse', 'anaRad', 'anaKraft', 'anaLauf', 'anaSchwimm']
       ))
     );
   const uebungen = felder('act').filter(w => w[0] === 'ex');

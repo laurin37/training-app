@@ -1,5 +1,5 @@
-/* Analyse: zeigt, was befunde.js aus den Daten rechnet. Hier das Rad und die gemeinsamen Bausteine,
-   alle Sportarten zusammen, Kraft, Laufen und Schwimmen stehen in analysesport.js */
+/* Vertiefung auf der Seite „Fortschritt“: zeigt, was befunde.js aus den Daten rechnet. Hier das Rad und die gemeinsamen Bausteine,
+   Kraft, Laufen und Schwimmen stehen in analysesport.js. Den Aufbau der Seite bestimmt progress.js */
 (function () {
   'use strict';
   const T = window.T,
@@ -11,28 +11,15 @@
     nf = T.nf,
     hm = T.hm,
     hh = T.hh;
-  const WEEKS = [4, 6, 12],
-    JETZT = 'var(--ride)',
-    DAVOR = 'var(--swim)',
-    TEILE = [
-      ['ueber', 'Überblick'],
-      ['puls', 'Puls'],
-      ['einheiten', 'Einheiten'],
-      ['einfluss', 'Einflüsse']
-    ];
-  const range = () => {
-    const w = T.ui.wochen || 6,
-      t = D.today();
-    return { w, jetzt: [D.add(t, -7 * w + 1), t], davor: [D.add(t, -14 * w + 1), D.add(t, -7 * w)] };
-  };
+  const JETZT = 'var(--ride)',
+    DAVOR = 'var(--swim)';
   const pl = (n, a, b) => `${nf(n)} ${n === 1 ? a : b}`;
   const sicher = (p, n) => (p == null ? '' : `Sicherheit: ${B.sicher(p, n)}${B.sicher(p, n) === 'gering' ? ', kann Zufall sein' : ''}.`);
   const fig = T.fig;
   const dayBtn = x => ({
     html: `<button type="button" class="lnk" data-a="day" data-d="${x.date}" data-id="${esc(x.id)}">${esc(D.day(x.date))}</button>`
   });
-  let jobs = [];
-  const plot = (id, f) => jobs.push(el => f(T.$('#' + id, el)));
+  const plot = (id, f) => T.jobs.push(() => f(T.$('#' + id)));
 
   /* ---------- Überblick ---------- */
   const URTEIL = {
@@ -51,66 +38,40 @@
     return { html: `<span class="st ${k}">${i ? ic(i) : ''}${esc(txt)}</span>` };
   };
   const wert = (w, v) => (v == null ? '–' : `${nf(v, w.d)}${w.u ? '\u00a0' + w.u : ''}`);
-  const seg = (name, l) =>
-    `<div class="seg" role="group" aria-label="${name}">${l.map(([a, n, an, t]) => `<button type="button" data-a="${a}" data-n="${n}" aria-pressed="${an}">${t}</button>`).join('')}</div>`;
-  // Zeitraum nur dort, wo er etwas ändert. Rad ist noch einmal unterteilt
-  const kopf = (sp, teil, R) =>
-    `<section class="band"><h1>Analyse</h1><div class="row ana" style="margin-top:16px">${T.sportWahl()}${
-      sp === 'ride'
-        ? seg(
-            'Bereich',
-            TEILE.map(([k, t]) => ['anateil', k, k === teil, t])
-          )
-        : ''
-    }${
-      sp !== 'ride' || teil === 'ueber' || teil === 'puls'
-        ? seg(
-            'Zeitraum',
-            WEEKS.map(w => ['wochen', w, w === R.w, w + ' Wochen'])
-          )
-        : ''
-    }</div></section>`;
   const zeiten = (R, k) =>
     T.legend([
       [DAVOR, `${R.w} Wochen davor`, k],
       [JETZT, `letzte ${R.w} Wochen`, k]
     ]);
+  // Welche Werte als Kachel zuerst dran sind, höchstens vier. Alle anderen stehen in der Tabelle darunter
+  const ZUERST = { alle: ['legs', 'sleep', 'plan', 'std'], ride: ['b1200', 'h150', 'b300', 'dec', 'wps', 'kad'] };
   // Was sich in den Werten dieser Sportart verändert hat
   function kacheln(E, R, sp) {
-    const C = B.changes(E, R.jetzt, R.davor).filter(c => c.w.sp === sp),
-      tage = R.w > 6 ? 14 : 7,
+    const rang = c => ((ZUERST[sp] || []).indexOf(c.w.k) + 100) % 100,
+      C = B.changes(E, R.jetzt, R.davor).filter(c => c.w.sp === sp),
+      l = C.filter(c => c.u !== 'duenn')
+        .sort((a, b) => rang(a) - rang(b))
+        .slice(0, 4),
       kachel = c => {
         plot('a-w-' + c.w.k, el =>
-          T.spark(el, { v: B.verlauf(E, c.w, R.davor[0], R.jetzt[1], tage), cut: (R.w * 7) / tage, bars: c.w.saeule })
+          T.spark(el, { v: B.verlauf(E, c.w, R.davor[0], R.jetzt[1], 7 * R.k), cut: R.w / R.k, bars: c.w.saeule })
         );
         return `<li><h3>${esc(c.w.n)}</h3><p class="wert"><b class="num">${esc(wert(c.w, c.b))}</b> <span class="muted sm num">statt ${esc(wert(c.w, c.a))}</span></p><div id="a-w-${c.w.k}"></div>${urteil(c).html}</li>`;
-      },
-      da = C.filter(c => c.u !== 'duenn'),
-      rang = c => ['besser', 'schlechter'].indexOf(c.u) + 1 || 3,
-      form = da.filter(c => c.w.dir).sort((a, b) => rang(a) - rang(b)),
-      umfang = da.filter(c => !c.w.dir);
-    if (!da.length)
-      return `<section class="band" style="background:var(--soft)"><h2>Was sich verändert hat</h2><p class="muted" style="margin-top:8px">Dafür gibt es in diesen ${2 * R.w} Wochen noch zu wenig Daten.</p></section>`;
-    return `<section class="band" style="background:var(--soft)"><div class="wrap">${[
-      [form, 'Was sich verändert hat'],
-      [umfang, 'Wie viel du trainierst']
-    ]
-      .filter(x => x[0].length)
-      .map(([l, t], i) => `<div><h2>${t}</h2>${i ? '' : zeiten(R)}<ul class="kacheln">${l.map(kachel).join('')}</ul></div>`)
-      .join('')}
-  ${T.mehr(
-    `„Eher“ heißt: Der Unterschied könnte noch Zufall sein. „Noch unklar“: Die Werte streuen zu stark.${sp === 'ride' ? ' Bestwerte draußen sind auf den Trainer umgerechnet.' : ''} Ein Punkt in der Kurve oder eine Säule steht für ${tage === 7 ? 'eine Woche' : 'zwei Wochen'}.`,
-    T.table(
-      ['Wert', 'Davor → jetzt', 'Urteil', 'Messungen'],
-      C.map(c => [
-        c.w.n,
-        { html: `<span class="num">${esc(wert(c.w, c.a))} → <b>${esc(wert(c.w, c.b))}</b></span>` },
-        urteil(c),
-        `${c.na} / ${c.nb}`
-      ]),
-      'chg3'
-    )
-  )}</div></section>`;
+      };
+    if (!l.length) return '';
+    return `<section class="band" style="background:var(--soft)"><h2>Was sich verändert hat</h2>${zeiten(R)}<ul class="kacheln">${l.map(kachel).join('')}</ul>${T.mehr(
+      `„Eher“ heißt: Der Unterschied könnte noch Zufall sein. „Noch unklar“: Die Werte streuen zu stark.${sp === 'ride' ? ' Bestwerte draußen sind auf den Trainer umgerechnet.' : ''} Ein Punkt in der Kurve oder eine Säule steht für ${R.k === 1 ? 'eine Woche' : `${nf(R.k)} Wochen`}.`,
+      T.table(
+        ['Wert', 'Davor → jetzt', 'Urteil', 'Messungen'],
+        C.map(c => [
+          c.w.n,
+          { html: `<span class="num">${esc(wert(c.w, c.a))} → <b>${esc(wert(c.w, c.b))}</b></span>` },
+          urteil(c),
+          `${c.na} / ${c.nb}`
+        ]),
+        'chg3'
+      )
+    )}</section>`;
   }
   function hinweise() {
     const hi = T.hints();
@@ -128,10 +89,10 @@
       next = T.pulsOffen()[0],
       zeile = (n, a, b, t) =>
         `<li><span>${n}</span><span class="spur voll" aria-hidden="true"><i style="width:${b ? (a / b) * 100 : 0}%"></i></span><strong class="num">${t}</strong></li>`;
-    return `<section class="band"><div class="panel ride" style="max-width:640px"><h2>Pulsdaten</h2><ul class="muskeln breit">${zeile('Gültig', ok, all, `${nf(ok / 3600)} von ${nf(all / 3600)} h`)}${zeile('Von dir geprüft', done, H.length, `${nf(done)} von ${nf(H.length)}`)}</ul>
+    return `<div class="panel ride"><h3>Pulsdaten</h3><ul class="muskeln breit">${zeile('Gültig', ok, all, `${nf(ok / 3600)} von ${nf(all / 3600)} h`)}${zeile('Von dir geprüft', done, H.length, `${nf(done)} von ${nf(H.length)}`)}</ul>
   ${next && S.owner !== false ? `<div class="row" style="margin-top:14px"><button type="button" class="btn" data-a="pulsnext" data-id="${esc(next.id)}">${done ? 'Weiter prüfen' : 'Jetzt prüfen'}</button></div>` : ''}
   <label class="sw" style="margin-top:12px"><input type="checkbox" data-geprueft${T.ui.nurGeprueft ? ' checked' : ''}>Nur von mir geprüfte Einheiten verwenden</label>
-  ${T.mehr('Nur gültige Abschnitte zählen in den Auswertungen. Der Rest ist als unglaubwürdig markiert, zum Beispiel weil der Brustgurt aussetzt. Solange du eine Einheit nicht geprüft hast, gilt der Vorschlag der App.')}</div></section>`;
+  ${T.mehr('Nur gültige Abschnitte zählen in den Auswertungen. Der Rest ist als unglaubwürdig markiert, zum Beispiel weil der Brustgurt aussetzt. Solange du eine Einheit nicht geprüft hast, gilt der Vorschlag der App.')}</div>`;
   }
 
   /* ---------- Puls und Leistung ---------- */
@@ -311,7 +272,7 @@
   }
 
   /* ---------- Ermüdung in der Fahrt ---------- */
-  function kadenz(E, odd) {
+  function kadenz(E) {
     const pts = E.rides.flatMap(x => B.longBlocks(E, x.a, x.p).map(i => ({ x: i[7] || 0, y: i[6] - i[5], a: x.a, i })));
     if (pts.length < 8) return [];
     const lo = pts.filter(p => p.x < 900),
@@ -362,7 +323,6 @@
           : `Kadenz in langen Blöcken: ${d10.length === 1 ? 'einer' : d10.length} von ${pts.length} mit mehr als 10 rpm Verlust`,
         `${pts.length} Blöcke.${spaet ? ' ' + sicher(p, pts.length) : ''}`,
         {
-          wide: odd,
           info: `Kadenz am Ende minus Anfang in Blöcken von 14 bis 25 Minuten (ohne die 60-rpm-Blöcke), nach geleisteter Arbeit davor.${big != null ? ` Der ${d10.length === 1 ? 'einzige' : 'früheste'} Einbruch um mehr als 10 rpm kam nach ${nf(big)} kJ.` : ''}`
         }
       )
@@ -502,8 +462,7 @@
       yk = art.Y[T.ui.yk] ? T.ui.yk : erstes.yk,
       q = B.pair(E, xk, yk, null, art),
       Y = Object.keys(art.Y);
-    if (!P.all)
-      return '<section class="band"><h2>Was hängt womit zusammen?</h2><p class="muted" style="margin-top:8px">Dafür braucht es mindestens 8 Tage mit Tages-Check.</p></section>';
+    if (!P.all) return '<p class="muted">Dafür braucht es mindestens 8 Tage mit Tages-Check.</p>';
     if (q && q.n > 2) plot('a-zz', el => scatter(el, q));
     const zelle = (x, y) => {
       if (x === y) return '<span></span>';
@@ -512,7 +471,7 @@
         r = z ? z.r : 0;
       return `<button type="button" data-a="paar" data-x="${x}" data-y="${y}" aria-pressed="${an}"${auf.has(x + '|' + y) ? ' class="auf"' : ''} style="--f:${r > 0 ? JETZT : DAVOR};--p:${Math.round(Math.abs(r) * 60)}%" aria-label="${esc(`${art.X[x].n} und ${art.Y[y].n}: ${z ? T.sign(r, 1) : 'zu wenig Daten'}`)}">${z ? (Math.abs(r) < 0.05 ? '0' : T.sign(r, 1)) : '·'}</button>`;
     };
-    return `<section class="band"><div class="figs"><figure class="fig"><h3>Was hängt womit zusammen?</h3><p class="muted sm">${nf(P.top.length)} von ${nf(P.all)} Paaren fallen auf, etwa ${nf(P.zufall)} davon wären Zufall.</p>
+    return `<div class="figs"><figure class="fig"><h3>Was hängt womit zusammen?</h3><p class="muted sm">${nf(P.top.length)} von ${nf(P.all)} Paaren fallen auf, etwa ${nf(P.zufall)} davon wären Zufall.</p>
   <div class="heat" style="--n:${Y.length}"><span></span>${Y.map(y => `<span class="k">${esc(name(art.Y[y]))}</span>`).join('')}${Object.keys(
     art.X
   )
@@ -522,7 +481,7 @@
     [DAVOR, 'sinkt mit'],
     ['var(--ink)', 'fällt auf', 'ring']
   ])}${T.mehr(`${art === B.TAG ? 'Jeder Tag mit Tages-Check zählt einmal, egal in welcher Sportart. ' : ''}Links steht der Umstand, oben das Ergebnis. ±1 wäre ein vollkommener Zusammenhang, 0 gar keiner. Ein Punkt heißt: zu wenig Daten. Bei Beinen und Gefühl heißt ein höherer Wert schwerer, bei der Kadenz heißt er weniger Verlust. Ein Zusammenhang ist noch keine Ursache.`)}</figure>
-  <figure class="fig" id="a-paar"><h3>${esc(q && q.r != null && Math.abs(q.r) >= 0.3 ? B.say(q) : `${art.X[xk].n} und ${art.Y[yk].n}`)}</h3><p class="muted sm">${esc(satz(q))}</p>${q && q.n > 2 ? '<div class="plot" id="a-zz"></div>' : ''}</figure></div></section>`;
+  <figure class="fig" id="a-paar"><h3>${esc(q && q.r != null && Math.abs(q.r) >= 0.3 ? B.say(q) : `${art.X[xk].n} und ${art.Y[yk].n}`)}</h3><p class="muted sm">${esc(satz(q))}</p>${q && q.n > 2 ? '<div class="plot" id="a-zz"></div>' : ''}</figure></div>`;
   }
 
   /* ---------- Verpflegung und Plantreue ---------- */
@@ -643,55 +602,56 @@
     ['schwierig', 'Das bremst dich', 'var(--bad)'],
     ['offen', 'Noch offen', 'var(--ink)']
   ];
-  function claude() {
+  function notizen() {
     const I = [...S.insight.values()].sort((a, b) => a.pos - b.pos),
       sv = [...S.coach.values()].filter(x => x.art === 'antwort').sort((a, b) => (a.at < b.at ? 1 : -1)),
       rb = T.blocks()
         .filter(b => b.sum)
         .reverse();
-    if (!I.length && !sv.length && !rb.length) return '';
-    return `<section class="band"><h2>Notizen von Claude</h2>${
-      I.length
-        ? `<details style="margin-top:12px"><summary>${nf(I.length)} Erkenntnisse</summary><div class="ins" style="margin-top:16px">${GRP.map(
-            ([k, n, c]) =>
-              `<section style="--k:${c}"><h3>${n}</h3><ul>${I.filter(i => i.art === k)
-                .map(note)
-                .join('')}</ul></section>`
-          ).join('')}</div></details>`
-        : ''
-    }${rb.map(b => `<details><summary>Rückblick ${esc(b.name)}</summary><p style="max-width:76ch;margin:8px 0 14px">${T.br(b.sum)}</p></details>`).join('')}${sv.map(x => `<details><summary>${esc(D.short(x.date))} ${esc(x.titel)}</summary><p class="ans">${esc(x.text)}</p><button type="button" class="btn q" data-a="unkeep" data-id="${esc(x.id)}" style="margin:10px 0">Löschen</button></details>`).join('')}</section>`;
+    if (!I.length && !sv.length && !rb.length) return null;
+    return [
+      'notizen',
+      'Notizen von Claude',
+      [I.length && pl(I.length, 'Erkenntnis', 'Erkenntnisse'), rb.length && pl(rb.length, 'Rückblick', 'Rückblicke')]
+        .filter(Boolean)
+        .join(', ') || 'Gespeicherte Antworten',
+      () =>
+        `${
+          I.length
+            ? `<div class="ins">${GRP.map(
+                ([k, n, c]) =>
+                  `<section style="--k:${c}"><h3>${n}</h3><ul>${I.filter(i => i.art === k)
+                    .map(note)
+                    .join('')}</ul></section>`
+              ).join('')}</div>`
+            : ''
+        }${rb.map(b => `<details><summary>Rückblick ${esc(b.name)}</summary><p style="max-width:76ch;margin:8px 0 14px">${T.br(b.sum)}</p></details>`).join('')}${sv.map(x => `<details><summary>${esc(D.short(x.date))} ${esc(x.titel)}</summary><p class="ans">${esc(x.text)}</p><button type="button" class="btn q" data-a="unkeep" data-id="${esc(x.id)}" style="margin:10px 0">Löschen</button></details>`).join('')}`
+    ];
   }
 
-  // Bausteine für die anderen Sportarten, siehe analysesport.js
-  T.ANA = { kacheln, hinweise, claude, bezug, planTreue, scatter, satz, sicher, zeiten, plot, dayBtn, JETZT, DAVOR };
-
-  /* ---------- Seite ---------- */
-  function einheiten(E) {
-    const t = D.today(),
-      bs = T.blocks().filter(b => b.from <= t),
-      cur = bs.find(b => b.id === T.ui.blk) || bs[bs.length - 1],
-      l = [schluessel(E), verpflegung(E), planTreue(E, 'ride')].filter(Boolean);
-    return `<section class="band">${l.length ? `<div class="figs">${l.join('')}</div>` : '<p class="muted">Dafür gibt es noch zu wenig Daten.</p>'}</section>
-  ${cur ? `<section class="band" style="background:var(--soft)"><div class="head"><h2>Rückblick: ${esc(cur.name)}</h2><div class="seg" role="group" aria-label="Block">${bs.map(b => `<button type="button" data-a="blk" data-id="${esc(b.id)}" aria-pressed="${b === cur}">${esc(b.name)}</button>`).join('')}</div></div>${T.blockView(cur)}</section>` : ''}`;
+  /* ---------- Themen ---------- */
+  function einheiten(E, mehr) {
+    return [schluessel(E), ...mehr, ...kadenz(E), verpflegung(E), planTreue(E, 'ride')];
   }
-  function pulsteil(E, R) {
-    const p = puls(E, R);
-    return `<section class="band" style="background:var(--soft)"><div class="figs">${p.concat(kadenz(E, p.length % 2 === 0)).join('')}</div></section>${pulsdaten()}`;
+  function block() {
+    const bs = T.blocks().filter(b => b.from <= D.today()),
+      cur = bs.find(b => b.id === T.ui.blk) || bs[bs.length - 1];
+    return (
+      cur && [
+        'block',
+        'Rückblick je Phase',
+        `Zuletzt ${bs[bs.length - 1].name}: Stunden, Einheiten, FTP`,
+        () =>
+          `<div class="head"><h3>${esc(cur.name)}</h3><div class="seg" role="group" aria-label="Phase">${bs.map(b => `<button type="button" data-a="blk" data-id="${esc(b.id)}" aria-pressed="${b === cur}">${esc(b.name)}</button>`).join('')}</div></div>${T.blockView(cur)}`
+      ]
+    );
   }
-  T.viewAna = function (el) {
-    jobs = [];
-    const R = range(),
-      E = T.env(),
-      sp = T.sport(),
-      teil = TEILE.some(x => x[0] === T.ui.ana) ? T.ui.ana : 'ueber',
-      rad = { ueber: (E, R) => kacheln(E, R, 'ride'), puls: pulsteil, einheiten, einfluss: E => bezug(E) };
-    el.innerHTML = kopf(sp, teil, R) + (sp === 'ride' ? rad[teil] : T.ANA[sp])(E, R);
-    for (const j of jobs) j(el);
-    jobs = [];
+  // Bausteine der Seite „Fortschritt“, für die anderen Sportarten siehe analysesport.js
+  T.ANA = {
+    ...{ kacheln, hinweise, notizen, bezug, planTreue, einheiten, block, scatter, satz, sicher, zeiten, plot, dayBtn, JETZT, DAVOR },
+    puls: (E, R, mehr) => [...puls(E, R), ...mehr, pulsdaten()]
   };
   Object.assign(T.ACT, {
-    wochen: b => T.go({ wochen: +b.dataset.n }, true),
-    anateil: b => T.go({ ana: b.dataset.n }),
     paar: b => {
       T.go({ xk: b.dataset.x, yk: b.dataset.y }, true);
       // Am Handy steht das Diagramm unter der Farbtafel

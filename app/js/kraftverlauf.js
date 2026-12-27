@@ -123,10 +123,11 @@
 
   T.keinKraft = (wann = '') =>
     `<div class="empty"><h2>Noch kein Krafttraining ${wann}</h2><p style="margin-top:8px">Starte ein Training unter „Kraft“ oder trag ein altes nach. Danach stehen hier Gewichte, Sätze und Bestwerte.</p><div class="row" style="margin-top:16px"><button type="button" class="btn" data-a="go" data-v="kraft">${T.ic('gym', 's')}Zum Krafttraining</button></div></div>`;
-  T.progKraft = function (von, jobs) {
-    const heute = D.today(),
+  T.progKraft = function (E, Z, jobs) {
+    const von = Z.from,
+      heute = D.today(),
       A = T.gymActs().filter(a => a.date >= von && a.date <= heute && Array.isArray(a.ex) && a.ex.length);
-    if (!A.length) return T.keinKraft('in diesem Zeitraum');
+    if (!A.length) return { haupt: [], leer: T.keinKraft('in diesem Zeitraum'), themen: [] };
     const namen = K.namen(T.gymPlans()),
       reihen = K.reihen(K.verlauf(A, namen)),
       ohne = A.some(a => a.leicht) ? ' Bewusst leichte Trainings sind nicht dabei.' : '',
@@ -135,7 +136,6 @@
       inW = T.gymActs().filter(a => a.date >= S.von && a.date <= S.bis),
       je = x => x / S.w,
       saetze = T.sum(inW, a => a.sets || 0),
-      geplant = T.plans().filter(p => p.sport === 'gym' && p.type !== 'ruhe' && p.date >= S.von && p.date <= S.bis).length,
       // Bestwerte zählen gegen alles, was jemals davor war, nicht nur gegen den gewählten Zeitraum
       alle = new Map([...K.verlauf(T.gymActs(), namen)].map(([k, l]) => [k, K.sauber(l)])),
       rekorde = K.rekorde(alle).filter(x => x.d >= von),
@@ -157,15 +157,10 @@
         }))
       })
     );
-    return `<dl class="kpi" style="margin-bottom:26px">
-      <div><dt>Trainings pro Woche</dt><dd>${nf(je(inW.length), 1)}<small>${viele(inW.length, 'Training', 'Trainings')} ${zeitraum}</small></dd></div>
-      <div><dt>Geplant pro Woche</dt><dd>${geplant ? nf(je(geplant), 1) : '–'}<small>${geplant ? 'laut Kalender' : 'nichts im Kalender'}</small></dd></div>
-      <div><dt>Sätze pro Woche</dt><dd>${nf(je(saetze))}<small>ohne Aufwärmsätze</small></dd></div>
-      <div><dt>Neue Bestwerte</dt><dd>${nf(rekorde.length)}<small>${rekorde.length ? `zuletzt am ${D.short(rekorde[0].d)}` : 'in diesem Zeitraum'}</small></dd></div>
-    </dl>
-    <div class="figs">${verlauf(gewaehlt, reihen, jobs)}
-      ${monat(T.ui.gm || D.first(heute))}
-      ${T.fig('c-sets', `${nf(je(saetze))} Sätze pro Woche im Schnitt`, '', {
+    const haupt = [
+      verlauf(gewaehlt, reihen, jobs),
+      T.ANA.entwicklung(Z),
+      T.fig('c-sets', `${nf(je(saetze))} Sätze pro Woche im Schnitt`, '', {
         info: 'Arbeitssätze je Woche. Weniger Beinsätze vor harten Radwochen sind Absicht.',
         legend: T.legend(bereiche.map((n, i) => [FARBEN[i], n])),
         tab: T.table(
@@ -175,8 +170,8 @@
             .reverse()
             .map(w => [D.mid(w.x), nf(w.n), ...w.v.slice(0, bereiche.length).map(x => nf(x))])
         )
-      })}
-      <figure class="fig gym"><h3>Sätze pro Woche je Muskelgruppe</h3><p class="muted sm">Schnitt ${zeitraum}, Strich bei 10 Sätzen</p>
+      }),
+      `<figure class="fig gym"><h3>Sätze pro Woche je Muskelgruppe</h3><p class="muted sm">Schnitt ${zeitraum}, Strich bei 10 Sätzen</p>
         <ul class="muskeln">${Object.entries(M.je)
           .map(
             ([k, x]) =>
@@ -184,8 +179,10 @@
           )
           .join(
             ''
-          )}</ul>${M.fremd ? `<p class="muted sm" style="margin-top:8px">${viele(M.fremd, 'Satz gehört', 'Sätze gehören')} zu Übungen, deren Muskeln die App nicht kennt.</p>` : ''}${T.mehr('Der Hauptmuskel einer Übung zählt ganz, ein Hilfsmuskel halb. 10 Sätze sind ein üblicher Richtwert zum Aufbauen. Zum Halten reicht deutlich weniger.')}</figure>
-      <figure class="fig wide"><h3>Alle Übungen</h3><p class="muted sm">Antippen zeigt den Verlauf oben.</p>
+          )}</ul>${M.fremd ? `<p class="muted sm" style="margin-top:8px">${viele(M.fremd, 'Satz gehört', 'Sätze gehören')} zu Übungen, deren Muskeln die App nicht kennt.</p>` : ''}${T.mehr('Der Hauptmuskel einer Übung zählt ganz, ein Hilfsmuskel halb. 10 Sätze sind ein üblicher Richtwert zum Aufbauen. Zum Halten reicht deutlich weniger.')}</figure>`
+    ];
+    const uebungen = () => [
+      `<figure class="fig wide"><h3>Alle Übungen</h3><p class="muted sm">Antippen zeigt den Verlauf oben im Diagramm.</p>
         <ul class="ueb wahl breit">${reihen
           .map(r => {
             const m = K.mass(r.l),
@@ -195,19 +192,34 @@
           })
           .join(
             ''
-          )}</ul>${T.mehr(`Bester Satz am Anfang und am Ende des Zeitraums. Rechts die Entwicklung vom Schnitt der ersten zu dem der letzten Trainings (je höchstens drei): bei Gewichten das geschätzte Maximum, sonst Wiederholungen oder Zusatzgewicht.${ohne}`)}</figure>
-      ${
-        rekorde.length
-          ? `<figure class="fig wide"><h3>Neueste Bestwerte</h3>        <ul class="ueb breit">${rekorde
-              .slice(0, 10)
-              .map(
-                x => `<li><b>${esc(x.n)}</b><span class="num">${K.satz(x.kg, x.r, x.n)}</span><small>${D.mid(x.d)} · ${x.t}</small></li>`
-              )
-              .join(
-                ''
-              )}</ul>${rekorde.length > 10 ? `<p class="muted sm" style="margin-top:8px">und ${viele(rekorde.length - 10, 'weiterer', 'weitere')}</p>` : ''}</figure>`
-          : ''
-      }</div>`;
+          )}</ul>${T.mehr(`Bester Satz am Anfang und am Ende des Zeitraums. Rechts die Entwicklung vom Schnitt der ersten zu dem der letzten Trainings (je höchstens drei): bei Gewichten das geschätzte Maximum, sonst Wiederholungen oder Zusatzgewicht.${ohne}`)}</figure>`,
+      rekorde.length
+        ? `<figure class="fig wide"><h3>${viele(rekorde.length, 'neuer Bestwert', 'neue Bestwerte')}</h3><p class="muted sm">Die neuesten zuerst</p><ul class="ueb breit">${rekorde
+            .slice(0, 10)
+            .map(x => `<li><b>${esc(x.n)}</b><span class="num">${K.satz(x.kg, x.r, x.n)}</span><small>${D.mid(x.d)} · ${x.t}</small></li>`)
+            .join(
+              ''
+            )}</ul>${rekorde.length > 10 ? `<p class="muted sm" style="margin-top:8px">und ${viele(rekorde.length - 10, 'weiterer', 'weitere')}</p>` : ''}</figure>`
+        : ''
+    ];
+    return {
+      haupt,
+      themen: [
+        [
+          'uebungen',
+          'Übungen und Bestwerte',
+          `${viele(reihen.length, 'Übung', 'Übungen')}, ${viele(rekorde.length, 'neuer Bestwert', 'neue Bestwerte')}`,
+          uebungen
+        ],
+        [
+          'kalender',
+          'Kalender',
+          'Trainings je Monat, geplant und gemacht',
+          () => [monat(T.ui.gm || D.first(heute)), T.ANA.planTreue(E, 'gym')]
+        ],
+        ['wdh', 'Wiederholungen und Beine', 'Wie schwer die Sätze sind, Beine am Tag danach', () => T.ANA.wdhUndBeine(E, Z)]
+      ]
+    };
   };
   T.ACT.gmonat = b => T.go({ gm: D.addM(T.ui.gm || D.first(D.today()), +b.dataset.n) }, true);
   // Antippen in der Liste zeigt den Verlauf der Übung im Diagramm darüber

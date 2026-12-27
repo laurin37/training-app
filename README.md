@@ -36,7 +36,7 @@ Krafttraining planst, machst und siehst du ganz in der App, ohne Umweg über Int
 - **Anstrengung:** Am Ende tippst du an, wie anstrengend es war. Daraus und aus der Dauer schätzt die App die Belastung, damit Kraft in Fitness, Ermüdung und Form mitzählt. Die Werte nur fürs Rad stehen unter „Fortschritt“, Rad.
 - **Schlechter Empfang:** Ein laufendes Training liegt auf dem Gerät, braucht kein Netz und übersteht einen Neustart der App.
 - **Bildschirm und Ton:** Während eines Trainings bleibt der Bildschirm an, am iPhone als App auf dem Home-Bildschirm ab iOS 18.4 und nicht im Stromsparmodus. Der Ton am Ende der Pause kommt nur, solange die App offen und das iPhone nicht stumm geschaltet ist.
-- **Rückblick:** Unter „Fortschritt“, Kraft stehen der Kalender deiner Trainings, Gewichte je Übung, Sätze pro Woche und Bestwerte. Unter „Analyse“, Kraft siehst du, was sich gegenüber den Wochen davor geändert hat.
+- **Rückblick:** Unter „Fortschritt“, Kraft siehst du, was sich gegenüber den Wochen davor geändert hat, Gewichte je Übung und Sätze pro Woche. Bestwerte und der Kalender deiner Trainings stehen darunter zum Aufklappen.
 
 ## Kosten
 

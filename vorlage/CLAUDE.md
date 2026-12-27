@@ -93,7 +93,7 @@ Er ändert Pläne auch selbst in der App, deshalb vorher `git pull` und nur die 
 - `arch/`: ältere Einheiten und Tages-Checks gebündelt in `items`; eine Datei in `act/` oder `day/` geht vor
 - `test/<datum>-<ramp|cp>.json`: Tests. Nach jedem Test auch `ftpHist` ergänzen
 - `event/`: Rennen und Termine (`bis` = Text nach „Noch … Tage bis“). Mit `bereich: "run"` und `lauf: [4, 3, 30]` zählt die App unter „Fortschritt“, Laufen mit: 4 Wochen lang 3 Läufe ab 30 min ohne Schmerzen, auch am Folgetag
-- `insight/`: deine Notizen, stehen zugeklappt unten in der Analyse. Nur was die App nicht selbst rechnen kann. `art` gut / schwierig / offen, `titel`, `text`, `folge`, `sicher`, `beleg`, `pos`
+- `insight/`: deine Notizen, stehen zugeklappt unter „Fortschritt“, Alle. Nur was die App nicht selbst rechnen kann. `art` gut / schwierig / offen, `titel`, `text`, `folge`, `sicher`, `beleg`, `pos`
 - `coach/<datum>-stand.json`: Hinweis oben auf der Seite „Plan“ (`art: "stand"`, `date`, `titel`, `text`), der neueste gewinnt
 - `meta/`: schreibt die Automatik. Nicht ändern
 
