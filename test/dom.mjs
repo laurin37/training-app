@@ -135,6 +135,9 @@ class Element {
   set checked(v) {
     this.an = v;
   }
+  get defaultChecked() {
+    return this.attr.has('checked');
+  }
 
   /* ---------- Fokus, Größe, Dialog ---------- */
   focus() {
@@ -257,8 +260,18 @@ export async function bis(f, was = f) {
 }
 
 // dir: Datenordner, heute: „heute“ in der App, gh: gemeinsam mit einem zweiten Gerät genutztes GitHub,
-// speicher: was das Gerät behält, wenn die App neu startet (localStorage), geraet: Angaben des Browsers wie { userAgent, standalone }
-export async function oeffne({ dir, heute, gh = ghLokal({ dir }), hash = '', speicher = new Map(), geraet = {} }) {
+// speicher: was das Gerät behält, wenn die App neu startet (localStorage), geraet: Angaben des Browsers wie { userAgent, standalone },
+// adresse: wo die App liegt, ohne Angabe läuft sie im lokalen Modus, vorher(T): stellt etwas um, bevor die Daten laden
+export async function oeffne({
+  dir,
+  heute,
+  gh = ghLokal({ dir }),
+  hash = '',
+  speicher = new Map(),
+  geraet = {},
+  adresse = 'http://localhost/',
+  vorher = () => {}
+}) {
   const uhren = new Set(),
     welt = { netz: true, sperren: new Set(), wachVerboten: false, toene: [] },
     dauernd =
@@ -279,11 +292,17 @@ export async function oeffne({ dir, heute, gh = ghLokal({ dir }), hash = '', spe
   });
   lies(SEITE, doc);
   doc.body = doc.activeElement = doc.querySelector('body');
+  const { hostname, protocol, origin, pathname, search } = new URL(adresse);
+  // Adresszeile: 'x', '?x', '#x' oder '/pfad?x#x'
+  const gehe = (a, b, h) => {
+    const u = new URL(h, origin + ctx.location.pathname + ctx.location.search);
+    Object.assign(ctx.location, { hash: u.hash, search: u.search, pathname: u.pathname });
+  };
   const ctx = vm.createContext({
     document: doc,
     addEventListener: (...a) => fenster.addEventListener(...a),
-    location: { hostname: 'localhost', protocol: 'http:', hash, reload() {} },
-    history: { pushState: (a, b, h) => (ctx.location.hash = h) },
+    location: { hostname, protocol, origin, pathname, search, hash, reload() {} },
+    history: { pushState: gehe, replaceState: gehe },
     navigator: {
       userAgent: 'Test',
       ...geraet,
@@ -336,7 +355,12 @@ export async function oeffne({ dir, heute, gh = ghLokal({ dir }), hash = '', spe
     clearInterval,
     fetch: async (url, o) => {
       if (!welt.netz) throw new TypeError('offline');
-      const [code, r] = await gh.antwort(o.method, url.replace('/github/repos/lokal/daten', ''), '', o.body ? JSON.parse(o.body) : null);
+      const [code, r] = await gh.antwort(
+        o.method,
+        url.replace(/^(\/github|https:\/\/api\.github\.com)\/repos\/[^/]+\/[^/]+/, ''),
+        '',
+        o.body ? JSON.parse(o.body) : null
+      );
       return { ok: code < 300, status: code, json: async () => r, text: async () => r };
     },
     ...{ console, crypto, TextEncoder, AbortSignal, URL, URLSearchParams, Blob, Uint8Array, structuredClone }
@@ -346,6 +370,7 @@ export async function oeffne({ dir, heute, gh = ghLokal({ dir }), hash = '', spe
     vm.runInContext(readFileSync(join(APP, s), 'utf8'), ctx, { filename: s });
     if (s === 'js/model.js') ctx.T.fakeToday = heute;
   }
+  vorher(ctx.T);
   let vor = 0;
   vm.runInContext('(f => { const alt = Date.now; Date.now = () => alt() + f(); })', ctx)(() => vor);
   const T = ctx.T,

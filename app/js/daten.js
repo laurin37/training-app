@@ -53,7 +53,7 @@
       is = S.owner !== false;
     el.innerHTML = `<section class="band"><div class="wrap"><h1>Einstellungen</h1><div class="two"><div class="wrap">${sportarten()}
   <div class="panel"><h2>Dein Puls</h2><form class="form" id="f-cfg" style="margin-top:14px"><div class="f2"><label class="fld">HFmax${T.zahlFeld('v-hf', 120, 230, c.hfMax)}</label><label class="fld">Schwellenpuls${T.zahlFeld('v-lt', 100, 210, c.lthr)}</label></div><button class="btn">Speichern</button></form><p class="muted sm" style="margin-top:12px">Gilt nur hier, nicht in Intervals.icu. Dein <button type="button" class="lnk" data-a="zuthema" data-s="alle" data-n="gewicht">Gewicht</button>${T.an('ride') ? ' und deine <button type="button" class="lnk" data-a="kurve" data-z="c-ftp">FTP-Tests</button>' : ''} trägst du unter „Fortschritt“ ein.</p></div></div>
-  <div class="wrap">${T.host.html(is)}
+  <div class="wrap">${T.host.html(is)}${is ? T.postEinst() : ''}
   <div class="panel"><h2>Speicher und Sicherung</h2>${T.host.speicher()}<p style="margin:14px 0">Die Sicherung enthält alles in einer Datei. Einspielen ergänzt nur, was hier fehlt.</p><div class="row"><button type="button" class="btn" data-a="export"${laedt ? ' disabled' : ''}>${ic('dl', 's')}Alles herunterladen</button>${is ? '<button type="button" class="btn q" data-a="einspielen">Sicherung einspielen</button>' : ''}</div><p id="sich-out" class="b" style="margin-top:12px" role="status">${esc(sagt)}</p>${T.host.abmelden()}</div></div></div></div></section>`;
   };
   // FTP indoor und outdoor aus dem Test. Gemessen ist nur eine von beiden, die andere folgt über outFactor
@@ -132,7 +132,8 @@
       block: ['Trainingsblock', 'Trainingsblöcke'],
       event: ['Termin', 'Termine'],
       insight: ['Notiz', 'Notizen'],
-      coach: ['Hinweis', 'Hinweise']
+      coach: ['Hinweis', 'Hinweise'],
+      post: ['Eintrag für Strava', 'Einträge für Strava']
     },
     KENNUNG = /^[\p{L}\p{N}_-][\p{L}\p{N} ._-]{0,99}$/u; // wird zum Dateinamen
   const zahl = (n, c) => `${nf(n)} ${TEILE[c][n === 1 ? 0 : 1]}`;
@@ -210,10 +211,14 @@
     if (!o || !Array.isArray(o.plan) || !Array.isArray(o.act)) return null;
     const alle = Object.keys(TEILE).flatMap(c => {
         const da = new Set([...S.db.kennungen(c), ...(c === 'trace' ? [] : bestand(c).keys())]);
-        return (Array.isArray(o[c]) ? o[c] : [])
-          .filter(x => x && typeof x === 'object')
-          .map(x => [c, String(x.id || x.date || ''), x])
-          .filter(x => !da.has(x[1]));
+        return (
+          (Array.isArray(o[c]) ? o[c] : [])
+            .filter(x => x && typeof x === 'object')
+            // Einspielen postet nichts: Ein offener Auftrag für Strava wird wieder zum Entwurf
+            .map(x => (c === 'post' && T.P.stand(x) === 'offen' ? { ...x, um: x.fertig } : x))
+            .map(x => [c, String(x.id || x.date || ''), x])
+            .filter(x => !da.has(x[1]))
+        );
       }),
       l = alle.filter(x => KENNUNG.test(x[1])),
       werte = o.config && typeof o.config === 'object' && S.db.lesbar('config/main') && !(S.cfg && window.GH.gleich(o.config, S.cfg));

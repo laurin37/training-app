@@ -377,6 +377,11 @@ export async function einheitenHolen(api, ordner, t, { voll = false, jetzt = new
       if (notiz.length) o.txt = notiz.join('\n');
       if (vonHand.rpe) o.rpe = vonHand.rpe;
       ordner.loesch('act', vonHand.id);
+      const post = ordner.post.get(vonHand.id); // steht sie schon auf Strava, gilt das weiter
+      if (post) {
+        ordner.schreib('post', o.id, post);
+        ordner.loesch('post', vonHand.id);
+      }
       alle.splice(alle.indexOf(vonHand), 1);
       for (const p of [...ordner.plan.values()])
         if (Array.isArray(p.pin) && p.pin.includes(vonHand.id))

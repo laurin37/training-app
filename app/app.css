@@ -1962,6 +1962,12 @@ table.nw td:last-child {
 .evl details > .btn {
   margin: 0 0 14px 23px;
 }
+/* Welche Abschnitte im Text für Strava stehen */
+.teile {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 0 18px;
+}
 /* Welche Zeit bei einem Rennen oder auf einer Strecke zu erwarten ist */
 .rzeit p + p {
   margin-top: 4px;

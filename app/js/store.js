@@ -14,6 +14,7 @@
     test: new Map(),
     insight: new Map(),
     coach: new Map(),
+    post: new Map(),
     arch: new Map(),
     meta: new Map(),
     v: 0,
@@ -22,7 +23,7 @@
     owner: null,
     state: 'load'
   });
-  const COLS = ['config', 'plan', 'gym', 'act', 'day', 'block', 'event', 'test', 'insight', 'coach', 'arch', 'meta'];
+  const COLS = ['config', 'plan', 'gym', 'act', 'day', 'block', 'event', 'test', 'insight', 'coach', 'post', 'arch', 'meta'];
 
   /* ---------- Laden ---------- */
   // T.host.db() liefert die Datenbank: collection(c).onSnapshot(cb, fehler) und doc(pfad).get() / set() / delete()

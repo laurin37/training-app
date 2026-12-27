@@ -43,15 +43,15 @@
   const web = p => `https://github.com/${(daten || zugang.lesen() || {}).repo || `${besitzer()}/training-daten`}${p || ''}`;
   // GitHub verlangt je Schlüssel einen eigenen Namen, deshalb stehen Gerät und Uhrzeit darin (höchstens 40 Zeichen)
   const geraet = () => (navigator.userAgent.match(/iPhone|iPad|Android|Windows|Mac/) || ['Browser'])[0];
-  const tokenUrl = () =>
+  const schluesselUrl = (wofuer, description, rechte) =>
     'https://github.com/settings/personal-access-tokens/new?' +
     new URLSearchParams({
-      name: `Trainings-App ${geraet()} ${new Date().toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '')}`,
-      description: 'Zugang der Trainings-App auf diesem Gerät',
+      name: `Trainings-App ${wofuer} ${new Date().toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '')}`,
+      description,
       expires_in: '366',
-      contents: 'write',
-      actions: 'write'
+      ...rechte
     });
+  const tokenUrl = () => schluesselUrl(geraet(), 'Zugang der Trainings-App auf diesem Gerät', { contents: 'write', actions: 'write' });
 
   /* ---------- Zwischenspeicher im Browser ---------- */
   const speicher = name => {
@@ -159,10 +159,11 @@
             }
           },
           onState: s => {
+            const netz = (S.sync.st === 'off') !== (s.st === 'off'); // weg oder wieder da
             S.sync = s;
             if (abgelehnt(s.code)) Object.assign(S, { state: 'login', login: s.msg });
             T.chips();
-            if (s.st === 'err') T.refresh();
+            if (s.st === 'err' || netz) T.refresh();
           }
         },
         z,
@@ -268,6 +269,7 @@
       if (T.host.an || S.state !== 'ok') return;
       T.host.an = true;
       automatik(false);
+      T.postStart();
       setInterval(() => {
         if (!document.hidden) daten.abgleich(false).catch(() => {});
       }, 6e4);
@@ -285,7 +287,19 @@
       a.download = name;
       a.click();
       setTimeout(() => URL.revokeObjectURL(u), 3e5); // am iPhone fragt der Browser erst nach, das darf dauern
-    }
+    },
+    // Für posten.js: ein Ablauf im Daten-Repository, seine Ergebnisse und der Weg zu Strava
+    lokal: LOKAL,
+    takt: 8000, // so oft sieht die App nach einem Ergebnis
+    holen: sofort => daten.abgleich(sofort),
+    start: (datei, was) => daten.anstossen(datei, was),
+    lauf: datei => daten.letzterLauf(datei),
+    meldung: e => daten.meldung(e),
+    web,
+    geheimUrl: () => schluesselUrl('Secrets', 'Legt den Zugang zu Strava als Secret im Daten-Repository ab', { secrets: 'write' }),
+    domain: () => location.hostname,
+    adresse: () => location.origin + location.pathname,
+    hin: url => void (location.href = url)
   };
 
   /* ---------- Stand der Übertragung an Intervals.icu (schreibt die Automatik nach meta/status) ---------- */

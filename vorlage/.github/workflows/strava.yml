@@ -1,0 +1,55 @@
+# Postet auf Strava, was in der App ausgewählt wurde, und nur das. Freiwillig, die App führt unter Einstellungen durch die Einrichtung.
+# Braucht zwei Secrets (Settings, Secrets and variables, Actions):
+#   STRAVA_SECRET  das „Client Secret“ der eigenen Anwendung in Strava
+#   SECRETS_KEY    ein GitHub-Schlüssel nur für dieses Repository und nur mit dem Recht „Secrets: Read and write“
+# Damit legt dieser Ablauf beim Verbinden STRAVA_TOKEN an und erneuert es. Strava tauscht den Zugang immer wieder aus.
+name: Strava
+on:
+  workflow_dispatch:
+    inputs:
+      code:
+        description: 'Kommt von der App beim Verbinden mit Strava'
+  push:
+    branches: [main]
+    paths: ['post/**']
+permissions:
+  contents: write
+concurrency:
+  group: strava
+  cancel-in-progress: false
+jobs:
+  strava:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          path: daten
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/training-app
+          path: app
+          persist-credentials: false
+      - name: Posten und speichern
+        working-directory: daten
+        env:
+          INTERVALS_KEY: ${{ secrets.INTERVALS_KEY }}
+          STRAVA_SECRET: ${{ secrets.STRAVA_SECRET }}
+          STRAVA_TOKEN: ${{ secrets.STRAVA_TOKEN }}
+          SECRETS_KEY: ${{ secrets.SECRETS_KEY }}
+        run: |
+          git config user.name 'Trainingszentrale'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # Kommt beim Speichern eine Änderung aus der App dazwischen, die Ergebnisse noch einmal eintragen. Gepostet wird nur einmal
+          for i in 1 2 3; do
+            node ../app/scripts/strava.mjs . --merk "$RUNNER_TEMP/merk" --titel "$RUNNER_TEMP/titel"
+            git add -A
+            if git diff --cached --quiet; then echo 'Nichts zu speichern.'; exit 0; fi
+            git commit -qF "$RUNNER_TEMP/titel"
+            if git push -q; then exit 0; fi
+            git fetch -q origin main
+            git reset -q --hard origin/main
+          done
+          echo '::error::Das Speichern hat dreimal nicht geklappt.'
+          exit 1

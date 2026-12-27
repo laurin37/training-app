@@ -117,9 +117,10 @@ export function ghLokal({ dir, token = null, automatik = null }) {
     }
     if ((m = pfad.match(/^\/actions\/workflows\/([\w.-]+)\/(dispatches|runs\?per_page=1)$/))) {
       if (!automatik) return [404, { message: 'Not Found' }];
-      if (methode === 'GET') return [200, { workflow_runs: laeufe.slice(-1) }];
+      if (methode === 'GET') return [200, { workflow_runs: laeufe.filter(l => l.path === m[1]).slice(-1) }];
       const l = {
         id: laeufe.length + 1,
+        path: m[1],
         status: 'in_progress',
         conclusion: null,
         run_started_at: new Date().toISOString(),
@@ -127,7 +128,7 @@ export function ghLokal({ dir, token = null, automatik = null }) {
         html_url: 'https://github.com/'
       };
       laeufe.push(l);
-      automatik(body.inputs)
+      automatik(body.inputs, m[1])
         .then(
           () => {
             l.conclusion = 'success';
