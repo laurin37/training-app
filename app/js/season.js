@@ -1,4 +1,4 @@
-/* Saison auf der Übersicht: Rad-Fitness mit Prognose, Rennen als Fahnen */
+/* Saison auf der Übersicht: Rad-Fitness mit Prognose, Rennen als Fahnen, darunter die FTP. Das FTP-Bild zeigt auch „Fortschritt“ */
 (function () {
   'use strict';
   const T = window.T,
@@ -85,19 +85,6 @@
         s += `<path d="M${x} ${base}v6" class="sbase"/><text x="${x + 4}" y="${base + 18}" class="sax">${D.MO[+m.slice(5, 7) - 1]}</text>`;
       }
       const B = T.blocks();
-      // FTP-Messpunkte, die neuesten zuerst beschriften
-      let lx = 1e9;
-      for (const x of T.tests()
-        .filter(x => x.ftp && x.date >= x0)
-        .reverse()) {
-        const px = X(x.date),
-          py = Y(T.loadAt(x.date, nur).c);
-        s += `<path d="M${px} ${py - 6}l6.5 11h-13z" class="trig"/>`;
-        if (lx - px > 54 && px > 26) {
-          s += `<text x="${px}" y="${py + 22}" text-anchor="middle" class="tl">${T.nf(x.ftp)} W</text>`;
-          lx = px;
-        }
-      }
       // Rennen als Fahnen
       const nmOf = e => (small ? (e.kurz || e.name).replace(/ 20\d\d$/, '') : e.name),
         F = ev
@@ -164,6 +151,85 @@
           d = D.add(x0, Math.round(((e.clientX - r.left) / w) * span));
         T.openWeek(d);
       };
+    });
+  };
+
+  /* ---------- FTP: Tests, Kurve dazwischen, Prognose mit Spannweite ---------- */
+  const w0 = v => T.nf(v) + ' W',
+    spanne = r => `${T.nf(r.lo)} bis ${w0(r.hi)}`;
+  // Worauf es ankommt: das nächste große Rennen, sonst das Ende der Prognose
+  const ziel = m => {
+    const l = T.events().filter(e => !e.done && !e.kind && e.date > m.heute && e.date <= m.bis);
+    return l.find(e => e.prio === 'A') || l[0] || { date: m.bis };
+  };
+  // Überschrift und eine Zeile zum Bild
+  T.ftpText = m => {
+    const e = ziel(m),
+      r = m.at(e.date),
+      n = m.tests.length;
+    return {
+      titel: `FTP ${e.bis ? `bis ${e.bis}` : `am ${D.mid(e.date)}`}: etwa ${spanne(r)}`,
+      kurz: `Geschätzt aus ${n} ${n === 1 ? 'Test' : 'Tests'} und deinem Radtraining. Heute etwa ${w0(m.at(m.heute).w)}, eingestellt sind ${w0(T.ftpAt(T.S.cfg, m.heute, true))}`
+    };
+  };
+  T.ftpLegende = m =>
+    T.legend([
+      ['var(--ride)', 'Test', 'p'],
+      ...(m && m.fahrten.length ? [['var(--ink2)', 'starke Fahrt', 'p']] : []),
+      ...(m
+        ? [
+            ['var(--ride)', 'geschätzt', 'l'],
+            ['var(--ink)', 'Prognose', 'd'],
+            ['color-mix(in srgb,var(--ride) 22%,transparent)', 'in 8 von 10 Fällen']
+          ]
+        : [])
+    ]);
+  T.ftpBild = (el, h) => {
+    const m = T.ftpModell(),
+      mess = m ? m.tests : T.F.messungen(T.tests(), T.S.cfg);
+    if (!mess.length) return;
+    const t = D.today(),
+      extra = m ? mess.concat(m.fahrten).map(x => x.d) : [],
+      // Bis heute alle drei Tage, danach einmal je Woche, dazu jeder Tag mit einer Messung
+      tage = [];
+    if (m) for (let d = m.von; d < m.bis; d = D.add(d, d < t ? 3 : 7)) tage.push(d);
+    const reihe = [...new Set(tage.concat(extra, m ? [t, ziel(m).date, m.bis] : []))].sort(),
+      punkt = d => {
+        const r = m.at(d);
+        return [d, r.w, spanne(r), r];
+      },
+      P = m ? reihe.map(punkt) : [],
+      past = P.filter(p => p[0] <= t),
+      fut = P.filter(p => p[0] >= t),
+      ohne = l => l.map(p => p.slice(0, 3));
+    T.timeChart(el, {
+      ...{ h, left: 54, fmt: w0, today: t },
+      x0: mess[0].d,
+      x1: m ? m.bis : t,
+      label: 'FTP: Tests, Verlauf und Prognose',
+      bands: m ? [{ c: 'var(--ride)', lo: P.map(p => [p[0], p[3].lo]), hi: P.map(p => [p[0], p[3].hi]) }] : [],
+      series: [
+        ...(m
+          ? [
+              { n: 'geschätzt', c: 'var(--ride)', pts: ohne(past) },
+              {
+                n: 'Prognose',
+                c: 'var(--ink)',
+                pts: ohne(fut.length > 1 ? fut : []),
+                dash: 1,
+                lab: [fut.findIndex(p => p[0] === ziel(m).date), fut.length - 1]
+              }
+            ]
+          : []),
+        {
+          ...{ n: 'gemessen', c: 'var(--ride)', dots: 1, r: 5.5, line: false },
+          pts: mess.map(x => [x.d, x.w, { cp: 'CP-Test', ramp: 'Ramp', unsicher: 'kein voller Test' }[x.art]]),
+          lab: [mess.length - 1]
+        },
+        ...(m && m.fahrten.length
+          ? [{ n: 'mindestens', c: 'var(--ink2)', dots: 1, r: 4, line: false, pts: m.fahrten.map(x => [x.d, x.w, 'starke Fahrt']) }]
+          : [])
+      ]
     });
   };
 })();

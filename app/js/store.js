@@ -181,19 +181,20 @@
     if (!c.has(d)) c.set(d, T.matchDay(T.plansBy().get(d) || [], T.actsBy().get(d) || []));
     return c.get(d);
   };
+  // So weit reichen die Prognosen: bis zum letzten Termin, mindestens 60 Tage
+  const bisWann = () =>
+    T.events()
+      .filter(e => !e.done)
+      .reduce((m, e) => (e.date > m ? e.date : m), D.add(D.today(), 60));
   // nur: allein diese Sportart, zum Beispiel 'ride'
-  T.loadAll = (nur = '') =>
-    der('load' + nur, () =>
-      T.load(
-        T.alleActs(),
-        T.allePlans(),
-        T.blocks(),
-        D.today(),
-        T.events()
-          .filter(e => !e.done)
-          .reduce((m, e) => (e.date > m ? e.date : m), D.add(D.today(), 60)),
-        nur
-      )
+  T.loadAll = (nur = '') => der('load' + nur, () => T.load(T.alleActs(), T.allePlans(), T.blocks(), D.today(), bisWann(), nur));
+  // FTP zwischen den Tests und Prognose, null ohne Test (siehe ftp.js)
+  T.ftpModell = () =>
+    der('ftpModell', () =>
+      T.F.modell({
+        ...{ acts: T.alleActs(), plans: T.allePlans(), blocks: T.blocks(), tests: T.tests() },
+        ...{ cfg: S.cfg, today: D.today(), end: bisWann() }
+      })
     );
   T.loadAt = (d, nur) => {
     const L = T.loadAll(nur);

@@ -248,6 +248,14 @@
     .join('')}</div>
   <p class="muted sm" style="margin-top:12px">Säule: gemacht · Strich: geplant</p></section>`;
   };
+  const ftpBand = m => {
+    const x = T.ftpText(m);
+    return `<section class="band"><div class="wrap">${T.fig('s-ftp', x.titel, x.kurz, {
+      wide: 1,
+      legend: T.ftpLegende(m),
+      body: `<button type="button" class="btn q" data-a="kurve" data-z="c-ftp">${ic('prog', 's')}Tests und Erklärung</button>`
+    })}</div></section>`;
+  };
   T.viewStart = function (el) {
     const t = D.today(),
       c = S.cfg,
@@ -258,13 +266,15 @@
       L4 = T.loadAt(D.add(t, -28)),
       fp = T.formPct(L),
       ft = T.ftpAt(c, t, true),
-      w = T.weekStat(D.mon(t));
+      w = T.weekStat(D.mon(t)),
+      fm = T.ftpModell();
     el.innerHTML = `<section class="hero"><div class="top"><div><h1>${A ? (n === 0 ? `Heute: ${esc(A.name)}` : `Noch ${n} ${n === 1 ? 'Tag' : 'Tage'} bis ${esc(A.bis || A.name)}`) : 'Dein Training'}</h1></div>
-  <div class="kzs">${T.an('ride') ? kennzahl('c-ftp', 'FTP', nf(ft) + ' W', nf(ft / c.kg, 2) + ' W/kg') : ''}${kennzahl('c-fit', 'Fitness', L ? nf(L.c) : '–', L && L4 ? `${L.c >= L4.c ? '+' : '−'}${nf(Math.abs(L.c - L4.c))} in 4 Wochen` : '')}${kennzahl('c-form', 'Form', `${fp > 0 ? '+' : fp < 0 ? '−' : ''}${nf(Math.abs(fp))} %`, T.formText(fp))}${T.an('ride') ? kennzahl('c-vol', 'Rad diese Woche', hh(w.ist.ride || 0), w.soll.ride ? `von ${hh(w.soll.ride)}` : 'nichts geplant') : ''}</div></div>${L ? `<h2 class="sh">${T.an('ride') && T.loadAll('ride').length ? 'Rad-Fitness' : 'Fitness'}</h2>` : ''}<div id="season"></div></section>
+  <div class="kzs">${T.an('ride') ? kennzahl('c-ftp', 'FTP', nf(ft) + ' W', nf(ft / c.kg, 2) + ' W/kg') : ''}${kennzahl('c-fit', 'Fitness', L ? nf(L.c) : '–', L && L4 ? `${L.c >= L4.c ? '+' : '−'}${nf(Math.abs(L.c - L4.c))} in 4 Wochen` : '')}${kennzahl('c-form', 'Form', `${fp > 0 ? '+' : fp < 0 ? '−' : ''}${nf(Math.abs(fp))} %`, T.formText(fp))}${T.an('ride') ? kennzahl('c-vol', 'Rad diese Woche', hh(w.ist.ride || 0), w.soll.ride ? `von ${hh(w.soll.ride)}` : 'nichts geplant') : ''}</div></div>${L ? `<h2 class="sh">${T.an('ride') && T.loadAll('ride').length ? 'Rad-Fitness' : 'Fitness'}</h2>` : ''}<div id="season"></div></section>${T.an('ride') && fm ? ftpBand(fm) : ''}
   <section class="band"><div class="wrap">${heute(t)}
   <div class="paar"><div><h2>Zuletzt</h2>${zuletzt(t, 3).join('') || '<p class="muted">Noch keine Einheit.</p>'}</div><div><h2>Als Nächstes</h2>${naechste(t, 3).join('') || '<p class="muted">Nichts geplant. Leg im Kalender eine Einheit an oder bitte Claude um den nächsten Block.</p>'}</div></div><div class="row"><button type="button" class="btn q" data-a="go" data-v="plan">${ic('plan', 's')}Zum Trainingsplan</button></div></div></section>
   ${woche(t)}`;
     T.season(T.$('#season', el));
+    T.ftpBild(T.$('#s-ftp', el), 260);
     kurven(el, t);
   };
   T.ACT.kurve = b => {

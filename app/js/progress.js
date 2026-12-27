@@ -475,6 +475,45 @@
   }
 
   /* ---------- Rad ---------- */
+  // Prognose an den Rennen und an den Zielen aus den Einstellungen (prognose.realistisch), dort mit der Chance, sie zu erreichen
+  const prognose = (m, c) => {
+    const ziele = ((c.prognose || {}).realistisch || []).filter(z => z[0] > m.heute && z[0] <= m.bis),
+      an = d => (T.events().find(e => e.date === d) || {}).name,
+      tage = T.events()
+        .filter(e => !e.done && !e.kind && e.date > m.heute && e.date <= m.bis)
+        .map(e => e.date)
+        .concat(ziele.map(z => z[0]));
+    return T.table(
+      ['Prognose', 'Datum', 'FTP', 'In 8 von 10 Fällen', 'W/kg', ...(ziele.length ? ['Ziel', 'Chance darauf'] : [])],
+      [...new Set(tage.length ? tage : [m.bis])].sort().map(d => {
+        const r = m.at(d),
+          z = ziele.find(y => y[0] === d);
+        return [
+          an(d) || 'Stand',
+          D.mid(d),
+          nf(r.w) + '\u00a0W',
+          `${nf(r.lo)}–${nf(r.hi)} W`,
+          nf(r.w / c.kg, 2),
+          ...(ziele.length ? (z ? [z[1] + '\u00a0W', `etwa ${nf(Math.round(m.chance(d, z[1]) * 20) * 5)} %`] : ['–', '–']) : [])
+        ];
+      })
+    );
+  };
+  // Alle Tests, dazu was das Modell vorher erwartet hätte
+  const testTab = (l, vor, c, spanne) =>
+    T.table(
+      ['Datum', 'Test', 'Beste Minute', 'FTP', 'Vorher erwartet', 'CP', 'W/kg', 'Anmerkung'],
+      l.map(x => [
+        D.mid(x.date),
+        x.kind === 'cp' ? 'CP-Test' : 'Ramp',
+        x.best ? x.best + ' W' : '–',
+        x.ftp ? x.ftp + '\u00a0W' : '–',
+        vor.has(x.date) ? spanne(vor.get(x.date).erwartet) : '–',
+        x.cp ? x.cp + ' W' : '–',
+        x.ftp ? nf(x.ftp / c.kg, 2) : '–',
+        x.note || ''
+      ])
+    );
   function ride(from) {
     const t = D.today(),
       c = S.cfg,
@@ -482,72 +521,23 @@
       A = fahrten(from),
       h = [];
     // FTP
-    const ft = T.tests().filter(x => x.ftp),
-      f0 = ft[0],
-      f1 = ft[ft.length - 1];
-    if (f1) {
-      const P = c.prognose || {},
-        st = P.start || [f0.date, f0.ftp],
-        ln = k => [st].concat(P[k] || []),
-        goal = (P.realistisch || [])[0],
-        wk = f0 ? Math.round(D.diff(f0.date, f1.date) / 7) : 0;
-      const need = goal ? (goal[1] - f1.ftp) / Math.max(1, D.diff(f1.date, goal[0]) / 28) : null,
-        exp = goal ? st[1] + ((goal[1] - st[1]) * D.diff(st[0], f1.date)) / D.diff(st[0], goal[0]) : null;
+    const fm = T.ftpModell(),
+      tests = T.tests().filter(x => x.kind !== 'ref');
+    if (fm || T.F.messungen(tests, c).length) {
+      const x = fm ? T.ftpText(fm) : { titel: 'FTP aus deinen Tests', kurz: 'Für eine Kurve fehlen noch Radeinheiten' },
+        vor = new Map(fm ? fm.rueck().map(r => [r.d, r]) : []),
+        spanne = r => `${nf(r.lo)}–${nf(r.hi)} W`;
       h.push(
-        fig(
-          'c-ftp',
-          `FTP ${f0 !== f1 ? `von ${nf(f0.ftp)} auf ` : ''}${nf(f1.ftp)} W${f0 !== f1 ? ` in ${wk} Wochen` : ''}`,
-          `${nf(f1.ftp / c.kg, 2)} W/kg am Trainer`,
-          {
-            wide: 1,
-            info: exp
-              ? `Im realistischen Verlauf wären es am ${D.short(f1.date)} ${nf(exp)} W. Bis zum ${D.mid(goal[0])} fehlen ${nf(goal[1] - f1.ftp)} W, also etwa ${nf(need, 0)} W pro Block.`
-              : '',
-            legend: T.legend([
-              [col('ride'), 'gemessen', 'l'],
-              [col('ink'), 'realistisch', 'd'],
-              ['color-mix(in srgb,var(--ink) 22%,transparent)', 'konservativ bis optimistisch']
-            ]),
-            tab: T.table(
-              ['Datum', 'Test', 'Beste Minute', 'FTP', 'CP', 'W/kg', 'Anmerkung'],
-              T.tests()
-                .filter(x => x.kind !== 'ref')
-                .map(x => [
-                  D.mid(x.date),
-                  x.kind === 'cp' ? 'CP-Test' : 'Ramp',
-                  x.best ? x.best + ' W' : '–',
-                  x.ftp ? x.ftp + ' W' : '–',
-                  x.cp ? x.cp + ' W' : '–',
-                  x.ftp ? nf(x.ftp / c.kg, 2) : '–',
-                  x.note || ''
-                ])
-            )
-          }
-        )
-      );
-      jobs.push(() =>
-        T.timeChart(T.$('#c-ftp'), {
-          h: 260,
-          left: 54,
-          fmt: v => nf(v) + ' W',
-          x0: D.first(f0.date),
-          x1: ((P.realistisch || []).slice(-1)[0] || [t])[0],
-          today: t,
-          label: 'FTP-Verlauf mit Prognose',
-          bands: P.konservativ ? [{ c: 'var(--ink)', lo: ln('konservativ'), hi: ln('optimistisch') }] : [],
-          series: [
-            ...(P.realistisch ? [{ n: 'realistisch', c: 'var(--ink2)', pts: ln('realistisch'), dash: 1, lab: [1, 2] }] : []),
-            {
-              n: 'gemessen',
-              c: col('ride'),
-              pts: ft.map(x => [x.date, x.ftp, x.kind === 'cp' ? 'CP-Test' : 'Ramp']),
-              dots: 1,
-              r: 5.5,
-              lab: ft.map((x, i) => i)
-            }
-          ]
+        fig('c-ftp', x.titel, x.kurz, {
+          wide: 1,
+          legend: T.ftpLegende(fm),
+          info: fm
+            ? `Die Kurve verbindet deine Tests mit deinem Radtraining: Wochen mit viel Training heben sie, Pausen senken sie, und je länger du aufbaust, desto kleiner wird der Zuwachs. Eine starke Fahrt zählt mit, wenn ihre beste Stunde oder 95 % der besten 20 Minuten über der Kurve liegen. Die Prognose nimmt an, dass du deinen Plan zu etwa ${nf(fm.quote * 100)} % schaffst, wie in den letzten 12 Wochen. Die Fläche enthält deine FTP in 8 von 10 Fällen. Wie stark Training bei dir wirkt, ist bei wenigen Tests vor allem eine Annahme, mit jedem Test wird es genauer. Schlaf, Kraft und Puls fließen nicht ein, dafür gibt es noch zu wenige Tests.`
+            : '',
+          tab: (fm ? prognose(fm, c) : '') + testTab(tests, vor, c, spanne)
         })
       );
+      jobs.push(() => T.ftpBild(T.$('#c-ftp'), 300));
     }
     // Wochenstunden nach Intensität
     const W = wochen(from, t);
