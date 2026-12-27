@@ -84,7 +84,7 @@ Er ändert Pläne auch selbst in der App, deshalb vorher `git pull` und nur die 
 ## Ordner
 
 - `config/main.json`: Gewicht, HFmax, CP, W′, `ftpHist` `[{from, in, out}]`, `kgHist` `[{from, kg}]` (Verlauf des Gewichts), Zonen, Prognose, `regeln`, `icu` (welche Sportarten übertragen werden), `aus` (Sportarten, die er in der App ausgeblendet hat, zum Beispiel `["swim"]`: dafür nichts planen, außer er fragt danach)
-- `block/`: Ziel und Wochen `[{from, h, t}]`, nach Abschluss `sum` (Rückblick)
+- `block/`: Ziel und Wochen `[{from, h, t}]` (Seite „Plan“, dort stehen auch `regeln`, Zonen und Termine), nach Abschluss `sum` (Rückblick)
 - `day/<datum>.json`: Tages-Check: `legs` 1–5, `sleep` h, `stomach` 0–3, `gh` g KH/h, `felt` (−1 leichter, 0 wie geplant, 1 schwerer), `krank: 1`, `weh` Schmerzen 0–3 mit Stelle `wo`, `note`
 - `act/`: fertige Einheiten. `iv` = Belastungsblöcke `[Start s, Dauer s, W, Puls, Kadenz, Kadenz Anfang, Kadenz Ende, kJ davor]`, `rd` = Runden vom Gerät `[Start s, Dauer s, Meter]`, leer heißt keine; Kraft: `ex` `[[Übung, Sätze, kg, Wdh., geschätztes Maximum]]`, `k` = Sätze als Text, ohne Aufwärmsätze, `rir` = Reserve je Satz („–“ ohne Angabe), `gp` und `gt` = Plan und Training, zu dem es gehört, `leicht` = bewusst leichter, `rpe` = Anstrengung 1–10 (daraus die Belastung: Stunden × rpe², ohne Angabe 6, leicht 4), `txt` = seine Notiz
 - `gym/`: Trainingspläne für Kraft, siehe oben
@@ -94,7 +94,7 @@ Er ändert Pläne auch selbst in der App, deshalb vorher `git pull` und nur die 
 - `test/<datum>-<ramp|cp>.json`: Tests. Nach jedem Test auch `ftpHist` ergänzen
 - `event/`: Rennen und Termine (`bis` = Text nach „Noch … Tage bis“). Mit `bereich: "run"` und `lauf: [4, 3, 30]` zählt die App unter „Fortschritt“, Laufen mit: 4 Wochen lang 3 Läufe ab 30 min ohne Schmerzen, auch am Folgetag
 - `insight/`: deine Notizen, stehen zugeklappt unten in der Analyse. Nur was die App nicht selbst rechnen kann. `art` gut / schwierig / offen, `titel`, `text`, `folge`, `sicher`, `beleg`, `pos`
-- `coach/<datum>-stand.json`: Hinweis auf der Übersicht (`art: "stand"`, `date`, `titel`, `text`), der neueste gewinnt
+- `coach/<datum>-stand.json`: Hinweis oben auf der Seite „Plan“ (`art: "stand"`, `date`, `titel`, `text`), der neueste gewinnt
 - `meta/`: schreibt die Automatik. Nicht ändern
 
 ## Regeln

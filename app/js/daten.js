@@ -1,4 +1,4 @@
-/* Einstellungen: Sportarten, Werte, Tests, Zonen, Sicherung. Die Verbindungen kommen aus host.js */
+/* Einstellungen: Sportarten, Werte, Tests, Sicherung. Die Verbindungen kommen aus host.js */
 (function () {
   'use strict';
   const T = window.T,
@@ -40,24 +40,11 @@
   T.viewEinst = function (el) {
     const c = S.cfg,
       t = D.today(),
-      fi = T.ftpAt(c, t, true),
-      fo = T.ftpAt(c, t, false),
       is = S.owner !== false,
       rad = T.an('ride');
     el.innerHTML = `<section class="band"><div class="wrap"><h1>Einstellungen</h1><div class="two"><div class="wrap">${sportarten()}
   <div class="panel"><h2>Deine Werte</h2><form class="form" id="f-cfg" style="margin-top:14px"><div class="f2"><label class="fld">Gewicht (kg)${T.zahlFeld('v-kg', 40, 150, c.kg)}</label><label class="fld">HFmax${T.zahlFeld('v-hf', 120, 230, c.hfMax)}</label><label class="fld">Schwellenpuls${T.zahlFeld('v-lt', 100, 210, c.lthr)}</label></div><button class="btn">Speichern</button></form><p class="muted sm" style="margin-top:12px">Gilt nur hier, nicht in Intervals.icu.</p></div></div>
-  <div class="wrap">${rad ? test(c, t) : ''}
-  <div class="panel"><h2>Zonen</h2><p class="muted" style="margin:4px 0 10px">FTP ${nf(fi)} W am Trainer, ${nf(fo)} W draußen.</p>${T.table(
-    ['Zone', '% FTP', 'Trainer (W)', 'Draußen (W)', 'Puls'],
-    (c.zonen || []).map(z => [
-      `${z[0]} ${z[1]}`,
-      ...[100, fi, fo].map(f =>
-        z[3] ? `${z[2] ? Math.round((z[2] * f) / 100) + '–' : '≤ '}${Math.round((z[3] * f) / 100)}` : `ab ${Math.round((z[2] * f) / 100)}`
-      ),
-      z[4]
-    ]),
-    'nw'
-  )}</div></div></div></div></section>
+  <div class="wrap">${rad ? test(c, t) : ''}</div></div></div></section>
 <section class="band" style="background:var(--soft)"><div class="wrap"><h2>Daten und Verbindungen</h2><div class="two"><div class="wrap">${T.host.html(is)}</div>
   <div class="wrap">${T.host.claude()}
   <div class="panel"><h2>Sicherung</h2><p style="margin:4px 0 14px">Alles in einer Datei. Einspielen ergänzt nur, was hier fehlt.</p><div class="row"><button type="button" class="btn" data-a="export"${laedt ? ' disabled' : ''}>${ic('dl', 's')}Alles herunterladen</button>${is ? '<button type="button" class="btn q" data-a="einspielen">Sicherung einspielen</button>' : ''}</div><p id="sich-out" class="b" style="margin-top:12px" role="status">${esc(sagt)}</p></div></div></div></div></section>`;

@@ -38,9 +38,10 @@ Gewöhnliche Skripte in fester Reihenfolge (siehe `app/index.html`), jedes in ei
 | `app/js/gh.js` (`GH`) | Speicher über die GitHub-Schnittstelle: lesen, zusammenführen, Zwischenspeicher, ein Commit je Schub (10 s nach der letzten Änderung, spätestens nach 60 s, beim Verlassen der App sofort) |
 | `app/js/store.js` | Zustand `T.S`, `T.put`, `T.del`, abgeleitete Listen (`T.acts()`, `T.plans()`, `T.env()`), ohne ausgeblendete Sportarten (`T.an`). Alles steht in `T.alleActs()` und `T.allePlans()` |
 | `app/js/host.js` | Alles, was mit GitHub zu tun hat: Anmeldung, Automatik, Stand der Übertragung |
+| `plan.js` | Seite „Plan“: Phasen, Wochen mit Einheiten, Kraftplan, Rennen und Termine, Zonen, Regeln, Hinweis von Claude. Alles Geplante gehört hierher |
 | `season.js`, `views.js`, `day.js`, `puls.js`, `eintragen.js`, `progress.js`, `analyse.js`, `daten.js` | die Ansichten, `daten.js` sind die Einstellungen |
 | `analysesport.js` | Analyse für alle Sportarten zusammen, Kraft, Laufen und Schwimmen. Rad und gemeinsame Bausteine (`T.ANA`) stehen in `analyse.js` |
-| `kraftplan.js`, `kraftverlauf.js` | Bereich „Kraft“ mit Plan-Editor, Rückblick unter „Fortschritt“ |
+| `kraftplan.js`, `kraftverlauf.js` | Bereich „Kraft“, Plan-Editor (erreichbar über „Plan“), Rückblick unter „Fortschritt“ |
 | `training.js` | laufendes Krafttraining: Sätze abhaken, Pausentimer, wacher Bildschirm, Abschluss |
 | `app/js/app.js` | Navigation, Klicks (`data-a="…"` ruft `T.ACT[…]`), Zeichnen |
 | `app/sw.js` | Start ohne Netz und bei schwachem Empfang |
@@ -94,7 +95,7 @@ Die Felder der Daten beschreibt `vorlage/CLAUDE.md`. Ändert sich dort etwas, be
 - Deutsch, per Du, kurze Sätze, keine Fachwörter aus der Programmierung. Zahlen mit `T.nf` (Komma), Dauer mit `T.hm` und `T.hh`.
 - Schrift ab 13 px, Bedienelemente ab 44 px Höhe, kein seitliches Scrollen ab 360 px Breite.
 - Farben nur über die Variablen in `app.css`, sie gelten für hell und dunkel. Jede Sportart hat ihre feste Farbe. Nie Farbe allein: immer Symbol oder Text dazu.
-- **Erst alle Sportarten, dann jede für sich.** „Fortschritt“ und „Analyse“ beginnen mit „Alle“ und zeigen dort, was für jede Sportart wichtig ist. Tieferes steht bei der Sportart. Der Bereich „Kraft“ ist nur zum Planen und Trainieren da, ohne Auswertung.
+- **Erst alle Sportarten, dann jede für sich.** „Fortschritt“ und „Analyse“ beginnen mit „Alle“ und zeigen dort, was für jede Sportart wichtig ist. Tieferes steht bei der Sportart. Der Bereich „Kraft“ ist nur zum Trainieren da, ohne Auswertung. Geplant wird unter „Plan“.
 - **Bild vor Text.** Der Befund steht in der Überschrift, darunter höchstens eine Zeile mit der Zahl der Messungen, dann das Diagramm. Erklärung und Tabelle kommen zugeklappt unter „Details“ (`T.fig` mit `info` und `tab`).
 - Diagramme haben eine Achse je Bild, einen Hinweis beim Antippen und eine Tabelle unter „Details“.
 - Text aus Daten immer durch `T.esc`.

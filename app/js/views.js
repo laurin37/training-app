@@ -248,12 +248,6 @@
     .join('')}</div>
   <p class="muted sm" style="margin-top:12px">Säule: gemacht · Strich: geplant</p></section>`;
   };
-  const termin = (e, t) => {
-    const n = D.diff(t, e.date),
-      mehr = [e.dist, e.goal && 'Ziel: ' + e.goal, !e.goal || e.kind ? e.info : ''].filter(Boolean).map(esc).join('<br>'),
-      zeile = `<span><b>${esc(e.name)}</b><small>${[`${e.tent ? 'voraussichtlich ' : ''}${D.mid(e.date)}`, /[ABC]/.test(e.prio) ? e.prio + '-Rennen' : ''].filter(Boolean).map(esc).join(' · ')}</small></span><span class="in num">${n > 0 ? `<b>${n}</b> ${n === 1 ? 'Tag' : 'Tage'}` : '<b>jetzt</b>'}</span>`;
-    return `<li>${mehr ? `<details><summary>${zeile}</summary><p>${mehr}</p></details>` : `<div class="ohne">${zeile}</div>`}</li>`;
-  };
   T.viewStart = function (el) {
     const t = D.today(),
       c = S.cfg,
@@ -264,18 +258,13 @@
       L4 = T.loadAt(D.add(t, -28)),
       fp = T.formPct(L),
       ft = T.ftpAt(c, t, true),
-      w = T.weekStat(D.mon(t)),
-      termine = T.events().filter(e => !e.done && (e.to || e.date) >= t),
-      co = [...S.coach.values()].filter(x => x.art === 'stand').sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+      w = T.weekStat(D.mon(t));
     el.innerHTML = `<section class="hero"><div class="top"><div><h1>${A ? (n === 0 ? `Heute: ${esc(A.name)}` : `Noch ${n} ${n === 1 ? 'Tag' : 'Tage'} bis ${esc(A.bis || A.name)}`) : 'Dein Training'}</h1></div>
-  <div class="kzs">${T.an('ride') ? kennzahl('c-ftp', 'FTP', nf(ft) + ' W', nf(ft / c.kg, 2) + ' W/kg') : ''}${kennzahl('c-fit', 'Fitness', L ? nf(L.c) : '–', L && L4 ? `${L.c >= L4.c ? '+' : '−'}${nf(Math.abs(L.c - L4.c))} in 4 Wochen` : '')}${kennzahl('c-form', 'Form', `${fp > 0 ? '+' : fp < 0 ? '−' : ''}${nf(Math.abs(fp))} %`, T.formText(fp))}${T.an('ride') ? kennzahl('c-vol', 'Rad diese Woche', hh(w.ist.ride || 0), w.soll.ride ? `von ${hh(w.soll.ride)}` : 'nichts geplant') : ''}</div></div>${L ? `<h2 class="sh">${T.an('ride') && T.loadAll('ride').length ? 'Rad-Fitness' : 'Fitness'}</h2>` : ''}<div id="season"></div><div id="phasen"></div></section>
+  <div class="kzs">${T.an('ride') ? kennzahl('c-ftp', 'FTP', nf(ft) + ' W', nf(ft / c.kg, 2) + ' W/kg') : ''}${kennzahl('c-fit', 'Fitness', L ? nf(L.c) : '–', L && L4 ? `${L.c >= L4.c ? '+' : '−'}${nf(Math.abs(L.c - L4.c))} in 4 Wochen` : '')}${kennzahl('c-form', 'Form', `${fp > 0 ? '+' : fp < 0 ? '−' : ''}${nf(Math.abs(fp))} %`, T.formText(fp))}${T.an('ride') ? kennzahl('c-vol', 'Rad diese Woche', hh(w.ist.ride || 0), w.soll.ride ? `von ${hh(w.soll.ride)}` : 'nichts geplant') : ''}</div></div>${L ? `<h2 class="sh">${T.an('ride') && T.loadAll('ride').length ? 'Rad-Fitness' : 'Fitness'}</h2>` : ''}<div id="season"></div></section>
   <section class="band"><div class="wrap">${heute(t)}
-  ${co ? `<details class="panel hinw"><summary><span>${esc(co.titel)}<small>Hinweis vom ${esc(D.short(co.date))}</small></span></summary><p>${T.br(co.text)}</p></details>` : ''}
-  <div class="paar"><div><h2>Zuletzt</h2>${zuletzt(t, 3).join('') || '<p class="muted">Noch keine Einheit.</p>'}</div><div><h2>Als Nächstes</h2>${naechste(t, 3).join('') || '<p class="muted">Nichts geplant. Leg im Kalender eine Einheit an oder bitte Claude um den nächsten Block.</p>'}</div></div></div></section>
-  ${woche(t)}
-  ${termine.length ? `<section class="band"><h2 style="margin-bottom:12px">Rennen und Termine</h2><ul class="evl">${termine.map(e => termin(e, t)).join('')}</ul></section>` : ''}`;
+  <div class="paar"><div><h2>Zuletzt</h2>${zuletzt(t, 3).join('') || '<p class="muted">Noch keine Einheit.</p>'}</div><div><h2>Als Nächstes</h2>${naechste(t, 3).join('') || '<p class="muted">Nichts geplant. Leg im Kalender eine Einheit an oder bitte Claude um den nächsten Block.</p>'}</div></div><div class="row"><button type="button" class="btn q" data-a="go" data-v="plan">${ic('plan', 's')}Zum Trainingsplan</button></div></div></section>
+  ${woche(t)}`;
     T.season(T.$('#season', el));
-    if (T.an('ride')) T.phasen(T.$('#phasen', el), T.$('#season', el)); // die Phasen planen Radstunden
     kurven(el, t);
   };
   T.ACT.kurve = b => {

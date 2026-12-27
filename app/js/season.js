@@ -1,4 +1,4 @@
-/* Saison auf der Übersicht: Rad-Fitness mit Prognose, Rennen als Fahnen, darunter die Phasen des Trainingsplans */
+/* Saison auf der Übersicht: Rad-Fitness mit Prognose, Rennen als Fahnen */
 (function () {
   'use strict';
   const T = window.T,
@@ -39,8 +39,7 @@
     };
     return dfs(0) ? out : F.map(() => null);
   }
-  // b: Phase, die im Verlauf hervorgehoben wird
-  T.season = function (el, b) {
+  T.season = function (el) {
     T.draw(el, w => {
       const nur = T.an('ride') && T.loadAll('ride').length ? 'ride' : '', // Rennen und Blockziele gelten dem Rad, also auch das Profil
         L = T.loadAll(nur),
@@ -72,11 +71,6 @@
         area = a => (a.length > 1 ? `${line(a)}L${X(a[a.length - 1].d).toFixed(1)} ${base}L${X(a[0].d).toFixed(1)} ${base}Z` : '');
       let s = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${nur ? 'Rad-Fitness' : 'Fitness'} seit ${esc(D.mid(x0))} und Prognose bis ${esc(D.mid(end))}">`;
       s += `<defs><linearGradient id="s-grad" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--paper)" stop-opacity=".95"/><stop offset="1" stop-color="var(--paper)" stop-opacity=".35"/></linearGradient></defs>`;
-      if (b) {
-        const a = Math.max(0, X(b.from)),
-          e = Math.min(w, X(D.add(b.to, 1)));
-        if (e > a) s += `<rect x="${a}" y="${top - 12}" width="${e - a}" height="${base - top + 12}" rx="6" class="phb"/>`;
-      }
       const yt = T.nice(0, mx, 3).filter(v => v > 0);
       for (const v of yt) s += `<path d="M0 ${Y(v)}H${w}" class="sgrid"/>`;
       s += `<path d="${area(past)}" fill="url(#s-grad)"/><path d="${area(fut)}" fill="url(#s-grad)" opacity=".5"/>`;
@@ -171,54 +165,5 @@
         T.openWeek(d);
       };
     });
-  };
-
-  /* ---------- Phasen des Trainingsplans ---------- */
-  // Je Phase eine Karte mit den geplanten Radstunden jeder Woche. Antippen zeigt ihr Ziel und hebt sie im Verlauf hervor
-  T.phasen = function (el, bild) {
-    const B = T.blocks(),
-      t = D.today(),
-      std = w => Math.max(0, +w.h || 0),
-      wo = b => (Array.isArray(b.weeks) ? b.weeks : []).filter(w => w && D.ok(w.from)),
-      max = Math.max(1, ...B.flatMap(b => wo(b).map(std))),
-      rennen = b => T.events().filter(e => !e.kind && /[AB]/.test(e.prio) && e.date >= b.from && e.date <= b.to),
-      jetzt = B.findIndex(b => b.from <= t && t <= b.to);
-    if (!B.length) return;
-    el.innerHTML = `<h2>Trainingsphasen</h2><ol>${B.map((b, i) => {
-      const r = rennen(b);
-      return `<li style="flex-grow:${Math.max(2, wo(b).length)}"><button type="button" class="ph${b.to < t ? ' war' : i === jetzt ? ' jetzt' : ''}" data-a="phase" data-i="${i}" aria-expanded="false" aria-controls="phinfo"${i === jetzt ? ' aria-current="step"' : ''}><b>${esc(b.k || b.name)}</b><small>ab ${esc(D.short(b.from))}</small><span class="wo" aria-hidden="true">${wo(
-        b
-      )
-        .map(
-          w =>
-            `<i${D.add(w.from, 6) < t ? ' class="war"' : w.from <= t ? ' class="jetzt"' : ''} style="height:${((std(w) / max) * 100).toFixed(0)}%"></i>`
-        )
-        .join(
-          ''
-        )}</span>${r.length ? `<span class="ziel" title="${esc(r.map(e => e.name).join(', '))}">${T.ic('flag')}</span>` : ''}</button></li>`;
-    }).join('')}</ol><div id="phinfo" aria-live="polite"></div>`;
-    // Auf schmalen Bildschirmen lassen sich die Karten schieben. Die laufende steht vorn, die davor schaut noch heraus
-    const ol = T.$('ol', el),
-      k = T.$$('li', el)[jetzt];
-    if (k) ol.scrollLeft = k.offsetLeft - ol.offsetLeft - 44;
-    T.ACT.phase = z => {
-      const an = z.getAttribute('aria-expanded') !== 'true',
-        b = B[+z.dataset.i],
-        h = wo(b).map(std),
-        r = rennen(b);
-      for (const x of T.$$('.ph', el)) x.setAttribute('aria-expanded', String(an && x === z));
-      T.$('#phinfo', el).innerHTML = an
-        ? `<div><h3>${esc(b.name)}</h3><p class="muted sm">${esc(
-            [
-              `${D.short(b.from)} bis ${D.short(b.to)}`,
-              h.some(Boolean) ? `${[Math.min(...h), Math.max(...h)].map(v => T.nf(v, v % 1 ? 1 : 0)).join(' bis ')} h Rad je Woche` : '',
-              ...r.map(e => e.name)
-            ]
-              .filter(Boolean)
-              .join(' · ')
-          )}</p>${b.goal ? `<p>${esc(b.goal)}</p>` : ''}</div><button type="button" class="btn q" data-a="cal" data-m="woche" data-d="${esc(b.from)}">Zum Kalender</button>`
-        : '';
-      T.season(bild, an ? b : null);
-    };
   };
 })();

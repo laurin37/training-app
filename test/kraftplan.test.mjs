@@ -62,7 +62,8 @@ test('Das nächste Training steht oben, mit Gewicht für heute, danach die ander
   assert.match(texte(a, '.tag li')[1], /^Rumänisches Kreuzheben\s?3 × 8–10\s?Heute 80 kg\. Letztes Mal 75 kg × 10, 10, 10$/);
   assert.equal(a.$$('.tag')[0].open, true);
   assert.equal(a.$$('.tag')[1].open, false);
-  assert.match(texte(a, '.plaene li')[0], /^Zweier-Split.*aktiv$/);
+  a.klick('.band [data-a="gplan"]');
+  assert.deepEqual([a.T.ui.view, a.T.ui.gp], ['kraftplan', 'zweier-split']);
 });
 
 test('Was im Kalender zum Training steht, ist auch unter „Kraft“ zu sehen', async () => {
@@ -285,6 +286,8 @@ test('Trainingspläne: kopieren, umbenennen, aktivieren, löschen, immer genau e
     vorher = w.inhalt(),
     a = await kraft(w),
     aktive = () => texte(a, '.plaene li').filter(x => /aktiv$/.test(x) && !/nicht aktiv/.test(x));
+  a.klick('[data-v="plan"]');
+  assert.match(aktive()[0], /^Zweier-Split/);
   a.klick('[data-a="gplan"][data-p="zweier-split"]');
   a.klick('[data-a="gkopie"]');
   await a.fertig();
@@ -297,10 +300,12 @@ test('Trainingspläne: kopieren, umbenennen, aktivieren, löschen, immer genau e
   assert.deepEqual(w.lies('gym/zweier-split-kopie'), { ...kopie, name: 'Zweier-Split 2' });
   a.klick('[data-a="gaktiv"]');
   assert.match(a.text(), /aktiver Plan/);
-  a.klick('[data-v="kraft"]');
+  a.klick('[data-v="plan"]');
   assert.deepEqual(aktive().length, 1);
   assert.match(aktive()[0], /^Zweier-Split 2/);
+  a.klick('[data-v="kraft"]');
   assert.equal(texte(a, '.tag summary .t')[0], 'Unterkörper 1als Nächstes', 'erkennt die Trainings am Namen');
+  a.klick('[data-v="plan"]');
   a.klick('[data-a="gplan"][data-p="zweier-split-kopie"]');
   a.klick('[data-a="gweg"]');
   assert.match(aktive()[0], /^Zweier-Split\s?4 Trainings/);

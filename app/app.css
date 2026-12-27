@@ -500,10 +500,6 @@ svg text {
   stroke: var(--ink2);
   fill: none;
 }
-.phb {
-  fill: var(--ride);
-  opacity: 0.16;
-}
 .tl {
   font-size: 13px;
   font-weight: 700;
@@ -581,7 +577,8 @@ svg text {
 .ph.jetzt {
   border-color: var(--ride);
 }
-.ph[aria-expanded='true'] {
+.ph[aria-pressed='true'] {
+  background: var(--paper);
   border-color: var(--ink);
 }
 .ph > b {
@@ -622,21 +619,6 @@ svg text {
   right: 6px;
   top: 8px;
 }
-#phinfo:not(:empty) {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 24px;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 10px;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: var(--paper);
-}
-#phinfo > div {
-  flex: 1 1 260px;
-}
-
 /* Einheiten */
 .ses {
   position: relative;
@@ -1821,7 +1803,7 @@ dialog .in {
     z-index: 30;
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-columns: auto;
     background: var(--paper);
     border-top: 1px solid var(--line);
     padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
@@ -2864,8 +2846,7 @@ body:has(#laeuft:not([hidden], .pause)) main {
   #phasen {
     padding-inline: 0;
   }
-  #phasen h2,
-  #phinfo {
+  #phasen h2 {
     margin-inline: 16px;
   }
   #phasen ol {
@@ -3133,4 +3114,108 @@ body:has(#laeuft:not([hidden], .pause)) main {
 .sw.sport input:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+/* Trainingsplan: Wochen einer Phase, darin die Einheiten */
+.wochen {
+  margin-top: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.pwo {
+  border-top: 1px solid var(--line);
+}
+.pwo > summary,
+.pwo.ohne {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 60px;
+  padding: 10px 0;
+  font-weight: 400;
+}
+.pwo.ohne {
+  padding-left: 23px;
+}
+.pwo > .list {
+  padding: 4px 0 18px;
+}
+.pwo .wt {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.pwo .wt b {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  align-items: center;
+}
+.pwo .wt small,
+.pwo .wn {
+  font-size: 14px;
+  color: var(--ink2);
+}
+.pwo .wn {
+  text-align: right;
+}
+.pwo .dran {
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--sky);
+  font-size: 13px;
+}
+.pwo .ses {
+  grid-template-columns: 34px minmax(0, 1fr) auto auto;
+}
+.pwo .ses .t,
+.pwo .ses .d {
+  grid-column: 2;
+}
+.pwo .ses .w {
+  grid-row: 1/3;
+  grid-column: 3;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--ink2);
+}
+.pwo .ses .st {
+  grid-column: 4;
+}
+.ktag {
+  border-top: 1px solid var(--line);
+}
+.ktag small {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--ink2);
+}
+.ktag > summary {
+  min-height: 56px;
+  padding: 6px 0;
+}
+.ktag > .ueb {
+  padding: 0 0 10px 23px;
+}
+.regeln {
+  padding: 0 0 8px 20px;
+  list-style: disc;
+}
+.regeln li + li {
+  margin-top: 8px;
+}
+.list.schmal {
+  max-width: 760px;
+}
+@media (max-width: 720px) {
+  .plan table.nw {
+    font-size: 13px;
+  }
+  .plan table.nw th {
+    font-size: 13px;
+  }
+  .plan table.nw td,
+  .plan table.nw th {
+    padding-right: 6px;
+  }
 }
