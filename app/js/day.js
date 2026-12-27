@@ -611,12 +611,22 @@
     return o;
   };
   T.editDlg = function (id, date) {
-    const p = id ? S.plan.get(id) : { date: date || D.today(), sport: 'ride', type: 'ga', in: 1 };
+    const p = id ? S.plan.get(id) : { date: date || D.today(), sport: T.SPORT.find(T.an), type: 'ga', in: 1 };
     const sp = TYPES[p.sport] ? p.sport : 'ride';
     T.dlg(
       id ? 'Einheit bearbeiten' : 'Neue Einheit',
       `<form class="form" id="f-edit" data-id="${esc(id || '')}"><label class="fld">Titel<input id="e-title" value="${esc(p.title || '')}" required maxlength="120"></label>
-  <div class="f2"><label class="fld">Tag<input type="date" id="e-date" value="${esc(p.date)}" required></label><label class="fld">Sportart<select id="e-sport">${['ride', 'run', 'swim', 'gym'].map(s => `<option value="${s}"${s === sp ? ' selected' : ''}>${T.SP[s]}</option>`).join('')}</select></label><label class="fld">Art<select id="e-type"></select></label><label class="fld">Dauer (h:mm)<input id="e-dur" value="${p.dur ? Math.floor(p.dur / 3600) + ':' + String(Math.round(p.dur / 60) % 60).padStart(2, '0') : ''}" placeholder="1:15" inputmode="text"></label></div>
+  <div class="f2"><label class="fld">Tag<input type="date" id="e-date" value="${esc(p.date)}" required></label><label class="fld">Sportart<select id="e-sport">${[
+    'ride',
+    'run',
+    'swim',
+    'gym'
+  ]
+    .filter(s => T.an(s) || s === sp)
+    .map(s => `<option value="${s}"${s === sp ? ' selected' : ''}>${T.SP[s]}</option>`)
+    .join(
+      ''
+    )}</select></label><label class="fld">Art<select id="e-type"></select></label><label class="fld">Dauer (h:mm)<input id="e-dur" value="${p.dur ? Math.floor(p.dur / 3600) + ':' + String(Math.round(p.dur / 60) % 60).padStart(2, '0') : ''}" placeholder="1:15" inputmode="text"></label></div>
   <div class="row" style="gap:6px 24px"><label class="sw" id="e-inw"><input type="checkbox" id="e-in"${p.in !== 0 ? ' checked' : ''}>Indoor</label><label class="sw"><input type="checkbox" id="e-key"${p.key ? ' checked' : ''}>Schlüsseleinheit</label></div>
   <label class="fld" id="e-codew">Workout-Text <small>Format von Intervals.icu, z. B. „- 20m 90% 85-90rpm“. Dauer und Belastung rechne ich daraus.</small><textarea class="mono" id="e-code" spellcheck="false">${esc(p.code || '')}</textarea></label><div id="e-prev" class="${sp}"></div>
   <label class="fld">Ablauf<textarea id="e-struct">${esc(p.struct || '')}</textarea></label><div class="f2"><label class="fld">Verpflegung<textarea id="e-fuel">${esc(p.fuel || '')}</textarea></label><label class="fld">Bedingung<textarea id="e-cond">${esc(p.cond || '')}</textarea></label></div>

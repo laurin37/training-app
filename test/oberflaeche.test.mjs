@@ -65,7 +65,7 @@ test('Zahlen mit Komma oder Punkt, Unmögliches wird nicht gespeichert und erkl�
   assert.equal(hinweis(), '');
   assert.equal(feld().getAttribute('aria-invalid'), 'false');
   // type="number" verschluckt in englisch eingestellten Browsern das Komma: aus 7,5 wird 75
-  for (const v of ['start', 'kalender', 'daten']) {
+  for (const v of ['start', 'kalender', 'einstellungen']) {
     a.T.go({ view: v });
     assert.equal(a.$$('input[type="number"]').length, 0, v);
   }
@@ -496,7 +496,7 @@ test('Einheit bearbeiten: neu anlegen, und eine inzwischen gelöschte bleibt bei
 test('Deine Werte: nur das geänderte Feld wird gespeichert, Unmögliches nicht', async () => {
   const w = welt(),
     a = await w.oeffne();
-  a.T.go({ view: 'daten' });
+  a.T.go({ view: 'einstellungen' });
   a.$('#v-kg').focus(); // hält das Formular auf dem alten Stand
   w.lege('config/main', { ...w.lies('config/main'), lthr: 168 });
   a.T.ACT.sync();
@@ -520,7 +520,7 @@ test('Zweiter Test am selben Tag: Rückgängig bringt den ersten zurück', async
   w.lege(p, erster);
   const cfg = w.lies('config/main'),
     a = await w.oeffne();
-  a.T.go({ view: 'daten' });
+  a.T.go({ view: 'einstellungen' });
   a.tippe('#t-best', '380');
   a.$('#f-test').melde('submit');
   await a.fertig();
@@ -534,7 +534,7 @@ test('Zweiter Test am selben Tag: Rückgängig bringt den ersten zurück', async
 });
 
 const testEintragen = async (a, tag, watt) => {
-  a.T.go({ view: 'daten' });
+  a.T.go({ view: 'einstellungen' });
   a.$('#t-date').value = tag;
   a.tippe('#t-best', watt);
   a.$('#f-test').melde('submit');
@@ -597,7 +597,7 @@ const sichern = async a => {
     assert.match(name, /^trainingszentrale-\d{4}-\d\d-\d\d\.json$/);
     text = t;
   };
-  a.T.go({ view: 'daten' });
+  a.T.go({ view: 'einstellungen' });
   a.klick('[data-a="export"]');
   await bis(() => text, 'Sicherung');
   await warte(100);
@@ -799,7 +799,7 @@ test('Ein Eintrag mit falschem Datum hält die Ansichten nicht auf', async () =>
     { view: 'kalender', mode: 'tag', date: HEUTE },
     { view: 'kalender', mode: 'monat' },
     { view: 'fortschritt' },
-    { view: 'daten' }
+    { view: 'einstellungen' }
   ]) {
     a.T.go(o);
     assert.doesNotMatch(a.text(), /lässt sich gerade nicht zeigen/, JSON.stringify(o));
@@ -876,4 +876,97 @@ test('Eintrag von Hand mit Anstrengung: Beim Laufen ersetzt sie die Schätzung n
   await a.fertig();
   const [, o] = Object.entries(w.inhalt()).find(([p]) => p.startsWith('act/ich-'));
   assert.deepEqual([o.sport, o.rpe, o.tss, o.est], ['run', 5, 25, 1]);
+});
+
+/* ---------- Einstellungen: Sportarten ausblenden ---------- */
+const schalter = (a, s, an) => {
+  const x = a.$('#sp-' + s);
+  x.checked = an;
+  x.melde('change');
+};
+test('Ausgeblendete Sportart verschwindet überall, die Daten und die Fitness bleiben', async () => {
+  const w = welt();
+  w.lege(`plan/${HEUTE}-swim`, { date: HEUTE, sport: 'swim', type: 'schwimm', title: 'Techniktraining', dur: 2400 });
+  w.lege('act/s1', { date: D.add(HEUTE, -1), start: '07:00', sport: 'swim', name: 'Bahnen', sec: 2400, km: 1.5, tss: 40 });
+  const a = await w.oeffne(),
+    fit = a.T.loadAt(HEUTE).c,
+    vorher = w.lies('config/main'),
+    ansichten = [
+      { view: 'start' },
+      { view: 'kalender', mode: 'tag', date: HEUTE },
+      { view: 'kalender', mode: 'woche', date: HEUTE },
+      { view: 'kalender', mode: 'monat', date: HEUTE },
+      { view: 'fortschritt', sport: 'swim' },
+      { view: 'analyse', sport: 'swim' }
+    ],
+    zeigt = () =>
+      ansichten.map(o => {
+        a.T.go(o);
+        return /Schwimm|Techniktraining|Bahnen/.test(a.text());
+      });
+  assert.deepEqual(
+    zeigt(),
+    ansichten.map(() => true)
+  );
+  a.T.go({ view: 'einstellungen' });
+  schalter(a, 'swim', false);
+  await a.fertig();
+  assert.deepEqual(w.lies('config/main'), { ...vorher, aus: ['swim'] });
+  assert.deepEqual(
+    zeigt(),
+    ansichten.map(() => false)
+  );
+  assert.equal(a.T.sport(), 'alle', 'die gewählte Sportart ist ausgeblendet');
+  assert.equal(a.T.loadAt(HEUTE).c, fit);
+  a.T.editDlg(null, HEUTE);
+  assert.doesNotMatch(a.$('#e-sport').innerHTML, /swim/);
+  a.T.logDlg({ d: HEUTE });
+  assert.doesNotMatch(a.$('#g-sport').innerHTML, /swim/);
+  assert.ok(w.lies('act/s1') && w.lies(`plan/${HEUTE}-swim`));
+
+  a.T.go({ view: 'einstellungen' });
+  assert.match(a.text('#sportarten'), /Schwimmen\s*1 Einheit, 1 geplant/);
+  schalter(a, 'swim', true);
+  await a.fertig();
+  assert.deepEqual(w.lies('config/main'), vorher);
+  assert.ok(zeigt().every(Boolean));
+});
+test('Rückgängig blendet wieder ein, eine Sportart bleibt immer', async () => {
+  const w = welt(),
+    a = await w.oeffne();
+  a.T.go({ view: 'einstellungen' });
+  schalter(a, 'run', false);
+  a.klick(a.$('#toast').querySelector('button'));
+  assert.equal(a.T.an('run'), true);
+  for (const s of ['swim', 'run', 'gym']) schalter(a, s, false);
+  assert.ok(a.$('#sp-ride').disabled);
+  w.lege('config/main', { ...w.lies('config/main'), aus: ['ride', 'gym', 'run', 'swim'] }); // von Hand geschrieben
+  const b = await w.oeffne();
+  assert.ok(['ride', 'gym', 'run', 'swim'].every(b.T.an));
+});
+test('Jede Sportart lässt sich ausblenden, ohne dass eine Ansicht ausfällt', async () => {
+  for (const aus of [['ride'], ['gym'], ['ride', 'run', 'swim'], ['gym', 'run', 'swim']]) {
+    const w = welt();
+    w.lege('config/main', { ...w.lies('config/main'), aus });
+    const a = await w.oeffne();
+    assert.equal(!!a.$('nav.tabs [data-v="kraft"]'), !aus.includes('gym'));
+    for (const o of [
+      { view: 'start' },
+      { view: 'kalender', mode: 'tag', date: HEUTE },
+      { view: 'kalender', mode: 'woche' },
+      { view: 'kalender', mode: 'monat' },
+      { view: 'kraft' },
+      ...['alle', ...['ride', 'gym', 'run', 'swim'].filter(s => !aus.includes(s))].flatMap(sport => [
+        { view: 'fortschritt', sport },
+        { view: 'analyse', sport }
+      ]),
+      { view: 'einstellungen' }
+    ]) {
+      a.T.go(o);
+      assert.doesNotMatch(a.text(), /lässt sich gerade nicht zeigen/, JSON.stringify([aus, o]));
+      if (o.view === 'kraft') assert.equal(a.T.ui.view, aus.includes('gym') ? 'start' : 'kraft');
+    }
+    a.T.editDlg(null, HEUTE);
+    a.T.logDlg({ d: HEUTE });
+  }
 });
