@@ -9,14 +9,15 @@
   const NAV = [
       ['start', 'home', 'Übersicht'],
       ['kalender', 'cal', 'Kalender'],
+      ['plan', 'plan', 'Plan'],
       ['kraft', 'gym', 'Kraft'],
       ['fortschritt', 'prog', 'Fortschritt'],
       ['analyse', 'ana', 'Analyse'],
       ['einstellungen', 'regler', 'Einstellungen']
     ],
-    // Am Handy ist unten Platz für fünf. „Einstellungen“ steht dort oben rechts
+    // Am Handy ist unten Platz für sechs. „Einstellungen“ steht dort oben rechts
     LEISTEN = { nav: () => true, tabs: k => k !== 'einstellungen', oben: k => k === 'einstellungen' },
-    BEREICH = { training: 'kraft', kraftplan: 'kraft' }; // Ansichten innerhalb eines Bereichs
+    BEREICH = { training: 'kraft', kraftplan: 'plan' }; // Ansichten innerhalb eines Bereichs
   T.ui = { view: 'start', mode: 'woche', date: D.today(), sport: 'alle', range: '6m' };
   const main = T.$('#main');
 
@@ -105,6 +106,7 @@
       }
       T.viewCal(main);
     },
+    plan: () => T.viewPlan(main),
     kraft: () => T.viewKraft(main),
     kraftplan: () => T.viewKraftplan(main),
     training: () => T.viewTraining(main),
@@ -272,6 +274,7 @@
     go: b =>
       go({
         view: b.dataset.v,
+        phase: null, // der Plan beginnt wieder bei der laufenden Phase
         mode: b.dataset.v === 'kalender' ? (T.ui.mode === 'tag' ? T.ui.back || 'woche' : T.ui.mode) : T.ui.mode,
         date: b.dataset.v === 'kalender' && T.ui.view === 'kalender' ? D.today() : T.ui.date
       }),

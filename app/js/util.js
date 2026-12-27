@@ -19,6 +19,7 @@
     other: '<path d="M3 19 9.5 7l4 7 2.5-3.5L21 19z"/>',
     home: '<path d="M3 18.5c2.5-1 3.5-6 6-6s2.5 3 5 3 3.5-8 7-9"/><circle cx="21" cy="6" r="1.6"/><path d="M3 21h18"/>',
     cal: '<path d="M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4"/>',
+    plan: '<path d="M5 4v17M5 5h9.500l-2 3 2 3H5M10 20h9.500M10 16h9.500"/>',
     prog: '<path d="M4 20V4M4 20h16M7.5 15.5l3.5-4 3 2.5 5-7"/>',
     ana: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5.5 5.5M8 10.5h5M10.5 8v5"/>',
     regler: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>',

@@ -196,27 +196,72 @@ test('Übersicht: Kennzahl führt zum Diagramm, die Woche zum Tag', async () => 
   }
 });
 
-test('Übersicht: Phase antippen zeigt ihr Ziel, noch einmal schließt es', async () => {
-  const w = welt(),
-    a = await w.oeffne(),
+/* ---------- Trainingsplan ---------- */
+test('Plan: Phasen, Wochen mit Einheiten, Termine, Kraftplan, Zonen und Regeln auf einer Seite', async () => {
+  const w = welt();
+  w.lege('coach/stand', { art: 'stand', date: HEUTE, titel: 'Ruhig anfangen', text: 'Erst locker.' });
+  const a = await w.oeffne(),
     B = a.T.blocks(),
     jetzt = B.findIndex(b => b.from <= HEUTE && HEUTE <= b.to),
-    karten = () => a.$$('.ph');
+    karten = () => a.$$('.ph'),
+    gewaehlt = () => karten().findIndex(k => k.getAttribute('aria-pressed') === 'true');
+  assert.equal(karten().length, 0, 'auf der Übersicht stehen sie nicht mehr');
+  a.klick('.band [data-v="plan"]');
+  assert.equal(a.T.ui.view, 'plan');
   assert.equal(karten().length, B.length);
-  assert.deepEqual(
-    karten().map(k => k.getAttribute('aria-current') === 'step'),
-    Array.from(B, (_, i) => i === jetzt)
-  );
-  assert.doesNotMatch(a.text('.hero'), /Woche \d+ von/);
-  a.klick(karten()[jetzt]);
+  assert.equal(gewaehlt(), jetzt);
+  assert.equal(karten()[jetzt].getAttribute('aria-current'), 'step');
   assert.ok(a.text('#phinfo').includes(B[jetzt].goal));
-  assert.equal(a.$$('.phb').length, 1);
-  a.klick(karten()[jetzt]);
-  assert.equal(a.text('#phinfo'), '');
-  assert.equal(a.$$('.phb').length, 0);
-  // Eine Woche ohne Datum hält die Übersicht nicht auf
-  w.lege('block/kaputt', { n: 99, name: 'Kaputt', from: '2028-01-03', to: '2028-01-09', weeks: [{ h: 5 }] });
-  assert.equal((await w.oeffne()).$$('.ph').length, B.length + 1);
+  assert.match(
+    a.text(),
+    /Ruhig anfangen.*Rennen und Termine.*Frühjahrsrennen.*Kraftplan.*Zweier-Split.*Unterkörper 1.*Zonen.*Grundlage.*Regeln.*Ampel vor/
+  );
+  // Offen ist nur die laufende Woche
+  const auf = a.$$('details.pwo').filter(x => x.open);
+  assert.equal(auf.length, 1);
+  assert.match(auf[0].textContent, /8\.3\. – 14\.3\.diese Woche.*Rad .* von .*2 von 7 Einheiten/);
+  assert.equal(auf[0].querySelectorAll('.ses').length, 7);
+  // Andere Phase ohne Einheiten: dort steht nur ihr Ziel
+  w.lege('block/spaet', { n: 98, name: 'Später', from: '2027-08-02', to: '2027-08-15', weeks: [{ from: '2027-08-02', h: 9, t: 'Berge' }] });
+  // Eine Woche ohne Datum und ein Tippfehler im Jahr halten die Seite nicht auf
+  w.lege('block/kaputt', { n: 99, name: 'Kaputt', from: '2028-01-03', to: '9999-01-09', weeks: [{ h: 5 }] });
+  const b = await w.oeffne();
+  b.T.go({ view: 'plan' });
+  b.klick('[data-a="phase"][data-id="spaet"]');
+  assert.match(b.text('.wochen'), /2\.8\. – 8\.8\.\s?Berge\s?etwa 9 h Rad\s?noch offen/);
+  assert.equal(b.$$('details.pwo').length, 0);
+  b.klick('[data-a="phase"][data-id="kaputt"]');
+  assert.match(b.text('#phinfo'), /^Kaputt/);
+  b.klick('nav.tabs [data-v="plan"]');
+  assert.match(b.text('#phinfo'), new RegExp('^' + B[jetzt].name), 'die Leiste führt wieder zur laufenden Phase');
+});
+
+test('Plan am Sonntag nach der letzten Einheit: die nächste Woche ist offen', async () => {
+  const w = welt();
+  w.lege('plan/2027-03-14-ride', { ...w.lies('plan/2027-03-14-ride'), status: 'skipped' });
+  const a = await w.oeffne({ heute: '2027-03-14' });
+  a.T.go({ view: 'plan' });
+  const auf = a.$$('details.pwo').filter(x => x.open);
+  assert.equal(auf.length, 1);
+  assert.match(auf[0].textContent, /^15\.3\. – 21\.3\./);
+});
+
+test('Plan ohne Phasen und ohne geplante Einheiten', async () => {
+  const w = welt(),
+    a = await w.oeffne(),
+    leer = x => {
+      x.S.v++;
+      x.T.go({ view: 'plan' });
+    };
+  a.S.block = new Map();
+  leer(a);
+  assert.match(a.text(), /Nächste Wochen.*8\.3\. – 14\.3\./);
+  assert.equal(a.$$('.ph').length, 0);
+  a.S.plan = new Map();
+  a.S.gym = new Map();
+  a.S.event = new Map();
+  leer(a);
+  assert.match(a.text(), /Nichts geplant\..*Noch keiner angelegt/);
 });
 
 test('Tag und Einheit sind getrennt: der Tag zählt auf, die Einheit zeigt alles und führt zurück', async () => {
@@ -983,6 +1028,7 @@ test('Jede Sportart lässt sich ausblenden, ohne dass eine Ansicht ausfällt', a
       { view: 'kalender', mode: 'tag', date: HEUTE },
       { view: 'kalender', mode: 'woche' },
       { view: 'kalender', mode: 'monat' },
+      { view: 'plan' },
       { view: 'kraft' },
       ...['alle', ...['ride', 'gym', 'run', 'swim'].filter(s => !aus.includes(s))].flatMap(sport => [
         { view: 'fortschritt', sport },

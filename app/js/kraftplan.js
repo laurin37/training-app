@@ -1,4 +1,4 @@
-/* Kraft: nächstes Training, Trainingspläne anlegen und bearbeiten.
+/* Kraft: nächstes Training, Trainingspläne anlegen und bearbeiten. Die Liste der Pläne zeigt plan.js.
    Gerechnet wird in kraft.js, das laufende Training steht in training.js */
 (function () {
   'use strict';
@@ -91,32 +91,31 @@
     ${warnung.map(w => `<p class="cond">${ic('warn')}<span>${esc(w)}</span></p>`).join('')}
     <div class="row">${t.ex.length ? T.startKnopf(t) : ''}${t.ex.length && !T.laeuft() ? `<button type="button" class="btn q" data-a="gstart" data-p="${esc(t.plan)}" data-t="${esc(t.id)}" data-leicht="${leicht ? 0 : 1}">${leicht ? 'Normal starten' : 'Leicht starten'}</button>` : ''}${dran ? `<button type="button" class="btn q" data-a="gskip" data-p="${esc(t.plan)}" data-t="${esc(t.id)}">${ic('skip', 's')}Überspringen</button>` : ''}</div></details>`;
   };
-  const plaene = (l, aktiv) =>
-    `<div class="head"><h2>Trainingspläne</h2></div><ul class="plaene">${[aktiv, ...l.filter(p => p !== aktiv)]
+  // Liste für die Seite „Plan“, der aktive steht oben
+  T.gymPlaene = (l, aktiv) =>
+    `<ul class="plaene">${[...l.filter(p => p === aktiv), ...l.filter(p => p !== aktiv)]
       .map(
-        p => `<li><div><h3>${esc(p.name)}</h3><p class="muted sm">${p === aktiv ? '' : 'nicht aktiv · '}${viele(p.tage.length, 'Training', 'Trainings')}${p.tage.length ? ': ' + esc(p.tage.map(t => t.name).join(', ')) : ''}</p></div>
+        p => `<li><div><h3>${esc(p.name)}</h3><p class="muted sm">${p === aktiv ? '' : 'nicht aktiv · '}${viele(p.tage.length, 'Training', 'Trainings')}${p !== aktiv && p.tage.length ? ': ' + esc(p.tage.map(t => t.name).join(', ')) : ''}</p></div>
     ${p === aktiv ? `<span class="st ok">${ic('check')}aktiv</span>` : `<button type="button" class="btn q" data-a="gaktiv" data-p="${esc(p.id)}">Aktivieren</button>`}<button type="button" class="ib" data-a="gplan" data-p="${esc(p.id)}" aria-label="${esc(p.name)} bearbeiten">${ic('edit')}</button></li>`
       )
       .join(
         ''
       )}</ul><div class="row" style="margin-top:14px"><button type="button" class="btn q" data-a="gneu">${ic('plus', 's')}Neuer Plan</button></div>`;
   T.viewKraft = function (el) {
-    const l = T.gymPlans(),
-      p = T.gymAktiv(),
+    const p = T.gymAktiv(),
       heute = D.today(),
       n = p && K.naechstes(p, T.acts(), T.gymKal(), heute),
       ab = n ? p.tage.indexOf(n.tag) : 0, // das nächste steht oben, die anderen in der Reihenfolge, in der sie danach kommen
       frei = T.laeuft()
         ? ''
         : `<button type="button" class="btn q" data-a="gstart">${ic('plus', 's')}Freies Training ohne Plan starten</button>`;
-    el.innerHTML = `<section class="band"><div class="wrap"><div><h1>Krafttraining</h1>${p ? `<p class="muted" style="margin-top:6px">${esc(p.name)}</p>` : ''}</div>
-    <div class="two"><div class="list">${
+    el.innerHTML = `<section class="band"><div class="wrap"><div class="head" style="margin:0"><div><h1>Krafttraining</h1>${p ? `<p class="muted" style="margin-top:6px">${esc(p.name)}</p>` : ''}</div>${p ? `<button type="button" class="btn q" data-a="gplan" data-p="${esc(p.id)}">${ic('edit', 's')}Plan bearbeiten</button>` : ''}</div>
+    <div class="list schmal">${
       p
         ? [...p.tage.slice(ab), ...p.tage.slice(0, ab)].map((t, i) => karte(t, !i)).join('') ||
           `<div class="empty"><h2>Noch kein Training im Plan</h2><div class="row" style="margin-top:14px"><button type="button" class="btn pri" data-a="gplan" data-p="${esc(p.id)}">${ic('edit', 's')}Plan bearbeiten</button></div></div>`
         : `<div class="panel"><h2>Leg deinen Trainingsplan an</h2><p style="margin:8px 0 14px">Nimm deine letzten Trainings, eine Vorlage oder fang leer an. Du kannst auch Claude im Daten-Repository um einen Plan bitten.</p><button type="button" class="btn pri" data-a="gneu">${ic('plus', 's')}Plan anlegen</button></div>`
-    }<div class="row">${frei}</div></div>
-    <div class="list" style="gap:clamp(20px,2.6vw,36px)">${l.length ? `<div class="panel">${plaene(l, p)}</div>` : ''}</div></div></div></section>`;
+    }<div class="row">${frei}</div></div></div></section>`;
   };
 
   /* ---------- Plan bearbeiten ---------- */
@@ -134,10 +133,10 @@
   };
   T.viewKraftplan = function (el) {
     const p = T.gymPlans().find(x => x.id === T.ui.gp);
-    if (!p) return T.viewKraft(el);
+    if (!p) return T.viewPlan(el);
     const aktiv = p === T.gymAktiv(),
       an = `data-p="${esc(p.id)}"`;
-    el.innerHTML = `<section class="band"><div class="wrap"><div><button type="button" class="btn q" data-a="go" data-v="kraft">${ic('left', 's')}Krafttraining</button><div class="head" style="margin:18px 0 0"><div><h1 style="font-size:clamp(26px,3.6vw,38px)">${esc(p.name)}</h1><p class="muted" style="margin-top:4px">${p.info ? T.br(p.info) + '<br>' : ''}Alles wird sofort gespeichert.</p></div>${aktiv ? `<span class="st ok">${ic('check')}aktiver Plan</span>` : ''}</div>
+    el.innerHTML = `<section class="band"><div class="wrap"><div><button type="button" class="btn q" data-a="go" data-v="plan">${ic('left', 's')}Trainingsplan</button><div class="head" style="margin:18px 0 0"><div><h1 style="font-size:clamp(26px,3.6vw,38px)">${esc(p.name)}</h1><p class="muted" style="margin-top:4px">${p.info ? T.br(p.info) + '<br>' : ''}Alles wird sofort gespeichert.</p></div>${aktiv ? `<span class="st ok">${ic('check')}aktiver Plan</span>` : ''}</div>
     <div class="row" style="margin-top:14px">${aktiv ? '' : `<button type="button" class="btn pri" data-a="gaktiv" ${an}>${ic('check', 's')}Aktivieren</button>`}<button type="button" class="btn q" data-a="gname" ${an}>${ic('edit', 's')}Name</button><button type="button" class="btn q" data-a="gkopie" ${an}>${ic('copy', 's')}Kopieren</button><button type="button" class="btn dan" data-a="gweg" ${an}>${ic('trash', 's')}Löschen</button></div></div>
     <div class="spalten">${p.tage
       .map(
@@ -428,7 +427,7 @@
         T.put('gym', o.id, o).catch(() => {});
         T.go({}, true);
       });
-      T.go({ view: 'kraft' });
+      T.go({ view: 'plan' });
     },
     gtag: b => tagDlg(b.dataset.i == null ? null : training(b)),
     gtaghoch: b => {
