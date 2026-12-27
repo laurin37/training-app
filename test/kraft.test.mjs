@@ -72,13 +72,6 @@ test('Texte: Gewichte mit so vielen Nachkommastellen wie nötig, gleiche Sätze 
   assert.equal(K.saetze([[0, 12], [0, 10]]), '12, 10 Wdh.'); // prettier-ignore
   assert.equal(K.saetze([[0, 45]], 'Unterarmstütz'), '45 s');
   assert.deepEqual([90, 120, 150].map(K.pause), ['1:30', '2:00', '2:30']);
-  assert.deepEqual(['Oberkörper 1', 'Unterkörper 2, leicht', 'Unterkörper 2 (leicht)', 'Ganzkörper A', 'Drücken'].map(K.kurz), [
-    'OK 1',
-    'UK 2',
-    'UK 2',
-    'GK A',
-    'Drücke'
-  ]);
 });
 
 /* ---------- Trainingsplan lesen ---------- */
@@ -540,13 +533,6 @@ test('Plan aus dem Verlauf: Bereich, in dem die meisten Sätze liegen', () => {
   assert.deepEqual(w('Seitheben', '10×10 10×9 10×8', '10×10 10×9 10×8', '10×12 10×10 10×8'), [10, 12]);
   assert.deepEqual(w('Rudern', '50×11 50×11', '50×13 50×11'), [10, 12], 'eine mehr ist noch kein anderer Bereich');
   assert.deepEqual(w('Rudern', '50×8 50×8 50×8', '50×8 50×8 50×7', '50×14 50×8 50×7'), [6, 8], 'ein Ausreißer auch nicht');
-});
-test('Wie oft: nur volle Wochen, höchstens seit dem ersten Training', () => {
-  const l = ['2027-02-16', '2027-02-23', '2027-02-25', '2027-03-07', '2027-03-09'].map(d => einheit(d, 'A', { Rudern: '50×8' }));
-  assert.deepEqual(K.haeufig(l, HEUTE), { w: 3, n: 4 });
-  assert.deepEqual(K.haeufig(l, HEUTE, 2), { w: 2, n: 3 });
-  assert.deepEqual(K.haeufig(l.slice(-1), HEUTE), { w: 0, n: 0 }, 'erst diese Woche angefangen');
-  assert.deepEqual(K.haeufig([], HEUTE), { w: 0, n: 0 });
 });
 test('Vorlagen sind vollständig, Pausen liegen zwischen 2 und 3 Minuten', () => {
   for (const v of K.VORLAGEN)

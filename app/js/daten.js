@@ -1,4 +1,4 @@
-/* Einstellungen: Sportarten, Werte, Tests, Sicherung. Die Verbindungen kommen aus host.js */
+/* Einstellungen: Sportarten, Puls, Sicherung und das Fenster für FTP-Tests. Die Verbindungen kommen aus host.js */
 (function () {
   'use strict';
   const T = window.T,
@@ -9,8 +9,19 @@
     nf = T.nf;
   let laedt = false, // Sicherung wird gerade zusammengestellt
     sagt = ''; // Meldung dazu
-  const test = (c, t) =>
-    `<div class="panel"><h2>Neuer Test</h2><p class="muted" style="margin:4px 0 14px">FTP = beste Minute im Ramp-Test × ${nf(c.ramp.ftp, 3)}</p><form class="form" id="f-test"><div class="f2"><label class="fld">Datum<input type="date" id="t-date" value="${t}" required></label><label class="fld">Beste Minute (W)${T.zahlFeld('t-best', 100, 700, null, 'placeholder="370"')}</label><label class="fld">oder CP (W)${T.zahlFeld('t-cp', 100, 500)}</label><label class="fld">Wo<select id="t-ort"><option value="1">Indoor</option><option value="0">Outdoor</option></select></label></div><p class="b" id="t-out"></p><button class="btn">Übernehmen</button></form></div>`;
+  // Fenster für einen FTP-Test. a: die Testfahrt, aus der Tag, beste Minute und Ort schon feststehen
+  T.testDlg = function (a) {
+    const c = S.cfg,
+      aussen = !!a && !T.drin(a);
+    T.dlg(
+      'FTP-Test eintragen',
+      `<form class="form" id="f-test"><div class="f2"><label class="fld">Datum<input type="date" id="t-date" value="${esc(a ? a.date : D.today())}" required></label><label class="fld">Wo<select id="t-ort"><option value="1">Indoor</option><option value="0"${aussen ? ' selected' : ''}>Outdoor</option></select></label><label class="fld">Beste Minute (W)${T.zahlFeld('t-best', 100, 700, a && a.best ? a.best[60] : null, 'placeholder="370"')}</label><label class="fld">oder CP (W)${T.zahlFeld('t-cp', 100, 500)}</label></div><p class="muted sm">FTP = beste Minute im Ramp-Test × ${nf(c.ramp.ftp, 3)}</p><p class="b" id="t-out"></p><button class="btn pri">Übernehmen</button></form>`
+    );
+    T.testOut();
+  };
+  // Eine fertige Testfahrt, aus der noch keine FTP eingetragen ist
+  T.testOffen = (p, a) =>
+    !!a && a.sport === 'ride' && !!a.best && a.best[60] > 0 && !!p && p.type === 'test' && !T.tests().some(x => x.date === a.date);
   // Je Sportart eine Zeile mit Schalter. Ausgeblendet heißt nur: nicht mehr zu sehen, gelöscht wird nichts
   const sportarten = () => {
     const an = T.SPORT.filter(T.an),
@@ -39,15 +50,11 @@
   });
   T.viewEinst = function (el) {
     const c = S.cfg,
-      t = D.today(),
-      is = S.owner !== false,
-      rad = T.an('ride');
+      is = S.owner !== false;
     el.innerHTML = `<section class="band"><div class="wrap"><h1>Einstellungen</h1><div class="two"><div class="wrap">${sportarten()}
-  <div class="panel"><h2>Deine Werte</h2><form class="form" id="f-cfg" style="margin-top:14px"><div class="f2"><label class="fld">Gewicht (kg)${T.zahlFeld('v-kg', 40, 150, c.kg)}</label><label class="fld">HFmax${T.zahlFeld('v-hf', 120, 230, c.hfMax)}</label><label class="fld">Schwellenpuls${T.zahlFeld('v-lt', 100, 210, c.lthr)}</label></div><button class="btn">Speichern</button></form><p class="muted sm" style="margin-top:12px">Gilt nur hier, nicht in Intervals.icu.</p></div></div>
-  <div class="wrap">${rad ? test(c, t) : ''}</div></div></div></section>
-<section class="band" style="background:var(--soft)"><div class="wrap"><h2>Daten und Verbindungen</h2><div class="two"><div class="wrap">${T.host.html(is)}</div>
-  <div class="wrap">${T.host.claude()}
-  <div class="panel"><h2>Sicherung</h2><p style="margin:4px 0 14px">Alles in einer Datei. Einspielen ergänzt nur, was hier fehlt.</p><div class="row"><button type="button" class="btn" data-a="export"${laedt ? ' disabled' : ''}>${ic('dl', 's')}Alles herunterladen</button>${is ? '<button type="button" class="btn q" data-a="einspielen">Sicherung einspielen</button>' : ''}</div><p id="sich-out" class="b" style="margin-top:12px" role="status">${esc(sagt)}</p></div></div></div></div></section>`;
+  <div class="panel"><h2>Dein Puls</h2><form class="form" id="f-cfg" style="margin-top:14px"><div class="f2"><label class="fld">HFmax${T.zahlFeld('v-hf', 120, 230, c.hfMax)}</label><label class="fld">Schwellenpuls${T.zahlFeld('v-lt', 100, 210, c.lthr)}</label></div><button class="btn">Speichern</button></form><p class="muted sm" style="margin-top:12px">Gilt nur hier, nicht in Intervals.icu. Dein <button type="button" class="lnk" data-a="zuthema" data-s="alle" data-n="gewicht">Gewicht</button>${T.an('ride') ? ' und deine <button type="button" class="lnk" data-a="kurve" data-z="c-ftp">FTP-Tests</button>' : ''} trägst du unter „Fortschritt“ ein.</p></div></div>
+  <div class="wrap">${T.host.html(is)}
+  <div class="panel"><h2>Speicher und Sicherung</h2>${T.host.speicher()}<p style="margin:14px 0">Die Sicherung enthält alles in einer Datei. Einspielen ergänzt nur, was hier fehlt.</p><div class="row"><button type="button" class="btn" data-a="export"${laedt ? ' disabled' : ''}>${ic('dl', 's')}Alles herunterladen</button>${is ? '<button type="button" class="btn q" data-a="einspielen">Sicherung einspielen</button>' : ''}</div><p id="sich-out" class="b" style="margin-top:12px" role="status">${esc(sagt)}</p>${T.host.abmelden()}</div></div></div></div></section>`;
   };
   // FTP indoor und outdoor aus dem Test. Gemessen ist nur eine von beiden, die andere folgt über outFactor
   T.testOut = () => {
@@ -78,6 +85,7 @@
     const id = `${d}-${cp ? 'cp' : 'ramp'}`,
       alt = S.test.get(id), // an diesem Tag schon einmal eingetragen
       aussen = T.$('#t-ort').value === '0';
+    T.$('#dlg').close();
     await T.put(
       'test',
       id,
@@ -258,6 +266,7 @@
     e.preventDefault();
     einspielen(e.target);
   });
+  T.ACT.testneu = b => T.testDlg(b.dataset.id && T.alleActs().find(a => a.id === b.dataset.id));
   T.ACT.einspielen = () => {
     // Eigenes Feld außerhalb der Ansicht: Die darf sich neu zeichnen, während die Dateiauswahl offen ist
     const f = document.createElement('input');

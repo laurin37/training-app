@@ -39,10 +39,10 @@ Gewöhnliche Skripte in fester Reihenfolge (siehe `app/index.html`), jedes in ei
 | `app/js/gh.js` (`GH`) | Speicher über die GitHub-Schnittstelle: lesen, zusammenführen, Zwischenspeicher, ein Commit je Schub (10 s nach der letzten Änderung, spätestens nach 60 s, beim Verlassen der App sofort) |
 | `app/js/store.js` | Zustand `T.S`, `T.put`, `T.del`, abgeleitete Listen (`T.acts()`, `T.plans()`, `T.env()`), ohne ausgeblendete Sportarten (`T.an`). Alles steht in `T.alleActs()` und `T.allePlans()` |
 | `app/js/host.js` | Alles, was mit GitHub zu tun hat: Anmeldung, Automatik, Stand der Übertragung |
-| `plan.js` | Seite „Plan“: Phasen, Wochen mit Einheiten, Kraftplan, Rennen und Termine, Zonen, Regeln, Hinweis von Claude. Alles Geplante gehört hierher |
-| `season.js`, `views.js`, `day.js`, `puls.js`, `eintragen.js`, `daten.js` | die Ansichten, `daten.js` sind die Einstellungen |
-| `progress.js` | Seite „Fortschritt“: Aufbau je Sportart (`SEITE`), Zeitraum, Verläufe |
-| `analyse.js`, `analysesport.js` | Bausteine dafür (`T.ANA`): Kacheln, Puls, Einheiten, Zusammenhänge. Kraft, Laufen und Schwimmen in `analysesport.js` |
+| `plan.js` | Seite „Plan“: Phasen, Wochen mit Einheiten, Kraftplan, Rennen und Termine (Fenster `T.terminDlg`), Zonen, Planen mit Claude und Regeln, Hinweis von Claude. Alles Geplante gehört hierher |
+| `season.js`, `views.js`, `day.js`, `puls.js`, `eintragen.js`, `daten.js` | die Ansichten, `daten.js` sind die Einstellungen und das Fenster für FTP-Tests (`T.testDlg`) |
+| `progress.js` | Seite „Fortschritt“: Aufbau je Sportart (`SEITE`), Zeitraum, Verläufe. `T.zuThema` führt von anderen Seiten direkt in ein Thema |
+| `analyse.js` | Bausteine dafür (`T.ANA`): Kacheln, geplant und gemacht, Puls, Einheiten, Zusammenhänge, Rückblick je Phase, Notizen |
 | `kraftplan.js`, `kraftverlauf.js` | Bereich „Kraft“, Plan-Editor (erreichbar über „Plan“), Rückblick unter „Fortschritt“ |
 | `training.js` | laufendes Krafttraining: Sätze abhaken, Pausentimer, wacher Bildschirm, Abschluss |
 | `app/js/app.js` | Navigation, Klicks (`data-a="…"` ruft `T.ACT[…]`), Zeichnen |
@@ -75,13 +75,13 @@ Die Felder der Daten beschreibt `vorlage/CLAUDE.md`. Ändert sich dort etwas, be
 
 **Übung ohne Muskelgruppe:** Zeile in `REGELN` (`app/js/kraft.js`) mit Muster, Hauptmuskeln, Hilfsmuskeln und Schwere. Die erste passende gilt, Namen kommen deutsch und englisch vor. Von der Schwere hängt die Pause ab, die die App vorschlägt.
 
-**Belastung:** immer über `T.tssVon`, nie `a.tss` direkt summieren. Kraft hat keine TSS, dort zählt Dauer mal Anstrengung (`rpe`) zum Quadrat. `T.loadAt(d)` gilt für alle Sportarten, `T.loadAt(d, 'ride')` nur fürs Rad (Saisonprofil, Blockrückblick, Fortschritt Rad).
+**Belastung:** immer über `T.tssVon`, nie `a.tss` direkt summieren. Kraft hat keine TSS, dort zählt Dauer mal Anstrengung (`rpe`) zum Quadrat. `T.loadAt(d)` gilt für alle Sportarten, `T.loadAt(d, 'ride')` nur fürs Rad (Saisonbild auf der Übersicht, Rückblick je Phase, FTP-Prognose). Die Form immer über `T.formPct` und `T.formZahl`: In den ersten sechs Wochen ist sie leer, weil die Fitness erst anläuft.
 
 **Ampel und Laufziel:** `T.ampel` und `T.laufZiel` in `app/js/model.js`, ohne Oberfläche und mit Tests in `test/metrics.test.mjs`.
 
 **FTP-Prognose:** Ein neuer Einfluss gehört in `F.last` und `F.anpassen` (`app/js/ftp.js`), aber erst, wenn `rueck()` damit frühere Tests besser trifft. Bei wenigen Tests bestimmen die Annahmen in `F.A` das Ergebnis, deshalb steht immer die Spanne dabei.
 
-**Neues Diagramm unter „Fortschritt“:** In `SEITE` (`app/js/progress.js`) zu einem Thema (`themen`), nicht nach oben (`haupt`): Dort stehen je Sportart höchstens fünf Bilder. Vorher prüfen, ob ein vorhandenes dasselbe sagt. Welche vier Werte als Kachel erscheinen, legt `ZUERST` in `analyse.js` fest, die übrigen stehen in der Tabelle darunter.
+**Neues Diagramm unter „Fortschritt“:** In `SEITE` (`app/js/progress.js`) zu einem Thema (`themen`), nicht nach oben (`haupt`): Dort stehen je Sportart höchstens fünf Bilder. Vorher prüfen, ob ein vorhandenes dasselbe sagt. Ein Thema ist `[Kürzel, Name, Befund, Inhalt]`: Der Befund steht schon zugeklappt da, und ohne Daten gibt es das Thema nicht. Welche vier Werte als Kachel erscheinen, legt `ZUERST` in `analyse.js` fest, die übrigen stehen in der Tabelle darunter.
 
 **Neue Ansicht oder neuer Knopf:** `data-a="name"` ins HTML, Funktion nach `T.ACT.name`.
 
@@ -104,7 +104,10 @@ Die Felder der Daten beschreibt `vorlage/CLAUDE.md`. Ändert sich dort etwas, be
 - Schrift ab 13 px, Bedienelemente ab 44 px Höhe, kein seitliches Scrollen ab 360 px Breite.
 - Farben nur über die Variablen in `app.css`, sie gelten für hell und dunkel. Jede Sportart hat ihre feste Farbe. Nie Farbe allein: immer Symbol oder Text dazu.
 - **Erst alle Sportarten, dann jede für sich.** „Fortschritt“ beginnt mit „Alle“ und zeigt dort, was für jede Sportart wichtig ist. Tieferes steht bei der Sportart. Der Bereich „Kraft“ ist nur zum Trainieren da, ohne Auswertung. Geplant wird unter „Plan“.
+- **Jede Angabe hat genau einen Platz.** Vor etwas Neuem prüfen, wo es schon steht, und dorthin führen statt es zu wiederholen. Eingetragen wird, wo die Werte stehen: FTP-Tests und Gewicht unter „Fortschritt“, Rennen und Termine unter „Plan“. In den Einstellungen steht nur, was man selten braucht.
+- **Die Übersicht zeigt, was heute zählt:** Countdown, vier Werte, heute, die Tage davor und danach, ein Saisonbild. Mehr nicht.
 - **Wenig auf einmal:** Auf „Fortschritt“ steht oben, was sich verändert hat, darunter wenige Bilder. Alles Weitere liegt in Themen zum Aufklappen und wird erst dann gerechnet. Ein Zeitraum gilt für alles.
 - **Bild vor Text.** Der Befund steht in der Überschrift, darunter höchstens eine Zeile mit der Zahl der Messungen, dann das Diagramm. Erklärung und Tabelle kommen zugeklappt unter „Details“ (`T.fig` mit `info` und `tab`).
+- Was man nicht jeden Tag braucht, liegt zugeklappt in `<details>`: Schmerzen im Tages-Check, weitere Werte einer Einheit, Zonen, Regeln. In Formularen ist ein Teil offen, sobald dort etwas eingetragen ist.
 - Diagramme haben eine Achse je Bild, einen Hinweis beim Antippen und eine Tabelle unter „Details“.
 - Text aus Daten immer durch `T.esc`.

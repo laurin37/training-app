@@ -1,10 +1,9 @@
-/* Trainingsplan: Phasen, Wochen mit ihren Einheiten, Kraftplan, Rennen, Zonen und Regeln.
+/* Trainingsplan: Phasen, Wochen mit ihren Einheiten, Rennen und Termine, Kraftplan, Zonen, Planen mit Claude.
    Hier steht alles, was geplant ist. Was gemacht wurde, zeigen Kalender und „Fortschritt“ */
 (function () {
   'use strict';
   const T = window.T,
     D = T.D,
-    K = T.K,
     S = T.S,
     esc = T.esc,
     ic = T.ic,
@@ -19,7 +18,7 @@
   // Je Phase eine Karte mit den geplanten Radstunden jeder Woche. Antippen zeigt ihre Wochen darunter
   const phasen = function (B, wahl, t) {
     const max = Math.max(1, ...B.flatMap(b => wo(b).map(std)));
-    return `<div id="phasen"><h2>Trainingsphasen</h2><ol>${B.map(b => {
+    return `<div id="phasen"><ol aria-label="Trainingsphasen">${B.map(b => {
       const r = rennen(b.from, b.to).filter(e => /[AB]/.test(e.prio)),
         jetzt = b.from <= t && t <= b.to;
       return `<li style="flex-grow:${Math.max(2, wo(b).length)}"><button type="button" class="ph${b.to < t ? ' war' : jetzt ? ' jetzt' : ''}" data-a="phase" data-id="${esc(b.id)}" aria-pressed="${b === wahl}"${jetzt ? ' aria-current="step"' : ''}><b>${esc(b.k || b.name)}</b><small>ab ${esc(D.short(b.from))}</small><span class="wo" aria-hidden="true">${wo(
@@ -51,18 +50,16 @@
       w = T.weekStat(m),
       laeuft = m <= t,
       zeilen = Array.from({ length: 7 }, (_, i) => D.add(m, i)).flatMap(d => T.dayOf(d).rows),
-      sport = T.SPORT.filter(s => T.an(s) && (w.soll[s] || (laeuft && w.ist[s]))).map(
-        s => `${T.SP[s]} ${laeuft ? hh(w.ist[s] || 0) + (w.soll[s] ? ` von ${hh(w.soll[s])}` : '') : hh(w.soll[s])}`
-      ),
+      [soll, ist] = [w.soll, w.ist].map(o => T.sum(Object.values(o), v => v)),
       ses = zeilen.filter(r => r.p.type !== 'ruhe').length, // auch Ausgefallenes, wie bei den Stunden
       n = nf(ses) + (ses === 1 ? ' Einheit' : ' Einheiten'),
       titel = [z && z.t, ...rennen(m, bis).map(e => e.name)].filter(Boolean).join(' · '),
-      kopf = `<span class="wt"><b>${esc(D.short(m))} – ${esc(D.short(bis))}${m <= t && t <= bis ? '<span class="dran">diese Woche</span>' : ''}</b>${titel ? `<span>${esc(titel)}</span>` : ''}<small>${
-        sport.length ? sport.join(' · ') : std(z) && T.an('ride') ? `etwa ${nf(std(z), std(z) % 1 ? 1 : 0)} h Rad` : ''
-      }</small></span><span class="wn">${ses ? (laeuft ? `${nf(w.d)} von ${n}` : n) : laeuft ? '' : 'noch offen'}</span>`;
+      dauer = laeuft && (ist || soll) ? hh(ist) + (soll ? ` von ${hh(soll)}` : '') : soll ? hh(soll) : '',
+      etwa = std(z) && T.an('ride') ? `etwa ${nf(std(z), std(z) % 1 ? 1 : 0)} h Rad` : '',
+      kopf = `<span class="wt"><b>${esc(D.short(m))} – ${esc(D.short(bis))}${m <= t && t <= bis ? '<span class="dran">diese Woche</span>' : ''}</b>${titel ? `<span>${esc(titel)}</span>` : ''}</span><span class="wn"><b>${dauer || etwa}</b><span>${ses ? (laeuft ? `${nf(w.d)} von ${n}` : n) : laeuft ? '' : 'noch offen'}</span></span>`;
     return zeilen.length
       ? `<details class="pwo"${auf ? ' open' : ''}><summary>${kopf}</summary><div class="list">${zeilen
-          .map(r => T.ses(r, { wann: D.day(r.p.date) }))
+          .map(r => T.ses(r, { wann: D.day(r.p.date), kurz: 1 }))
           .join('')}</div></details>`
       : `<div class="pwo ohne">${kopf}</div>`;
   };
@@ -73,32 +70,121 @@
     return l;
   };
 
-  /* ---------- Was sonst zum Plan gehört ---------- */
-  const kraft = function () {
-    const l = T.gymPlans(),
-      a = T.gymAktiv();
-    if (!l.length)
-      return `<div class="panel"><h2>Kraftplan</h2><p style="margin:8px 0 14px">Noch keiner angelegt.</p><button type="button" class="btn" data-a="gneu">${ic('plus', 's')}Plan anlegen</button></div>`;
-    return `<div class="panel"><h2 style="margin-bottom:12px">Kraftplan</h2>${T.gymPlaene(l, a)}${
-      a && a.tage.length
-        ? `<div style="margin-top:14px">${a.tage
-            .map(
-              t =>
-                `<details class="ktag"><summary><span>${esc(t.name)}<small>${T.umfang(t)}</small></span></summary><ul class="ueb">${t.ex
-                  .map(
-                    e => `<li><b>${esc(e.n)}</b><span class="num">${K.ziel(e)}</span>${e.info ? `<small>${esc(e.info)}</small>` : ''}</li>`
-                  )
-                  .join('')}</ul></details>`
-            )
-            .join('')}</div>`
-        : ''
-    }</div>`;
-  };
+  /* ---------- Rennen und Termine ---------- */
   const termin = (e, t) => {
     const n = D.diff(t, e.date),
-      mehr = [e.dist, e.goal && 'Ziel: ' + e.goal, !e.goal || e.kind ? e.info : ''].filter(Boolean).map(esc).join('<br>'),
-      zeile = `<span><b>${esc(e.name)}</b><small>${[`${e.tent ? 'voraussichtlich ' : ''}${D.mid(e.date)}`, /[ABC]/.test(e.prio) ? e.prio + '-Rennen' : ''].filter(Boolean).map(esc).join(' · ')}</small></span><span class="in num">${n > 0 ? `<b>${n}</b> ${n === 1 ? 'Tag' : 'Tage'}` : '<b>jetzt</b>'}</span>`;
-    return `<li>${mehr ? `<details><summary>${zeile}</summary><p>${mehr}</p></details>` : `<div class="ohne">${zeile}</div>`}</li>`;
+      vorbei = e.done || (e.to || e.date) < t,
+      mehr = [e.dist, e.goal && 'Ziel: ' + e.goal, e.res && 'Ergebnis: ' + e.res, e.info].filter(Boolean).map(T.br).join('<br>');
+    return `<li><details><summary><span><b>${esc(e.name)}</b><small>${[
+      `${e.tent ? 'voraussichtlich ' : ''}${D.mid(e.date)}${e.to > e.date ? ' bis ' + D.mid(e.to) : ''}`,
+      /[ABC]/.test(e.prio) ? e.prio + '-Rennen' : ''
+    ]
+      .filter(Boolean)
+      .map(esc)
+      .join(
+        ' · '
+      )}</small></span><span class="in num">${vorbei ? esc(e.res || '') : n > 0 ? `<b>${n}</b> ${n === 1 ? 'Tag' : 'Tage'}` : '<b>jetzt</b>'}</span></summary>${mehr ? `<p>${mehr}</p>` : ''}${S.owner !== false ? `<button type="button" class="btn q" data-a="termin" data-id="${esc(e.id)}">${ic('edit', 's')}Ändern</button>` : ''}</details></li>`;
+  };
+  const termine = function (t) {
+    const alle = T.events(),
+      war = alle.filter(e => e.done || (e.to || e.date) < t).reverse(),
+      l = alle.filter(e => !war.includes(e));
+    return `<div class="panel"><div class="head eng"><h2>Rennen und Termine</h2>${S.owner !== false ? `<button type="button" class="btn q" data-a="termin">${ic('plus', 's')}Neu</button>` : ''}</div>${
+      l.length ? `<ul class="evl">${l.map(e => termin(e, t)).join('')}</ul>` : '<p class="muted">Noch nichts eingetragen.</p>'
+    }${war.length ? `<details class="besch"><summary>Vergangene</summary><ul class="evl">${war.map(e => termin(e, t)).join('')}</ul></details>` : ''}</div>`;
+  };
+  // Felder im Fenster. Gespeichert wird nur, was sich darin geändert hat
+  const FELD = {
+      name: 'ev-name',
+      art: 'ev-art',
+      date: 'ev-date',
+      to: 'ev-to',
+      dist: 'ev-dist',
+      goal: 'ev-goal',
+      res: 'ev-res',
+      info: 'ev-info'
+    },
+    ART = { A: 'A-Rennen, dein Saisonziel', B: 'B-Rennen, wichtig', C: 'C-Rennen, zum Testen', termin: 'Termin' },
+    artVon = e => (e.kind ? 'termin' : ART[e.prio] ? e.prio : ''),
+    felder = () => ({
+      ...Object.fromEntries(
+        Object.entries(FELD)
+          .map(([k, id]) => [k, T.$('#' + id)])
+          .filter(x => x[1])
+          .map(([k, e]) => [k, e.value.trim()])
+      ),
+      tent: T.$('#ev-tent').checked
+    });
+  let auf = null; // der Eintrag im Fenster und seine Felder beim Öffnen
+  T.terminDlg = function (id) {
+    const e = (id && S.event.get(id)) || {},
+      art = id ? artVon(e) : 'A',
+      feld = (k, name, mehr = '') =>
+        `<label class="fld">${name}<input id="${FELD[k]}" value="${esc(e[k] || '')}" maxlength="160" autocomplete="off" ${mehr}></label>`;
+    T.dlg(
+      id ? 'Eintrag ändern' : 'Rennen oder Termin',
+      `<form class="form" id="f-termin" data-id="${esc(id || '')}">${feld('name', 'Name', 'required')}
+  <label class="fld">Art<select id="ev-art">${[...Object.entries(ART), ...(art ? [] : [['', 'Rennen']])].map(([k, n]) => `<option value="${k}"${k === art ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+  <div class="f2"><label class="fld">Tag<input type="date" id="ev-date" value="${esc(e.date || '')}" required></label><label class="fld">Letzter Tag, wenn es länger geht<input type="date" id="ev-to" value="${esc(e.to || '')}"></label></div>
+  <label class="sw"><input type="checkbox" id="ev-tent"${e.tent ? ' checked' : ''}>Der Tag steht noch nicht fest</label>
+  <div class="f2">${feld('dist', 'Strecke oder Ort', 'placeholder="100 km, 1.000 hm"')}${feld('goal', 'Ziel', 'placeholder="unter 3:10 h"')}</div>
+  ${id && e.date <= D.today() ? feld('res', 'Ergebnis') : ''}<label class="fld">Notiz<textarea id="ev-info">${esc(e.info || '')}</textarea></label>
+  <div class="row" style="justify-content:space-between"><button class="btn pri">Speichern</button>${id ? `<button type="button" class="btn dan" data-a="terminweg" data-id="${esc(id)}">${ic('trash', 's')}Löschen</button>` : ''}</div></form>`
+    );
+    auf = { e, w: felder() };
+  };
+  const zurueck = (id, alt) => () => {
+    (alt ? T.put('event', id, alt) : T.del('event', id)).catch(() => {});
+    T.refresh();
+  };
+  const speichern = function (f) {
+    const w = felder(),
+      kennung = f.dataset.id,
+      alt = (kennung && S.event.get(kennung)) || null, // wie er jetzt ist, vielleicht inzwischen von Claude geändert
+      neu = k => k in w && (!kennung || w[k] !== auf.w[k]),
+      falsch = w.to && w.to < w.date;
+    if (!w.name || !D.ok(w.date)) return;
+    T.feldFalsch(T.$('#ev-to'), falsch ? 'Der letzte Tag liegt vor dem ersten.' : '');
+    if (falsch) return T.$('#ev-to').focus();
+    const o = Object.assign({}, alt || auf.e);
+    for (const k of ['name', 'date', 'to', 'dist', 'goal', 'res', 'info'])
+      if (neu(k)) {
+        if (w[k]) o[k] = w[k];
+        else delete o[k];
+      }
+    if (neu('art')) {
+      delete o.kind;
+      delete o.prio;
+      if (w.art === 'termin') o.kind = 'termin';
+      else if (w.art) o.prio = w.art;
+    }
+    if (neu('tent')) {
+      if (w.tent) o.tent = 1;
+      else delete o.tent;
+    }
+    // „bis“ und „kurz“ sind andere Schreibweisen des alten Namens, „done“ galt für den alten Tag
+    if (neu('name')) for (const k of ['bis', 'kurz']) delete o[k];
+    if (neu('date')) delete o.done;
+    const id = kennung || T.kennung(w.name, S.event, 'termin');
+    T.$('#dlg').close();
+    T.put('event', id, o).catch(() => {});
+    T.toast(kennung ? 'Gespeichert' : 'Eingetragen', zurueck(id, alt));
+    T.refresh();
+  };
+  document.addEventListener('submit', e => {
+    if (e.target.id !== 'f-termin') return;
+    e.preventDefault();
+    speichern(e.target);
+  });
+
+  /* ---------- Was sonst zum Plan gehört ---------- */
+  const kraft = function () {
+    const l = T.gymPlans();
+    return `<div class="panel"><h2 style="margin-bottom:12px">Kraftplan</h2>${
+      l.length
+        ? T.gymPlaene(l, T.gymAktiv())
+        : `<p style="margin:-4px 0 14px">Noch keiner angelegt.</p><button type="button" class="btn" data-a="gneu">${ic('plus', 's')}Plan anlegen</button>`
+    }</div>`;
   };
   const zonen = function (c, t) {
     const fi = T.ftpAt(c, t, true),
@@ -128,7 +214,6 @@
       letzte = T.plans().reduce((m, p) => (p.date > m ? p.date : m), t),
       W = b ? montage(b.from, b.to) : letzte > t || T.plansBy().has(t) ? montage(t, letzte) : [],
       co = [...S.coach.values()].filter(x => x.art === 'stand').sort((x, y) => (x.date < y.date ? 1 : -1))[0],
-      termine = T.events().filter(e => !e.done && (e.to || e.date) >= t),
       alt = T.$('#phasen ol', el),
       links = alt && alt.scrollLeft;
     el.innerHTML = `<section class="hero"><div class="top"><div><h1>Trainingsplan</h1></div></div>${B.length ? phasen(B, b, t) : '<div id="phasen"></div>'}</section>
@@ -138,24 +223,28 @@
       : ''
   }<div>${b ? phase(b, t) : '<h2>Nächste Wochen</h2>'}<div class="wochen">${
     W.map(m => woche(m, b, t, m === D.mon(ab))).join('') ||
-    '<p class="muted">Nichts geplant. Leg im Kalender eine Einheit an oder bitte Claude um den nächsten Block.</p>'
+    '<p class="muted" style="margin-bottom:16px">Nichts geplant. Leg im Kalender eine Einheit an oder bitte Claude um den nächsten Block.</p>'
   }</div></div></div>
-  <div class="wrap">${termine.length ? `<div class="panel"><h2 style="margin-bottom:12px">Rennen und Termine</h2><ul class="evl">${termine.map(e => termin(e, t)).join('')}</ul></div>` : ''}${T.an('gym') ? kraft() : ''}${(c.zonen || []).length ? zonen(c, t) : ''}${
-    (c.regeln || []).length
-      ? `<details class="panel hinw"><summary><span>Regeln<small>Danach plant Claude</small></span></summary><ul class="regeln">${c.regeln.map(r => `<li>${esc(r)}</li>`).join('')}</ul></details>`
-      : ''
-  }</div></div></section>`;
+  <div class="wrap">${termine(t)}${T.an('gym') ? kraft() : ''}${(c.zonen || []).length ? zonen(c, t) : ''}<details class="panel hinw"><summary><span>Mit Claude planen<small>So geht es${(c.regeln || []).length ? ', und welche Regeln dabei gelten' : ''}</small></span></summary>${T.host.claude()}${
+    (c.regeln || []).length ? `<h3>Deine Regeln</h3><ul class="regeln">${c.regeln.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : ''
+  }</details></div></div></section>`;
     // Auf schmalen Bildschirmen lassen sich die Karten schieben. Die gewählte steht vorn, die davor schaut noch heraus
     const ol = T.$('#phasen ol', el),
       k = ol && T.$('[aria-pressed="true"]', ol);
     if (k) ol.scrollLeft = alt ? links : k.parentElement.offsetLeft - ol.offsetLeft - 44;
   };
   Object.assign(T.ACT, {
+    termin: b => T.terminDlg(b.dataset.id),
+    terminweg: b => {
+      const id = b.dataset.id,
+        alt = S.event.get(id);
+      T.$('#dlg').close();
+      if (!alt) return;
+      T.del('event', id).catch(() => {});
+      T.toast('Eintrag gelöscht', zurueck(id, alt));
+      T.refresh();
+    },
     phase: z => T.go({ phase: z.dataset.id }, true),
-    rueckblick: z => {
-      T.go({ view: 'fortschritt', sport: 'ride', auf: { ...T.ui.auf, 'ride-block': true }, blk: z.dataset.id });
-      const f = T.$('#th-ride-block');
-      if (f) f.scrollIntoView({ block: 'start' });
-    }
+    rueckblick: z => T.zuThema('ride', 'block', { blk: z.dataset.id })
   });
 })();

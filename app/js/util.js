@@ -242,7 +242,7 @@
     return o;
   };
 
-  /* Zeitreihe: series [{n, c, pts:[[iso, y, text?]], dash, dots, line, area}], refs [{y, t}], bands [{c, lo:[[iso,y]], hi}] */
+  /* Zeitreihe: series [{n, c, pts:[[iso, y, text?, Farbe?, Schrift am Punkt?]], dash, dots, line, area}], refs [{y, t}], bands [{c, lo:[[iso,y]], hi}] */
   T.timeChart = function (el, o) {
     T.draw(el, w => {
       const h = o.h || 220,
@@ -298,7 +298,7 @@
         if (q.dots)
           P.forEach((p, i) => {
             if (p[1] != null)
-              s += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${q.r || 4.5}" fill="${q.pts[i][3] || q.c}" class="ring"/>`;
+              s += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${q.r || 4.5}" fill="${q.pts[i][3] || q.c}" class="ring"/>${q.pts[i][4] ? `<text class="lb" x="${p[0].toFixed(1)}" y="${(p[1] - 11).toFixed(1)}" text-anchor="middle">${esc(q.pts[i][4])}</text>` : ''}`;
           });
         if (q.end && P.length) {
           const e = P[P.length - 1];
@@ -342,7 +342,7 @@
       const h = o.h || 220,
         L = o.left || 40,
         R = 8,
-        TT = o.val ? 22 : 14,
+        TT = 14,
         B = 26,
         n = o.rows.length,
         bw = (w - L - R) / Math.max(1, n),
@@ -379,7 +379,6 @@
           s += `<path d="M${x} ${t + H}V${t + rr}Q${x} ${t} ${x + rr} ${t}H${x + b - rr}Q${x + b} ${t} ${x + b} ${t + rr}V${t + H}Z" fill="${o.cols[k]}"/>`;
           y += v;
         });
-        if (o.val) s += `<text class="lb" x="${x + b / 2}" y="${Y(y) - 6}" text-anchor="middle">${esc(o.val(y))}</text>`;
         if (r.plan) s += `<path d="M${x - 3} ${Y(r.plan)}H${x + b + 3}" class="soll"/>`;
         if (i % st === (n - 1) % st) {
           const c = x + b / 2,
@@ -393,7 +392,7 @@
         const t = e.target.closest('.hit');
         if (!t) return T.untip();
         const r = o.rows[+t.dataset.i];
-        T.tip(e.clientX, el.getBoundingClientRect().top + 40, o.head ? o.head(r) : 'Woche ab ' + D.short(r.x), [
+        T.tip(e.clientX, el.getBoundingClientRect().top + 40, 'Woche ab ' + D.short(r.x), [
           ...r.v.map((v, k) => [o.cols[k], f(v), o.names[k]]).filter((q, k) => r.v[k] > 0),
           ...(r.plan ? [['', f(r.plan), 'geplant']] : []),
           ...(r.note ? [['', '', r.note]] : [])
@@ -491,10 +490,11 @@
     info || tab
       ? `<details class="tabv"><summary>Details</summary>${info ? `<p class="muted sm">${esc(info)}</p>` : ''}${tab || ''}</details>`
       : '';
-  // Diagramm mit Befund als Überschrift. kurz: höchstens eine Zeile, zum Beispiel die Zahl der Messungen.
+  // Diagramm mit Befund als Überschrift (leer, wenn er schon in der Zeile des Themas steht). kurz: höchstens eine Zeile, zum Beispiel
+  // die Zahl der Messungen.
   // Alles Weitere gehört in o.info. o: legend, body (statt oder nach dem Diagramm), tab, wide, plot: false ohne Diagramm
   T.fig = (id, titel, kurz, o = {}) =>
-    `<figure class="fig${o.wide ? ' wide' : ''}"><h3>${esc(titel)}</h3>${kurz ? `<p class="muted sm">${esc(kurz)}</p>` : ''}${o.legend || ''}${o.plot === false ? '' : `<div class="plot" id="${id}"></div>`}${o.body || ''}${T.mehr(o.info, o.tab)}</figure>`;
+    `<figure class="fig${o.wide ? ' wide' : ''}">${titel ? `<h3>${esc(titel)}</h3>` : ''}${kurz ? `<p class="muted sm">${esc(kurz)}</p>` : ''}${o.legend || ''}${o.plot === false ? '' : `<div class="plot" id="${id}"></div>`}${o.body || ''}${T.mehr(o.info, o.tab)}</figure>`;
 
   /* ---------- Belastungsprofil einer Einheit ---------- */
   const pcache = new Map();

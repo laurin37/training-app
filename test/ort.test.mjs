@@ -70,7 +70,6 @@ test('Kalender und Übersicht zeigen bei jeder Radeinheit den Ort', async () => 
   assert.ok(l.length > 3);
   for (const x of l) assert.match(x.textContent, x.dataset.d === SONNTAG ? /Outdoor/ : /Indoor/);
   for (const x of a.T.$$('.ses.gym')) assert.doesNotMatch(x.textContent, /Indoor|Outdoor/);
-  assert.match(a.text(), /Rad: \d:\d+ h? ?indoor, \d:\d+ h? ?outdoor/);
 });
 
 test('Indoor geplant, draußen gefahren: Soll-Watt mit der Outdoor-FTP', async () => {
@@ -86,7 +85,7 @@ test('Indoor geplant, draußen gefahren: Soll-Watt mit der Outdoor-FTP', async (
 test('Test draußen: Outdoor-FTP gemessen, Indoor-FTP umgerechnet', async () => {
   const w = welt(),
     a = await w.oeffne();
-  a.T.go({ view: 'einstellungen' });
+  a.T.testDlg();
   a.tippe('#t-best', '400');
   a.$('#t-ort').value = '0';
   a.$('#t-ort').melde('input');

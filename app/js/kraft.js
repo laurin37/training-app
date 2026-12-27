@@ -34,18 +34,6 @@
   K.pause = s => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
   // Zielbereich: „3 × 6–8“
   K.ziel = e => `${e.s} × ${e.w[0] === e.w[1] ? e.w[0] : e.w.join('–')}${K.zeit(e.n) ? ' s' : ''}`;
-  // Kurzform für den Kalender: „OK 1“
-  K.kurz = n =>
-    String(n)
-      .replace(/^(.+?)[,(].*$/, '$1')
-      .replace(/oberkörper/i, 'OK')
-      .replace(/unterkörper/i, 'UK')
-      .replace(/ganzkörper/i, 'GK')
-      .replace(/krafttraining/i, 'Kraft')
-      .trim()
-      .slice(0, 6)
-      .trim();
-
   /* ---------- Übungen ---------- */
   K.GRUPPEN = {
     brust: 'Brust',
@@ -788,13 +776,6 @@
       o.push(...rest.splice(rest.indexOf(y), 1));
     }
     return o;
-  };
-  // Wie oft: Trainings der letzten n vollen Wochen, höchstens seit dem ersten. w: so viele Wochen sind es
-  K.haeufig = (acts, heute, n = 12) => {
-    const l = acts.filter(a => a.sport === 'gym'),
-      bis = D.mon(heute),
-      w = l.length ? Math.min(n, Math.floor(D.diff(D.mon(l[0].date), bis) / 7)) : 0;
-    return { w, n: l.filter(a => a.date >= D.add(bis, -7 * w) && a.date < bis).length };
   };
   // Alle bekannten Übungen: erst die eigenen, die häufigste zuerst, dann die übrigen. Mit n nur die für denselben Muskel
   K.auswahl = (v, n) => {

@@ -105,19 +105,16 @@ test('Die Chance auf ein Ziel passt zur Spanne', () => {
 
 test('Übersicht und Fortschritt zeigen dieselbe Prognose, ohne Rad verschwindet sie', async () => {
   const w = welt(),
-    a = await w.oeffne(),
-    titel = id =>
-      a
-        .$('#' + id)
-        .closest('figure')
-        .querySelector('h3').textContent;
+    a = await w.oeffne();
+  a.klick('[data-a="saison"][data-s="ftp"]');
   assert.ok(a.$('#s-ftp svg'));
-  const t = titel('s-ftp');
+  const t = a.text('.saison h2');
   assert.match(t, /^FTP indoor bis zum Frühjahrsrennen: etwa \d+ bis \d+ W$/);
+  assert.ok(a.text('.hero').includes(t.match(/etwa .*/)[0]), 'dieselbe Spanne steht auch ganz oben');
   a.klick('[data-a="kurve"].btn');
-  assert.equal(titel('c-ftp'), t);
+  assert.equal(a.$('#c-ftp').closest('figure').querySelector('h3').textContent, t);
   assert.match(a.text(), /Vorher erwartet/);
   w.lege('config/main', { ...w.lies('config/main'), aus: ['ride'] });
   const b = await w.oeffne();
-  assert.equal(b.$('#s-ftp'), null);
+  assert.ok(b.$('#season svg') && !b.$('[data-a="saison"]'), 'es bleibt die Fitness aus den anderen Sportarten');
 });

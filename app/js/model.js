@@ -361,12 +361,19 @@
       }
       c += (l - c) * (1 - Math.exp(-1 / 42));
       f += (l - f) * (1 - Math.exp(-1 / 7));
-      out.push({ d, l, c, f, fut: d > today });
+      out.push({ d, l, c, f, fut: d > today, neu: out.length < 42 });
     }
     return out;
   };
-  T.formPct = x => (x && x.c > 5 ? ((x.c - x.f) / x.c) * 100 : 0);
-  T.formText = p => (p > 20 ? 'sehr frisch' : p > 5 ? 'frisch' : p > -10 ? 'neutral' : p > -30 ? 'im Aufbau' : 'hohe Ermüdung');
+  // Form in Prozent der Fitness. In den ersten 6 Wochen mit Daten baut sich die Fitness erst auf, so lange sagt die Form nichts: null
+  T.formPct = x => (!x || x.neu ? null : x.c > 5 ? ((x.c - x.f) / x.c) * 100 : 0);
+  T.formZahl = x => {
+    const p = T.formPct(x),
+      s = T.nf(p);
+    return p == null ? s : `${p > 0 && s !== '0' ? '+' : ''}${s}\u00a0%`;
+  };
+  T.formText = p =>
+    p == null ? 'noch zu früh' : p > 20 ? 'sehr frisch' : p > 5 ? 'frisch' : p > -10 ? 'neutral' : p > -30 ? 'im Aufbau' : 'hohe Ermüdung';
 
   T.weekOf = function (blocks, date) {
     for (const b of blocks)

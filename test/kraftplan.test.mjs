@@ -92,19 +92,10 @@ test('Überspringen: Das nächste ist dran, im Kalender steht es auch, Rückgän
   assert.deepEqual(w.inhalt(), vorher);
 });
 
-test('Monat: gemacht und geplant, blättern, ein Tag führt in den Kalender', async () => {
+test('Die Seite „Kraft“ ist nur zum Trainieren da: keine Diagramme, keine Auswertung', async () => {
   const a = await kraft(welt());
-  assert.equal(a.$('.kmo'), null, 'die Kraft-Seite ist nur zum Planen und Trainieren da');
-  a.T.go({ view: 'fortschritt', sport: 'gym', auf: { 'gym-kalender': true } });
-  const tage = art => texte(a, `.kt.${art}`);
-  assert.match(a.text('.kmo'), /^MoDiMi/);
-  assert.deepEqual(tage('ja'), ['1OK 2', '5UK 2', '8OK 1']);
-  assert.deepEqual(tage('soll'), ['12UK 1', '15OK 2', '19UK 2', '22OK 1']);
-  assert.match(a.text(), /3 Trainings in diesem Monat, 45 Sätze\. Im Schnitt 2,0 pro Woche in den letzten 11 Wochen\./);
-  a.klick('[data-a="gmonat"][data-n="-1"]');
-  assert.match(a.text(), /Februar 2027.*8 Trainings in diesem Monat, 110 Sätze/);
-  a.klick('.kt.ja');
-  assert.deepEqual([a.T.ui.view, a.T.ui.mode, a.T.ui.date], ['kalender', 'tag', '2027-02-01']);
+  assert.equal(a.$$('#main svg').filter(x => !x.classList.contains('ic')).length, 0);
+  assert.doesNotMatch(a.text(), /Bestwert|Sätze pro Woche/);
 });
 
 /* ---------- Plan bearbeiten ---------- */
@@ -446,25 +437,40 @@ test('Eintrag nachträglich ändern: Zuordnung zum Plan bleibt, die Reserve nur 
 });
 
 /* ---------- Rückblick ---------- */
-test('Rückblick: Übung wählen, antippen, Sätze je Muskel, Bestwerte', async () => {
-  const a = await kraft(welt());
-  a.T.go({ view: 'fortschritt' });
+test('Rückblick: Übung wählen, antippen, Sätze je Muskel, alle Übungen mit Bestwert', async () => {
+  const w = welt();
+  // Vor dem gewählten Zeitraum ging schon einmal mehr
+  w.lege('act/frueher', einheit('2026-11-02', 'Oberkörper 1', { Bankdrücken: '70×8' }));
+  const a = await kraft(w);
+  a.T.go({ view: 'fortschritt', range: '12w' });
   a.klick('[data-a="sport"][data-s="gym"]');
-  a.klick('[data-a="thema"][data-n="gym-uebungen"]');
-  assert.match(a.text(), /28 Sätze pro Woche im Schnitt/);
-  const titel = () => a.$('.fig.wide h3').textContent;
+  const bild = () => a.$('#c-ex').closest('figure'),
+    titel = () => bild().querySelector('h3').textContent;
   assert.match(titel(), /^Kreuzheben: zuletzt 95 kg × 6$/, 'zuerst eine schwere Übung');
   assert.ok(a.$('#c-ex svg'));
   const wahl = a.$('[data-a-change="ex"]');
   wahl.value = 'Klimmzüge mit Unterstützung';
   wahl.melde('change');
   assert.match(titel(), /^Klimmzüge mit Unterstützung/);
-  assert.match(a.text('.fig.wide'), /5 kg weniger Hilfe/);
+  assert.match(a.text('.fig.gym'), /Entwicklung: 5 kg weniger Hilfe/);
+  assert.match(a.text(), /Brust2,8.*Rumpf2,8.*Woche ab\s?Trainings\s?Oberkörper\s?Unterkörper\s?Rumpf/);
+
+  assert.match(a.text('#th-gym-uebungen h2'), /^Alle Übungen\s?\d+ von \d+ Übungen stärker, \d+ gehalten$/);
+  a.klick('[data-a="thema"][data-n="gym-uebungen"]');
+  const zeile = n => a.text(`.ueb [data-n="${n}"]`);
+  // Fünfmal gemacht, eins davon in der Entlastungswoche
+  assert.match(zeile('Klimmzüge'), /^Klimmzüge\s?gehalten\s?Bestwert 10 Wdh\. am 25\.1\. · 4 Trainings$/);
+  assert.match(zeile('Bankdrücken'), /^Bankdrücken\s?\+\d+\s%\s?Bestwert 70 kg × 8 am 2\. Nov 2026 · 4 Trainings$/);
+  assert.match(a.text(), /Bewusst leichte Trainings sind nicht dabei/);
+  // Die größten Fortschritte zuerst, zu wenig Daten zuletzt
+  const wert = a.$$('.ueb li').map(x => x.textContent.match(/\+(\d+)\s%|gehalten|zu wenig Daten/)),
+    zahlen = wert.filter(x => x && x[1]).map(x => +x[1]),
+    art = wert.filter(Boolean).map(x => (x[1] ? 0 : x[0] === 'gehalten' ? 1 : 2));
+  assert.deepEqual(
+    zahlen,
+    zahlen.toSorted((x, y) => y - x)
+  );
+  assert.deepEqual(art, art.toSorted());
   a.klick('.ueb [data-a="guebung"][data-n="Klimmzüge"]');
   assert.match(titel(), /^Klimmzüge: zuletzt 10 Wdh\.$/);
-  // Fünfmal gemacht, eins davon in der Entlastungswoche
-  assert.match(a.text('.ueb [data-n="Klimmzüge"]'), /4 Trainings$/);
-  assert.match(a.text(), /Bewusst leichte Trainings sind nicht dabei/);
-  assert.match(a.text(), /Brust2,8.*Rumpf2,8/);
-  assert.match(a.text(), /neue Bestwerte.*Bankdrücken\s?62,5 kg × 8/);
 });

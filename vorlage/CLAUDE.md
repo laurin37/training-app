@@ -92,7 +92,7 @@ Er ändert Pläne auch selbst in der App, deshalb vorher `git pull` und nur die 
 - `trace/`: Verlauf zum Diagramm, `h` = ungefilterter Puls alle 5 Sekunden, `v` = Tempo in cm/s, `alt` = Höhe in m
 - `arch/`: ältere Einheiten und Tages-Checks gebündelt in `items`; eine Datei in `act/` oder `day/` geht vor
 - `test/<datum>-<ramp|cp>.json`: Tests. `ftp` gilt immer indoor, `best` und `cp` sind gemessen, `in: 0` heißt draußen getestet (ohne Angabe indoor). Nach jedem Test auch `ftpHist` ergänzen, mit `in` und `out`
-- `event/`: Rennen und Termine (`bis` = Text nach „Noch … Tage bis“). Mit `bereich: "run"` und `lauf: [4, 3, 30]` zählt die App unter „Fortschritt“, Laufen mit: 4 Wochen lang 3 Läufe ab 30 min ohne Schmerzen, auch am Folgetag
+- `event/`: Rennen und Termine, er trägt sie auch selbst ein (Seite „Plan“). `name`, `date`, `to` = letzter Tag, `prio` A, B oder C, bei Terminen stattdessen `kind: "termin"`, `tent: 1` = Tag noch offen, `dist` Strecke oder Ort, `goal`, `res` = Ergebnis, `info`. Freiwillig `bis` = Text nach „Noch … Tage bis“ und `kurz` = kurzer Name fürs Handy, beide fallen weg, wenn er den Namen ändert. Mit `bereich: "run"` und `lauf: [4, 3, 30]` zählt die App unter „Fortschritt“, Laufen mit: 4 Wochen lang 3 Läufe ab 30 min ohne Schmerzen, auch am Folgetag
 - `insight/`: deine Notizen, stehen zugeklappt unter „Fortschritt“, Alle. Nur was die App nicht selbst rechnen kann. `art` gut / schwierig / offen, `titel`, `text`, `folge`, `sicher`, `beleg`, `pos`
 - `coach/<datum>-stand.json`: Hinweis oben auf der Seite „Plan“ (`art: "stand"`, `date`, `titel`, `text`), der neueste gewinnt
 - `meta/`: schreibt die Automatik. Nicht ändern

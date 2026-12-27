@@ -44,7 +44,7 @@ const L = E.loadAt(t),
 zeile(`# Stand ${D.long(t)}`);
 if (L)
   zeile(
-    `Fitness ${nf(L.c)}, Ermüdung ${nf(L.f)}, Form ${nf(T.formPct(L))} % (alle Sportarten, Kraft geschätzt).${R ? ` Nur Rad: Fitness ${nf(R.c)}, Ermüdung ${nf(R.f)}, Form ${nf(T.formPct(R))} %.` : ''} FTP ${T.ftpAt(o.cfg, t, true)} W indoor, ${T.ftpAt(o.cfg, t, false)} W outdoor.${wk ? ` ${wk.b.name}, Woche ${wk.i + 1} von ${wk.n}.` : ''}`
+    `Fitness ${nf(L.c)}, Ermüdung ${nf(L.f)}, Form ${T.formZahl(L)} (alle Sportarten, Kraft geschätzt).${R ? ` Nur Rad: Fitness ${nf(R.c)}, Ermüdung ${nf(R.f)}, Form ${T.formZahl(R)}.` : ''} FTP ${T.ftpAt(o.cfg, t, true)} W indoor, ${T.ftpAt(o.cfg, t, false)} W outdoor.${wk ? ` ${wk.b.name}, Woche ${wk.i + 1} von ${wk.n}.` : ''}`
   );
 if (T.aus(o.cfg).length)
   zeile(

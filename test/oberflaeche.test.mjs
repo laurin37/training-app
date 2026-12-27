@@ -73,7 +73,8 @@ test('Zahlen mit Komma oder Punkt, Unmögliches wird nicht gespeichert und erkl�
 
 /* ---------- Übersicht ---------- */
 const HEUTIG = `plan/${HEUTE}-ride`, // die Einheit, die in den Beispieldaten heute ansteht
-  GANZ = ['legs', 'sleep', 'gh', 'stomach', 'felt', 'krank', 'weh', 'wo', 'note'],
+  GANZ = ['legs', 'sleep', 'krank', 'weh', 'wo', 'felt', 'gh', 'stomach', 'note'],
+  OHNEPLAN = GANZ.filter(k => k !== 'felt'), // ohne Plan gibt es nichts zu vergleichen
   KURZ = ['legs', 'sleep'],
   gefragt = a => [...new Set(a.$$('.heute [data-k]').map(x => x.dataset.k))],
   ansicht = a => [a.T.ui.view, a.T.ui.mode, a.T.ui.date];
@@ -127,8 +128,8 @@ for (const [name, plan, mehr, text, felder] of [
   ['ausgefallene Einheit', { status: 'skipped' }, {}, /Fällt aus: Grundlage 1:15/, KURZ],
   ['nur eine Alltagsfahrt', null, { 'act/w1': { ...LAUF, sport: 'ride', cm: 1 } }, /Frei, nichts geplant\./, KURZ],
   ['Termin', null, { 'event/t1': { date: HEUTE, name: 'Radservice', kind: 'termin' } }, /Radservice/, KURZ],
-  ['Rennen', null, { 'event/r1': { date: HEUTE, name: 'Stadtrennen', prio: 'B' } }, /Stadtrennen/, GANZ],
-  ['ungeplante Einheit', null, { 'act/l1': LAUF }, /Lauf am Morgen\s?ungeplant · 30 min · 30 TSS · 5,5 km/, GANZ]
+  ['Rennen', null, { 'event/r1': { date: HEUTE, name: 'Stadtrennen', prio: 'B' } }, /Stadtrennen/, OHNEPLAN],
+  ['ungeplante Einheit', null, { 'act/l1': LAUF }, /Lauf am Morgen\s?ungeplant · 30 min · 30\sTSS · 5,5 km/, OHNEPLAN]
 ])
   test(`Übersicht, heute ${name}: ${felder === KURZ ? 'kurzer' : 'ganzer'} Tages-Check`, async () => {
     const w = welt();
@@ -141,59 +142,127 @@ for (const [name, plan, mehr, text, felder] of [
     assert.equal(a.$('.heute').classList.contains('klein'), felder === KURZ);
   });
 
-test('Übersicht: die letzten drei und die nächsten drei Einheiten', async () => {
+test('Tages-Check: Was erst nach der Einheit zu beantworten ist, klappt auf, sobald sie gemacht ist', async () => {
   const w = welt(),
-    // „Wann: Titel“ je Karte, i = 0 Zuletzt, 1 Als Nächstes
-    karten = (a, i) =>
-      a
-        .$$('.paar > div')
-        [i].querySelectorAll('.ses')
-        .map(x => `${x.querySelector('.w').textContent}: ${x.querySelector('.t').textContent}`),
+    offen = a => a.$$('.check details').map(x => [x.querySelector('summary').textContent, x.open]),
     a = await w.oeffne();
-  assert.deepEqual(karten(a, 0), ['Gestern: VO2max 5 × 4 min', 'Mo 8.3.: Oberkörper 1', 'So 7.3.: Grundlage 1:15']);
-  assert.deepEqual(karten(a, 1), ['Morgen: Sweet Spot 3 × 15 min', 'Fr 12.3.: Unterkörper 1', 'Sa 13.3.: Lange Fahrt 2:30']);
-  // Ungeplantes zählt mit. Alltagsfahrten, Verpasstes, Ruhetage und Ausgefallenes nicht
+  assert.deepEqual(offen(a), [
+    ['Krank oder Schmerzen?', false],
+    ['Nach der Einheit Gefühl, Verpflegung, Notiz', false]
+  ]);
+  w.lege('act/r1', { ...LAUF, sport: 'ride', type: 'VirtualRide', name: 'Grundlage', sec: 4500, in: 1 });
+  const b = await w.oeffne();
+  assert.deepEqual(
+    offen(b).map(x => x[1]),
+    [false, true]
+  );
+  // Schon Eingetragenes ist immer zu sehen
+  w.weg('act/r1');
+  w.lege('day/' + HEUTE, { date: HEUTE, krank: 1, note: 'Hals kratzt' });
+  const c = await w.oeffne();
+  assert.deepEqual(
+    offen(c).map(x => x[1]),
+    [true, true]
+  );
+});
+
+test('Übersicht: rund um heute, drei Tage davor und drei danach', async () => {
+  const w = welt(),
+    // „Tag: Titel, Titel“ je Karte
+    tage = a =>
+      a.$$('.rund .dayc').map(z => {
+        const namen = z.querySelectorAll('.t').map(x => x.textContent);
+        return `${z.querySelector('.dh').textContent}: ${namen.join(', ')}`;
+      }),
+    a = await w.oeffne();
+  assert.deepEqual(tage(a), [
+    'So 7.3.: Grundlage 1:15',
+    'Mo 8.3.: Oberkörper 1',
+    'Di 9.3.: VO2max 5 × 4 min',
+    'Mi 10.3.heute: Grundlage 1:15',
+    'Do 11.3.: Sweet Spot 3 × 15 min',
+    'Fr 12.3.: Unterkörper 1',
+    'Sa 13.3.: Lange Fahrt 2:30'
+  ]);
+  // Ungeplantes gehört dazu, Alltagsfahrten nicht. Verpasst und ausgefallen steht mit einem Wort dabei
   const gestern = { ...LAUF, date: '2027-03-09' };
   w.lege('act/l1', { ...gestern, start: '19:00', name: 'Lauf am Abend' });
   w.lege('act/w1', { ...gestern, start: '20:00', name: 'Zum Bahnhof', sport: 'ride', cm: 1 });
-  w.lege('plan/2027-03-09-swim', { date: '2027-03-09', sport: 'swim', type: 'schwimm', title: 'Verpasst', dur: 1800 });
-  w.lege('plan/2027-03-11-ride', { ...w.lies('plan/2027-03-11-ride'), type: 'ruhe' });
+  w.lege('plan/2027-03-09-swim', { date: '2027-03-09', sport: 'swim', type: 'schwimm', title: 'Technik', dur: 1800 });
   w.lege('plan/2027-03-12-gym', { ...w.lies('plan/2027-03-12-gym'), status: 'skipped' });
-  const b = await w.oeffne();
-  assert.deepEqual(karten(b, 0), ['Gestern: Lauf am Abend', 'Gestern: VO2max 5 × 4 min', 'Mo 8.3.: Oberkörper 1']);
-  assert.deepEqual(karten(b, 1), ['Sa 13.3.: Lange Fahrt 2:30', 'So 14.3.: Grundlage 1:15', 'Mo 15.3.: Oberkörper 2']);
-  b.klick('.paar .ses');
-  assert.deepEqual(ansicht(b), ['kalender', 'tag', '2027-03-09']);
+  const b = await w.oeffne(),
+    karte = i => b.$$('.rund .dayc')[i].textContent;
+  assert.match(karte(2), /VO2max.*Technik.*verpasst.*Lauf am Abend/);
+  assert.equal(b.$$('.rund .dayc')[2].querySelector('.st.ok').title, 'erledigt');
+  assert.doesNotMatch(karte(2), /Bahnhof/);
+  assert.match(karte(5), /Unterkörper 1.*fällt aus/);
+  b.klick(b.$$('.rund .ses').find(x => /Lauf am Abend/.test(x.textContent)));
+  assert.deepEqual([...ansicht(b), b.T.ui.einheit], ['kalender', 'tag', '2027-03-09', 'l1']);
+  b.T.go({ view: 'start' });
+  b.klick('.rund .dayc');
+  assert.deepEqual(ansicht(b), ['kalender', 'tag', '2027-03-07']);
+});
+
+test('Übersicht: Ist die nächste Einheit weiter weg, steht sie darunter', async () => {
+  const a = await welt().oeffne(),
+    ohne = f => {
+      a.S.plan = new Map([...a.S.plan].filter(([, p]) => !f(p)));
+      a.S.v++;
+      a.T.go({ view: 'start' });
+    };
+  ohne(p => p.date > HEUTE && p.date < '2027-03-18');
+  assert.match(a.text('.rund'), /Danach geht es am Do 18\.3\. weiter: Sweet Spot 3 × 15 min$/);
+  ohne(() => true);
+  assert.match(a.text('.rund'), /Danach ist nichts geplant\./);
 });
 
 test('Übersicht ganz am Anfang: ohne Einheiten und ohne Plan', async () => {
   const w = welt();
-  for (const p of Object.keys(w.inhalt())) if (/^(act|plan|trace|day)\//.test(p)) w.weg(p);
+  for (const p of Object.keys(w.inhalt())) if (/^(act|plan|trace|day|test|block)\//.test(p)) w.weg(p);
   const a = await w.oeffne();
-  assert.match(a.text('.paar'), /Zuletzt\s?Noch keine Einheit\..*Als Nächstes\s?Nichts geplant\./);
+  assert.match(a.text('.kzs'), /Fitness\s?–\s?Form\s?–\s?Woche\s?0:00 h\s?nichts geplant/);
+  assert.equal(a.$$('.rund .dayc').filter(z => /frei$/.test(z.textContent)).length, 7);
+  assert.match(a.text('.rund'), /Danach ist nichts geplant\./);
+  assert.equal(a.$('.saison'), null);
 });
 
-test('Übersicht: Kennzahl führt zum Diagramm, die Woche zum Tag', async () => {
+test('Übersicht in den ersten Wochen: Die Form wartet, bis sich die Fitness aufgebaut hat', async () => {
+  const w = welt();
+  for (const [p, x] of Object.entries(w.inhalt())) if (/^(act|plan|day)\//.test(p) && x.date < '2027-02-22') w.weg(p);
+  const a = await w.oeffne();
+  assert.match(a.text('.kzs'), /Fitness\s?\d+\s?Form\s?–\s?noch zu früh/, 'auch der Zuwachs braucht vier Wochen');
+  a.T.go({ view: 'fortschritt' });
+  assert.match(a.$('#c-fit').closest('figure').textContent, /^Fitness \d+Alle/);
+  assert.doesNotMatch(a.text(), /hohe Ermüdung/);
+});
+
+test('Übersicht: Jede Kennzahl führt zu ihrem Diagramm', async () => {
   const a = await welt().oeffne();
-  assert.equal(a.$$('.wbar button').length, 7);
-  assert.match(a.$('.wbar .heut').getAttribute('aria-label'), /^Mi 10\.3\.: .*geplant$/);
-  // Heute in der Mitte, drei Tage davor und danach
-  assert.deepEqual(
-    a.$$('.wbar button').map(b => b.dataset.d),
-    ['07', '08', '09', '10', '11', '12', '13'].map(d => '2027-03-' + d)
-  );
   assert.equal(a.$$('.kz svg').length, 4);
-  for (const [z, sport] of [
-    ['c-fit', 'alle'],
-    ['c-form', 'alle'],
-    ['c-ftp', 'ride'],
-    ['c-vol', 'ride']
+  for (const [name, id, sport] of [
+    ['FTP indoor', 'c-ftp', 'ride'],
+    ['Fitness', 'c-fit', 'alle'],
+    ['Form', 'c-fit', 'alle'],
+    ['Woche', 'c-std', 'alle']
   ]) {
     a.T.go({ view: 'start' });
-    a.klick(`.kz[data-z="${z}"]`);
+    a.klick(a.$$('.kz').find(k => k.textContent.startsWith(name)));
     assert.deepEqual([a.T.ui.view, a.T.ui.sport], ['fortschritt', sport]);
-    assert.ok(a.$('#' + z), z);
+    assert.ok(a.$(`#${id} svg`), name);
   }
+});
+
+test('Übersicht: ein Bild für die Saison, umschaltbar zwischen Fitness und FTP', async () => {
+  const a = await welt().oeffne();
+  assert.match(a.text('.saison h2'), /^Rad-Fitness \d+, \+\d+ in 4 Wochen$/);
+  assert.ok(a.$('#season svg') && !a.$('#s-ftp'));
+  a.klick('[data-a="saison"][data-s="ftp"]');
+  assert.match(a.text('.saison h2'), /^FTP indoor bis zum Frühjahrsrennen/);
+  assert.ok(a.$('#s-ftp svg') && !a.$('#season'));
+  a.S.test = new Map();
+  a.S.v++;
+  a.T.go({ view: 'start' });
+  assert.ok(a.$('#season svg') && !a.$('[data-a="saison"]'), 'ohne Test gibt es nichts umzuschalten');
 });
 
 /* ---------- Trainingsplan ---------- */
@@ -206,7 +275,7 @@ test('Plan: Phasen, Wochen mit Einheiten, Termine, Kraftplan, Zonen und Regeln a
     karten = () => a.$$('.ph'),
     gewaehlt = () => karten().findIndex(k => k.getAttribute('aria-pressed') === 'true');
   assert.equal(karten().length, 0, 'auf der Übersicht stehen sie nicht mehr');
-  a.klick('.band [data-v="plan"]');
+  a.klick('nav.tabs [data-v="plan"]');
   assert.equal(a.T.ui.view, 'plan');
   assert.equal(karten().length, B.length);
   assert.equal(gewaehlt(), jetzt);
@@ -219,7 +288,7 @@ test('Plan: Phasen, Wochen mit Einheiten, Termine, Kraftplan, Zonen und Regeln a
   // Offen ist nur die laufende Woche
   const auf = a.$$('details.pwo').filter(x => x.open);
   assert.equal(auf.length, 1);
-  assert.match(auf[0].textContent, /8\.3\. – 14\.3\.diese Woche.*Rad .* von .*2 von 7 Einheiten/);
+  assert.match(auf[0].textContent, /8\.3\. – 14\.3\.diese Woche.*1:55 h von 9:20 h\s?2 von 7 Einheiten/);
   assert.equal(auf[0].querySelectorAll('.ses').length, 7);
   // Andere Phase ohne Einheiten: dort steht nur ihr Ziel
   w.lege('block/spaet', { n: 98, name: 'Später', from: '2027-08-02', to: '2027-08-15', weeks: [{ from: '2027-08-02', h: 9, t: 'Berge' }] });
@@ -262,6 +331,103 @@ test('Plan ohne Phasen und ohne geplante Einheiten', async () => {
   a.S.event = new Map();
   leer(a);
   assert.match(a.text(), /Nichts geplant\..*Noch keiner angelegt/);
+});
+
+/* ---------- Rennen und Termine ---------- */
+const TERMIN = {
+  name: 'Stadtrennen',
+  bis: 'zum Stadtrennen',
+  kurz: 'Stadt',
+  date: '2027-04-18',
+  prio: 'B',
+  dist: '60 km',
+  info: 'Start um 9 Uhr'
+};
+const terminFeld = (a, k, v) => (a.$('#ev-' + k).value = v),
+  terminFertig = async a => {
+    a.$('#f-termin').melde('submit');
+    await a.fertig();
+  };
+test('Termin eintragen: steht im Plan, im Kalender und zählt auf der Übersicht', async () => {
+  const w = welt();
+  w.weg('event/rennen');
+  const a = await w.oeffne();
+  a.T.go({ view: 'plan' });
+  assert.match(a.text(), /Rennen und Termine.*Noch nichts eingetragen/);
+  a.klick('[data-a="termin"]');
+  for (const [k, v] of [
+    ['name', 'Alpen-Marathon'],
+    ['date', '2027-05-09'],
+    ['to', '2027-05-10'],
+    ['goal', 'unter 6 h']
+  ])
+    terminFeld(a, k, v);
+  await terminFertig(a);
+  assert.deepEqual(w.lies('event/alpen-marathon'), {
+    name: 'Alpen-Marathon',
+    date: '2027-05-09',
+    to: '2027-05-10',
+    goal: 'unter 6 h',
+    prio: 'A'
+  });
+  assert.match(a.text(), /Alpen-Marathon\s?9\. Mai 2027 bis 10\. Mai 2027 · A-Rennen\s?60 Tage/);
+  a.T.go({ view: 'start' });
+  assert.match(a.text('h1'), /^Noch 60 Tage bis Alpen-Marathon$/);
+  a.T.go({ view: 'kalender', mode: 'tag', date: '2027-05-10' });
+  assert.match(a.text(), /Alpen-Marathon/);
+  a.klick(a.$('#toast').querySelector('button'));
+  await a.fertig();
+  assert.equal(w.lies('event/alpen-marathon'), null, 'Rückgängig nimmt ihn wieder weg');
+});
+
+test('Termin ändern: nur Geändertes zählt, was Claude inzwischen ergänzt hat, bleibt', async () => {
+  const w = welt();
+  w.lege('event/stadt', TERMIN);
+  const a = await w.oeffne();
+  a.T.go({ view: 'plan' });
+  a.klick('[data-a="termin"][data-id="stadt"]');
+  const neuer = { ...TERMIN, goal: 'Top 20', lauf: [4, 3, 30] };
+  w.lege('event/stadt', neuer);
+  a.T.ACT.sync();
+  await warte(200);
+  terminFeld(a, 'dist', '62 km');
+  await terminFertig(a);
+  assert.deepEqual(w.lies('event/stadt'), { ...neuer, dist: '62 km' });
+  // „bis“ und „kurz“ schreiben den alten Namen anders, sie fallen mit ihm weg
+  a.klick('[data-a="termin"][data-id="stadt"]');
+  terminFeld(a, 'name', 'Seerunde');
+  a.$('#ev-tent').checked = true;
+  terminFeld(a, 'art', 'termin');
+  await terminFertig(a);
+  assert.deepEqual(w.lies('event/stadt'), {
+    ...{ name: 'Seerunde', date: '2027-04-18', dist: '62 km', info: 'Start um 9 Uhr' },
+    ...{ goal: 'Top 20', lauf: [4, 3, 30], kind: 'termin', tent: 1 }
+  });
+});
+
+test('Termin: letzter Tag vor dem ersten geht nicht, Löschen lässt sich zurücknehmen, danach gibt es ein Ergebnis', async () => {
+  const w = welt();
+  w.lege('event/stadt', TERMIN);
+  w.lege('event/war', { name: 'Winterlauf', date: '2027-02-14', prio: 'C' });
+  const a = await w.oeffne();
+  a.T.go({ view: 'plan' });
+  a.klick('[data-a="termin"][data-id="stadt"]');
+  assert.equal(a.$('#ev-res'), null, 'vor dem Rennen fragt niemand nach dem Ergebnis');
+  terminFeld(a, 'to', '2027-04-17');
+  await terminFertig(a);
+  assert.match(a.$('#ev-to').nextElementSibling.textContent, /liegt vor dem ersten/);
+  assert.deepEqual(w.lies('event/stadt'), TERMIN);
+  a.klick('[data-a="terminweg"]');
+  await a.fertig();
+  assert.equal(w.lies('event/stadt'), null);
+  a.klick(a.$('#toast').querySelector('button'));
+  await a.fertig();
+  assert.deepEqual(w.lies('event/stadt'), TERMIN);
+  a.klick('[data-a="termin"][data-id="war"]');
+  terminFeld(a, 'res', '12. Platz');
+  await terminFertig(a);
+  assert.equal(w.lies('event/war').res, '12. Platz');
+  assert.match(a.text(), /Vergangene\s?Winterlauf.*12\. Platz/);
 });
 
 test('Tag und Einheit sind getrennt: der Tag zählt auf, die Einheit zeigt alles und führt zurück', async () => {
@@ -345,37 +511,42 @@ test('Fortschritt: zuerst alle Sportarten, dann jede für sich, Vertiefung in Th
   const a = await w.oeffne(),
     gewaehlt = () => a.$('[data-a="sport"][aria-pressed="true"]').textContent,
     sport = s => a.klick(`[data-a="sport"][data-s="${s}"]`),
-    thema = id => a.klick(`[data-a="thema"][data-n="${id}"]`);
+    thema = id => a.klick(`[data-a="thema"][data-n="${id}"]`),
+    // Eine Seite zeigt oben höchstens vier Kacheln und fünf Bilder, alles Weitere liegt in den Themen
+    schlank = () => assert.ok(a.$$('.kacheln li').length <= 4 && a.$$('#main .band .figs figure').length <= 5, gewaehlt());
   a.T.go({ view: 'fortschritt' });
   assert.equal(gewaehlt(), 'Alle');
-  for (const id of ['c-fit', 'c-form', 'c-std']) assert.ok(a.$(`#${id} svg`), id);
+  for (const id of ['c-beides', 'c-fit', 'c-std']) assert.ok(a.$(`#${id} svg`), id);
+  schlank();
+  assert.match(a.$('#c-fit').closest('figure').textContent, /^Fitness \d+, Form [+−]?\d+\s%: /, 'Fitness und Form in einem Bild');
   assert.match(a.text(), /Rad \d+\s%, Kraft \d+\s%/);
-  assert.equal(a.$('#c-tage'), null, 'zugeklappt steht nur die Überschrift da');
-  for (const t of ['tage', 'koerper', 'einfluss']) thema('alle-' + t);
-  for (const id of ['c-tage', 'c-beine', 'c-schlaf', 'a-zz']) assert.ok(a.$(`#${id} svg`), id);
-  assert.match(a.text(), /geplanten Einheiten gemacht.*Trainingstage pro Woche.*Was hängt womit zusammen\?/);
-  thema('alle-tage');
-  assert.equal(a.$('#c-tage'), null);
-  assert.ok(a.$('#c-beine'), 'die anderen bleiben offen');
+  assert.match(a.text('#th-alle-plan h2'), /^Geplant und gemacht\s?\d+ von \d+ Einheiten, \d+\s%$/, 'der Befund steht schon zugeklappt da');
+  assert.equal(a.$('#th-alle-plan .inhalt'), null);
+  for (const t of ['plan', 'gewicht', 'einfluss']) thema('alle-' + t);
+  assert.match(a.text('#th-alle-plan .inhalt'), /Rad\s?\d+ von \d+.*Kraft\s?\d+ von \d+.*Rad: VO2max/);
+  assert.ok(a.$('#kg-neu') && a.$('#a-zz svg'));
+  thema('alle-plan');
+  assert.equal(a.$('#th-alle-plan .inhalt'), null);
+  assert.ok(a.$('#kg-neu'), 'die anderen bleiben offen');
   sport('ride');
   assert.equal(gewaehlt(), 'Rad');
-  assert.ok(a.$('#c-vol svg') && a.$('#c-ftp svg') && a.$('#c-fitr svg'));
+  schlank();
+  for (const id of ['c-ftp', 'c-vol', 'c-pc']) assert.ok(a.$(`#${id} svg`), id);
   assert.equal(a.$('#c-fit'), null, 'die Fitness aus allen Sportarten steht nur unter „Alle“');
-  assert.match(a.text(), /Rad-Fitness \d+, Form .*Nur Radeinheiten/);
   sport('gym');
-  assert.match(a.text(), /Bewegtes Gewicht pro Woche.*Übungen stärker geworden.*Sätze pro Woche je Muskelgruppe/);
-  a.klick('.muskeln [data-a="guebung"]');
-  assert.ok(a.$('.fig.wide h3').textContent.startsWith(a.T.ui.ex));
-  thema('gym-wdh');
-  assert.match(a.text(), /deiner Sätze mit .* Wiederholungen/);
+  schlank();
+  assert.match(a.text(), /Bewegtes Gewicht pro Woche.*Sätze pro Woche je Muskelgruppe.*Alle Übungen/);
   sport('run');
-  assert.ok(a.$('#c-run svg') && a.$('#a-lp svg'));
-  assert.match(a.text(), /Läufe ohne Schmerzen nach \d+ Tagen Pause, mit Schmerzen nach \d+.*Sicherheit/);
-  thema('run-laeufe');
-  assert.ok(a.$$('.themen td .lnk').length > 6);
+  schlank();
+  assert.ok(a.$('#c-run svg'));
+  assert.match(
+    a.text(),
+    /4 von 7 Läufen ohne Schmerzen.*Pause davor: \d+ Tage? bei Läufen ohne Schmerzen, \d+ Tage? bei denen mit\. Sicherheit/
+  );
+  assert.equal(a.$('#c-run').closest('figure').querySelectorAll('td .lnk').length, 7, 'alle Läufe stehen unter „Details“');
   sport('swim');
-  thema('swim-tempo');
-  assert.ok(a.$('#c-sw svg') && a.$('#a-st svg'));
+  schlank();
+  assert.ok(a.$('#c-sw svg') && a.$('#c-sp svg'));
 });
 
 test('Fortschritt: ein Zeitraum für Verläufe und Vergleiche, nie länger als die Daten', async () => {
@@ -410,26 +581,60 @@ test('Fortschritt ohne Daten: jede Sportart sagt, was fehlt', async () => {
       a.T.go({ view: 'fortschritt', sport, auf });
       assert.ok(a.text().length > 60, sport);
       assert.doesNotMatch(a.text(), /undefined|NaN|Infinity|null|lässt sich gerade nicht/, sport);
+      for (const t of a.$$('.thema .inhalt')) assert.ok(t.textContent.length > 20, 'kein Thema ohne Inhalt: ' + t.parentElement.id);
+      for (const h of a.$$('h2, h3')) assert.ok(h.textContent.trim(), 'keine leere Überschrift');
     }
+  a.T.go({ view: 'fortschritt', sport: 'ride', auf: {} });
+  assert.match(a.text(), /Noch keine Radeinheit\./);
+  assert.equal(a.$('[data-a="thema"]'), null, 'Themen gibt es erst mit der ersten Fahrt');
 });
 
 test('Fortschritt Rad: Themen, Diagramme gezeichnet, Farbtafel zeigt das gewählte Paar', async () => {
-  const a = await welt().oeffne();
+  const w = welt(),
+    [erste] = Object.keys(w.inhalt()).filter(p => p.startsWith('block/'));
+  w.lege(erste, { ...w.lies(erste), sum: 'Solide Grundlage gelegt.' });
+  const a = await w.oeffne();
   a.T.go({ view: 'fortschritt', sport: 'ride' });
   assert.ok(a.$$('.kacheln li').length === 4);
   for (const k of a.$$('.kacheln li')) assert.ok(a.T.$('div svg', k), k.textContent);
   for (const [teil, sel] of [
+    ['ort', '#c-ort svg'],
     ['puls', '#a-pl svg'],
-    ['einheiten', '#c-long svg'],
-    ['block', '#a-block svg'],
-    ['einfluss', '#a-zz svg']
+    ['einheiten', '.urteile button'],
+    ['einfluss', '#a-zz svg'],
+    ['block', '.kpi']
   ]) {
     a.klick(`[data-a="thema"][data-n="ride-${teil}"]`);
-    assert.ok(a.$(sel), teil);
+    assert.ok(a.$(`#th-ride-${teil} ${sel}`), teil);
   }
   a.klick('[data-a="paar"][data-x="t3"][data-y="legs"]');
   assert.deepEqual([a.T.ui.xk, a.T.ui.yk], ['t3', 'legs']);
   assert.equal(a.$('[data-a="paar"][aria-pressed="true"]').dataset.y, 'legs');
+  a.klick(`[data-a="blk"][data-id="${erste.slice(6)}"]`);
+  assert.match(a.text('#th-ride-block'), /Einheiten\s?\d+ \/ \d+\s?gemacht \/ geplant.*Solide Grundlage gelegt\./);
+});
+
+test('Fortschritt: letzter Lauf lange her, die Seite schickt zum ganzen Zeitraum statt „noch kein Lauf“ zu sagen', async () => {
+  const w = welt();
+  w.lege('act/alt', { ...LAUF, date: '2026-11-15' });
+  const a = await w.oeffne();
+  a.T.go({ view: 'fortschritt', sport: 'run' });
+  assert.match(a.text(), /In diesem Zeitraum gibt es keine Einheit\. Wähle oben „Alles“\./);
+  a.klick('[data-a="range"][data-r="all"]');
+  assert.ok(a.$('#c-run svg'));
+  a.klick('[data-a="sport"][data-s="swim"]');
+  assert.match(a.text(), /Noch keine Schwimmeinheit/);
+});
+
+test('Fortschritt: Notizen von Claude zeigen nur Gruppen, in denen etwas steht', async () => {
+  const w = welt();
+  w.lege('insight/a', { art: 'gut', titel: 'Lange Fahrten laufen stabil', text: 'Der Puls bleibt ruhig.', pos: 1 });
+  const a = await w.oeffne();
+  a.T.go({ view: 'fortschritt' });
+  assert.match(a.text('#th-alle-notizen h2'), /1 Erkenntnis$/);
+  a.klick('[data-a="thema"][data-n="alle-notizen"]');
+  assert.equal(a.$$('#th-alle-notizen section').length, 1);
+  assert.match(a.text('#th-alle-notizen'), /Lange Fahrten laufen stabil/);
 });
 
 test('„Das fällt auf“ steht unter „Fortschritt“, nicht auf der Übersicht', async () => {
@@ -597,24 +802,37 @@ test('Einheit bearbeiten: neu anlegen, und eine inzwischen gelöschte bleibt bei
 });
 
 /* ---------- Eigene Werte und Tests ---------- */
-test('Deine Werte: nur das geänderte Feld wird gespeichert, Unmögliches nicht', async () => {
+test('Dein Puls: nur das geänderte Feld wird gespeichert, Unmögliches nicht', async () => {
   const w = welt(),
     a = await w.oeffne();
   a.T.go({ view: 'einstellungen' });
-  a.$('#v-kg').focus(); // hält das Formular auf dem alten Stand
+  a.$('#v-hf').focus(); // hält das Formular auf dem alten Stand
   w.lege('config/main', { ...w.lies('config/main'), lthr: 168 });
   a.T.ACT.sync();
   await warte(200);
   assert.equal(a.$('#v-lt').value, '172');
-  a.tippe('#v-kg', '71,4');
+  a.tippe('#v-hf', '188');
   a.$('#f-cfg').melde('submit');
   await a.fertig();
-  assert.deepEqual([w.lies('config/main').kg, w.lies('config/main').lthr], [71.4, 168]);
-  a.tippe('#v-kg', '714');
+  assert.deepEqual([w.lies('config/main').hfMax, w.lies('config/main').lthr], [188, 168]);
+  a.tippe('#v-hf', '18');
   a.$('#f-cfg').melde('submit');
-  assert.match(a.$('#v-kg').nextElementSibling.textContent, /von 40 bis 150/);
+  assert.match(a.$('#v-hf').nextElementSibling.textContent, /von 120 bis 230/);
   await a.fertig();
-  assert.equal(w.lies('config/main').kg, 71.4);
+  assert.equal(w.lies('config/main').hfMax, 188);
+});
+
+test('Einstellungen führen zu Gewicht und FTP-Tests, dort wird eingetragen', async () => {
+  const a = await welt().oeffne();
+  a.T.go({ view: 'einstellungen' });
+  a.klick('[data-a="zuthema"]');
+  assert.deepEqual([a.T.ui.view, a.T.ui.sport], ['fortschritt', 'alle']);
+  assert.ok(a.$('#th-alle-gewicht #kg-neu'), 'das Thema ist schon offen');
+  a.T.go({ view: 'einstellungen' });
+  a.klick('[data-a="kurve"]');
+  assert.deepEqual([a.T.ui.view, a.T.ui.sport], ['fortschritt', 'ride']);
+  a.klick('[data-a="testneu"]');
+  assert.ok(a.$('#dlg').open && a.$('#f-test'));
 });
 
 test('Zweiter Test am selben Tag: Rückgängig bringt den ersten zurück', async () => {
@@ -624,7 +842,7 @@ test('Zweiter Test am selben Tag: Rückgängig bringt den ersten zurück', async
   w.lege(p, erster);
   const cfg = w.lies('config/main'),
     a = await w.oeffne();
-  a.T.go({ view: 'einstellungen' });
+  a.T.testDlg();
   a.tippe('#t-best', '380');
   a.$('#f-test').melde('submit');
   await a.fertig();
@@ -637,8 +855,27 @@ test('Zweiter Test am selben Tag: Rückgängig bringt den ersten zurück', async
   assert.deepEqual(w.lies('config/main'), cfg);
 });
 
+test('FTP-Test aus der Testfahrt: Tag, Ort und beste Minute stehen schon da', async () => {
+  const w = welt(),
+    tag = '2027-03-09',
+    fahrt = Object.keys(w.inhalt()).find(p => p.startsWith('act/') && w.lies(p).date === tag && w.lies(p).sport === 'ride'),
+    act = w.lies(fahrt);
+  w.lege(`plan/${tag}-ride`, { ...w.lies(`plan/${tag}-ride`), type: 'test', title: 'Ramp-Test' });
+  w.lege(fahrt, { ...act, best: { ...act.best, 60: 372 } });
+  const a = await w.oeffne();
+  a.T.go({ view: 'kalender', mode: 'tag', date: tag, einheit: fahrt.slice(4) });
+  a.klick('[data-a="testneu"]');
+  assert.deepEqual([a.$('#t-date').value, a.$('#t-best').value, a.$('#t-ort').value], [tag, '372', '1']);
+  assert.match(a.text('#t-out'), /^FTP 236 W indoor/);
+  a.$('#f-test').melde('submit');
+  await warte(20);
+  await a.fertig();
+  assert.deepEqual([w.lies(`test/${tag}-ramp`).ftp, w.lies('config/main').ftpHist.at(-1).in], [236, 236]);
+  assert.equal(a.$('[data-a="testneu"]'), null, 'eingetragen fragt die App nicht noch einmal');
+});
+
 const testEintragen = async (a, tag, watt) => {
-  a.T.go({ view: 'einstellungen' });
+  a.T.testDlg();
   a.$('#t-date').value = tag;
   a.tippe('#t-best', watt);
   a.$('#f-test').melde('submit');
@@ -955,8 +1192,7 @@ test('Gewicht eintragen: gilt sofort, steht im Verlauf und lässt sich zurückne
     vorher = w.lies('config/main');
   w.lege('config/main', { ...vorher, kgHist: [{ from: '2027-03-01', kg: 73 }] });
   const a = await w.oeffne();
-  a.T.go({ view: 'fortschritt', sport: 'alle', range: '12w', auf: { 'alle-koerper': true } });
-  assert.ok(a.$('#c-beides svg'));
+  a.T.go({ view: 'fortschritt', sport: 'alle', range: '12w', auf: { 'alle-gewicht': true } });
   a.tippe('#kg-neu', '71,5');
   a.klick('#f-kg .btn');
   await a.fertig();

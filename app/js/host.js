@@ -386,10 +386,12 @@
           : D.mid(D.iso(new Date(iso)));
   };
   const zeilen = l =>
-    `<dl class="facts" style="margin-top:12px">${l
+    `<dl class="zeilen">${l
       .filter(x => x[1])
       .map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${b.html || esc(b)}</dd></div>`)
       .join('')}</dl>`;
+  const kalender = () =>
+    `<details><summary>Plan im Google Kalender zeigen</summary><ol class="steps" style="margin-top:14px"><li><span>Öffne den <a href="https://intervals.icu/" target="_blank" rel="noopener">Kalender in Intervals.icu</a>, klicke dort auf „Options“, dann „Export Calendar“ und kopiere die Adresse.</span></li><li><span>Füge sie im Google Kalender am Computer ein: „Weitere Kalender“, Plus, „Per URL“.</span></li></ol><p class="muted sm" style="margin-top:12px">Google holt Änderungen nur alle paar Stunden.</p></details>`;
   T.host.html = function () {
     const s = status(),
       an = !!(s && s.verbunden),
@@ -398,8 +400,7 @@
       fo = T.ftpAt(S.cfg, t, false),
       i = S.cfg.icu || {},
       r = S.lauf,
-      bad = an ? T.plans().filter(p => ['halt', 'warn'].includes(T.icuState(p))) : [],
-      acts = T.alleActs();
+      bad = an ? T.plans().filter(p => ['halt', 'warn'].includes(T.icuState(p))) : [];
     const knopf = `<div class="row" style="margin-top:14px"><button type="button" class="btn" data-a="abgleich"${holt ? ' disabled' : ''}>${ic('sync', 's')}Jetzt abgleichen</button>${r ? `<a class="btn q" href="${esc(r.url)}" target="_blank" rel="noopener">Protokoll ansehen</a>` : ''}</div>`,
       fehler =
         S.laufFehler ||
@@ -432,17 +433,25 @@
       .map(x => `<label class="sw"><input type="checkbox" data-icu="${x}"${i[x] ? ' checked' : ''}>${T.SP[x]}</label>`)
       .join(
         ''
-      )}</div><p class="muted">Krafttraining läuft ganz hier in der App. In den Kalender von Intervals.icu gehen davon nur geplante Einheiten mit eigenem Ablauf. Was du selbst in Intervals.icu anlegst, bleibt unberührt.</p></details></div>
-    <div class="panel"><h2>Google Kalender</h2><details><summary>Plan abonnieren</summary><ol class="steps" style="margin-top:14px"><li><span>Öffne den <a href="https://intervals.icu/" target="_blank" rel="noopener">Kalender in Intervals.icu</a>, klicke dort auf „Options“, dann „Export Calendar“ und kopiere die Adresse.</span></li><li><span>Füge sie im Google Kalender am Computer ein: „Weitere Kalender“, Plus, „Per URL“.</span></li></ol><p class="muted sm" style="margin-top:12px">Google holt Änderungen nur alle paar Stunden.</p></details></div>
-    <div class="panel"><h2>Speicher</h2>${zeilen([
+      )}</div><p class="muted">Krafttraining läuft ganz hier in der App. In den Kalender von Intervals.icu gehen davon nur geplante Einheiten mit eigenem Ablauf. Was du selbst in Intervals.icu anlegst, bleibt unberührt.</p></details>${an ? kalender() : ''}</div>`;
+  };
+  // Wo die Daten liegen und wie frisch sie sind
+  T.host.speicher = function () {
+    const l = T.alleActs();
+    return `${zeilen([
       ['Repository', LOKAL ? 'lokaler Ordner' : { html: `<a href="${esc(web())}" target="_blank" rel="noopener">${esc(daten.repo)}</a>` }],
       ['Stand', S.sync.msg || 'wird geladen'],
-      ['Einheiten', `${T.nf(acts.length)} seit ${acts[0] ? D.mid(acts[0].date) : '–'}`]
-    ])}<p class="muted sm" style="margin-top:12px">Jeden früheren Stand kannst du auf GitHub zurückholen.</p>${LOKAL ? '' : '<div class="row" style="margin-top:12px"><button type="button" class="btn q" data-a="abmelden">Auf diesem Gerät abmelden</button></div>'}</div>`;
+      ['Einheiten', `${T.nf(l.length)}${l[0] ? ' seit ' + D.mid(l[0].date) : ''}`]
+    ])}<p class="muted sm" style="margin-top:10px">Jeden früheren Stand kannst du auf GitHub zurückholen.</p>`;
   };
+  T.host.abmelden = () =>
+    LOKAL
+      ? ''
+      : '<div class="row" style="margin-top:16px"><button type="button" class="btn q" data-a="abmelden">Auf diesem Gerät abmelden</button></div>';
   const SATZ = 'Lies zuerst CLAUDE.md in meinem Repository training-daten und plane dann direkt dort hinein: ';
+  // Steht auf der Seite „Plan“
   T.host.claude = () =>
-    `<div class="panel"><h2>Mit Claude planen</h2><details><summary>So geht es</summary><p style="margin:4px 0 10px">Öffne dein Daten-Repository in Claude Code und sag zum Beispiel „Plane die nächste Woche“. Im Projekt-Chat beginnst du mit diesem Satz:</p><pre class="code">${esc(SATZ)}</pre><button type="button" class="btn" data-a="cpclaude" style="margin-top:12px">${ic('copy', 's')}Satz kopieren</button></details></div>`;
+    `<p>Öffne dein Daten-Repository in Claude Code und sag zum Beispiel „Plane die nächste Woche“. Im Projekt-Chat beginnst du mit diesem Satz:</p><pre class="code">${esc(SATZ)}</pre><button type="button" class="btn" data-a="cpclaude" style="margin-top:12px">${ic('copy', 's')}Satz kopieren</button>`;
 
   Object.assign(T.ACT, {
     sync: () => {

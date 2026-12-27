@@ -1,5 +1,5 @@
-/* Vertiefung auf der Seite „Fortschritt“: zeigt, was befunde.js aus den Daten rechnet. Hier das Rad und die gemeinsamen Bausteine,
-   Kraft, Laufen und Schwimmen stehen in analysesport.js. Den Aufbau der Seite bestimmt progress.js */
+/* Vertiefung auf der Seite „Fortschritt“: zeigt, was befunde.js aus den Daten rechnet. Kacheln, Hinweise und Notizen für alle
+   Sportarten, dazu Puls, Schlüsseleinheiten, Zusammenhänge und Rückblick fürs Rad. Den Aufbau der Seite bestimmt progress.js */
 (function () {
   'use strict';
   const T = window.T,
@@ -9,7 +9,6 @@
     esc = T.esc,
     ic = T.ic,
     nf = T.nf,
-    hm = T.hm,
     hh = T.hh;
   const JETZT = 'var(--ride)',
     DAVOR = 'var(--swim)';
@@ -156,177 +155,12 @@
       h.push(
         fig(
           'a-pl',
-          'Puls zu Leistung: noch zu wenig gültige Fahrten',
+          'Puls bei gleicher Leistung: noch zu wenig gültige Fahrten',
           `Es braucht je Zeitraum 3 Fahrten indoor, davor sind es ${q.A.length}, jetzt ${q.C.length}.`,
           { plot: false }
         )
       );
-    // Drift
-    const a = B.drift(E, R.davor),
-      b = B.drift(E, R.jetzt),
-      i = [4, 3, 2, 1].find(k => a.n[k] >= 4 && b.n[k] >= 4) || [4, 3, 2, 1].find(k => a.n[k] >= 3 && b.n[k] >= 3),
-      j = [4, 3, 2, 1].find(k => b.n[k] >= 2);
-    if (j) {
-      const t = B.BINS[i || j][2],
-        v = b.m[i || j],
-        u = i ? a.m[i] : null;
-      h.push(
-        fig(
-          'a-drift',
-          `Nach ${t} h liegt dein Puls ${pl(Math.round(v), 'Schlag', 'Schläge')} höher als am Anfang${u != null ? `, davor waren es ${nf(u)}` : ''}`,
-          i ? `Indoor: ${a.n[i]} Fahrten davor, ${b.n[i]} jetzt` : `Aus ${b.n[j]} Fahrten indoor`,
-          {
-            info: 'Auf gleiche Leistung umgerechnet, nur lockere Teile langer Fahrten indoor. Weniger Anstieg heißt bessere Ausdauer.',
-            legend: T.legend([...(a.L.length ? [[DAVOR, wn, 'l']] : []), [JETZT, `letzte ${R.w} Wochen`, 'l']]),
-            tab: T.table(
-              ['Fahrt', ...B.BINS.slice(1).map(x => 'nach ' + x[2])],
-              [...b.L, ...a.L].map(x => [dayBtn(x.a), ...x.z.slice(1).map(z => (z == null ? '–' : T.sign(z)))])
-            )
-          }
-        )
-      );
-      plot('a-drift', el =>
-        T.catChart(el, {
-          h: 270,
-          lin: 1,
-          unit: 'Schläge',
-          zero: 1,
-          cats: B.BINS.map(x => x[2] + ' h'),
-          label: 'Pulsanstieg im Lauf der Fahrt',
-          series: [...(a.L.length ? [{ n: wn, c: DAVOR, v: a.m }] : []), { n: `letzte ${R.w} Wochen`, c: JETZT, v: b.m, b: 2.6 }]
-        })
-      );
-    }
-    // Zeit über 90 % HFmax
-    const V = E.rides.filter(x => x.p && x.p.type === 'vo2' && (x.a.iv || []).length && x.a.h90 != null),
-      gut = V.filter(x => x.a.ivq >= 70),
-      weg = V.length - gut.length,
-      g90 = Math.round(0.9 * S.cfg.hfMax);
-    if (gut.length > 1) {
-      const l = gut[gut.length - 1].a,
-        m = gut.reduce((x, y) => (y.a.h90 > x.a.h90 ? y : x)).a;
-      h.push(
-        fig(
-          'a-h90',
-          `VO2max: zuletzt ${nf(l.h90 / 60)} min über 90 % des Maximalpulses`,
-          `Zeit über ${g90} bpm in ${nf(gut.length)} Einheiten`,
-          {
-            info: `Am meisten am ${D.short(m.date)}: ${nf(m.h90 / 60)} min.${weg ? ` ${pl(weg, 'Einheit fehlt', 'Einheiten fehlen')}, weil dort weniger als 70 % des Pulses in den Intervallen gültig sind.` : ''}`,
-            tab: T.table(
-              ['Einheit', 'Titel', 'Über 90 %', 'Puls gültig'],
-              V.slice()
-                .reverse()
-                .map(x => [dayBtn(x.a), x.p.title, x.a.ivq >= 70 ? nf(x.a.h90 / 60) + ' min' : 'nicht gewertet', x.a.ivq + ' %'])
-            )
-          }
-        )
-      );
-      plot('a-h90', el =>
-        T.weekBars(el, {
-          h: 230,
-          left: 54,
-          val: v => nf(v),
-          label: 'Minuten über 90 Prozent des Maximalpulses',
-          fmt: v => nf(v, v % 1 ? 1 : 0) + ' min',
-          cols: [JETZT],
-          names: ['über 90 %'],
-          head: r => `${D.day(r.x)} ${r.t}`,
-          rows: gut.map(x => ({ x: x.a.date, t: x.p.title, v: [x.a.h90 / 60] }))
-        })
-      );
-    }
-    // Sweet Spot: Watt je Schlag
-    const W = E.rides.map(x => ({ a: x.a, l: B.sweet(x) })).filter(x => x.l.length);
-    if (W.length > 2) {
-      const P = W.map(x => ({ a: x.a, w: B.mean(x.l.map(v => v[2])), h: B.mean(x.l.map(v => v[3])), n: x.l.length })),
-        f = P[0],
-        z = P[P.length - 1];
-      h.push(
-        fig(
-          'a-wps',
-          `Sweet Spot: ${nf(z.w / z.h, 2)} Watt je Herzschlag, am Anfang ${nf(f.w / f.h, 2)}`,
-          `${nf(P.length)} Fahrten indoor, zuletzt ${nf(z.w)} W bei ${nf(z.h)} bpm`,
-          {
-            info: 'Mittel aller Blöcke ab 8 Minuten zwischen 84 und 102 % der FTP, je Fahrt indoor, ohne VO2max und Tests.',
-            tab: T.table(
-              ['Fahrt', 'Blöcke', 'Ø Watt', 'Ø Puls', 'Watt je Schlag'],
-              P.slice()
-                .reverse()
-                .map(x => [dayBtn(x.a), x.n, nf(x.w) + ' W', nf(x.h) + ' bpm', nf(x.w / x.h, 2)])
-            )
-          }
-        )
-      );
-      plot('a-wps', el =>
-        T.timeChart(el, {
-          h: 230,
-          fmt: v => nf(v, 2),
-          x0: P[0].a.date,
-          x1: D.today(),
-          label: 'Watt je Herzschlag im Sweet Spot',
-          series: [{ n: 'Watt je Schlag', c: JETZT, pts: P.map(x => [x.a.date, x.w / x.h, x.a.name]), dots: 1 }]
-        })
-      );
-    }
     return h;
-  }
-
-  /* ---------- Ermüdung in der Fahrt ---------- */
-  function kadenz(E) {
-    const pts = E.rides.flatMap(x => B.longBlocks(E, x.a, x.p).map(i => ({ x: i[7] || 0, y: i[6] - i[5], a: x.a, i })));
-    if (pts.length < 8) return [];
-    const lo = pts.filter(p => p.x < 900),
-      hi = pts.filter(p => p.x >= 900),
-      ml = B.med(lo.map(p => p.y)),
-      mh = B.med(hi.map(p => p.y)),
-      d10 = pts.filter(p => p.y <= -10),
-      big = d10.length ? Math.min(...d10.map(p => p.x)) : null,
-      p =
-        lo.length > 2 && hi.length > 2
-          ? B.pDiff(
-              lo.map(q => q.y),
-              hi.map(q => q.y),
-              B.med
-            )
-          : null;
-    plot('a-cad', el =>
-      T.dotChart(el, {
-        h: 250,
-        x0: 0,
-        x1: Math.max(1600, ...pts.map(q => q.x)) + 60,
-        y0: Math.min(-18, ...pts.map(q => q.y)) - 2,
-        y1: Math.max(4, ...pts.map(q => q.y)) + 2,
-        xn: 'kJ vor dem Block',
-        yn: 'Kadenz Ende minus Anfang (rpm)',
-        yf: v => T.sign(v),
-        c: JETZT,
-        label: 'Kadenzverlust gegen geleistete Arbeit',
-        refs: [{ y: -10, t: '−10 rpm' }],
-        pts: pts.map(q => ({
-          x: q.x,
-          y: q.y,
-          t: `${D.day(q.a.date)} ${q.a.name}`,
-          rows: [
-            [JETZT, `${q.i[5]} → ${q.i[6]} rpm`, 'Kadenz'],
-            ['', q.i[2] + ' W', hm(q.i[1])],
-            ['', nf(q.x) + ' kJ', 'davor']
-          ]
-        }))
-      })
-    );
-    const spaet = mh != null && ml != null && mh < ml - 1;
-    return [
-      fig(
-        'a-cad',
-        spaet
-          ? `Spät in der Fahrt verlierst du ${nf(-mh)} rpm, früh nur ${nf(Math.max(0, -ml))}`
-          : `Kadenz in langen Blöcken: ${d10.length === 1 ? 'einer' : d10.length} von ${pts.length} mit mehr als 10 rpm Verlust`,
-        `${pts.length} Blöcke indoor.${spaet ? ' ' + sicher(p, pts.length) : ''}`,
-        {
-          info: `Kadenz am Ende minus Anfang in Blöcken von 14 bis 25 Minuten (ohne die 60-rpm-Blöcke), nach geleisteter Arbeit davor.${big != null ? ` Der ${d10.length === 1 ? 'einzige' : 'früheste'} Einbruch um mehr als 10 rpm kam nach ${nf(big)} kJ.` : ''}`
-        }
-      )
-    ];
   }
 
   /* ---------- Schlüsseleinheiten ---------- */
@@ -353,7 +187,7 @@
     return fig(
       '',
       `Schlüsseleinheiten: ${nf(gut.length)} gut, ${nf(schw.length)} schwach`,
-      `${nf(K.length)} Einheiten, die neueste zuletzt`,
+      K.length > 1 ? `${nf(K.length)} Einheiten, die neueste zuletzt` : 'Eine Einheit',
       {
         wide: 1,
         plot: false,
@@ -526,73 +360,91 @@
       }
     );
   }
-  // Geplant und gemacht: ohne Sportart je Sportart, sonst je Art der Einheit
-  function planTreue(E, sport) {
-    const by = {},
-      name = k => (sport ? T.TY[k] : T.SP[k]) || k,
-      R = E.rows.filter(r => !sport || r.p.sport === sport),
-      n = R.length,
-      d = R.filter(r => r.st === 'done').length;
-    for (const r of R) {
-      const x = (by[r.p[sport ? 'type' : 'sport']] = by[r.p[sport ? 'type' : 'sport']] || { n: 0, d: 0, s: 0, i: 0, h: 0 });
-      x.n++;
-      if (r.st === 'done') {
+  // Geplant und gemacht: ein Balken je Sportart, in der Tabelle darunter jede Art von Einheit
+  function planTreue(E) {
+    const G = {},
+      zu = (o, k, r) => {
+        const x = (o[k] = o[k] || { n: 0, d: 0, soll: 0, ist: 0, hart: 0, art: {} });
+        x.n++;
+        if (r.st !== 'done') return x;
         x.d++;
         if (r.acts.length && r.p.sport !== 'gym') {
-          x.s += r.p.dur;
-          x.i += T.sum(r.acts, a => a.sec);
-          const v = T.verdict(r.p, r.acts);
-          if (v && v.k === 'hard') x.h++;
+          x.soll += r.p.dur;
+          x.ist += T.sum(r.acts, a => a.sec);
+          if ((T.verdict(r.p, r.acts) || {}).k === 'hard') x.hart++;
         }
-      }
-    }
-    if (!n) return '';
-    const A = Object.keys(by).sort((a, b) => by[b].n - by[a].n),
-      max = by[A[0]].n;
-    return fig('', `${nf((d / n) * 100)} % der geplanten Einheiten gemacht`, `${nf(d)} von ${nf(n)} seit Beginn des Plans`, {
-      plot: false,
-      body: balken(A.map(k => zeile(name(k), by[k].d, by[k].n, max, `${by[k].d} von ${by[k].n}`, sport || k))),
-      info: 'Die Dauer vergleicht nur erledigte Einheiten.',
-      tab: T.table(
-        [sport ? 'Art' : 'Sportart', 'Gemacht', 'Geplant', 'Dauer Ist / Soll', 'Deutlich härter'],
-        A.map(k => [name(k), by[k].d, by[k].n, by[k].s ? nf((by[k].i / by[k].s) * 100) + ' %' : '–', by[k].h || '–'])
-      )
-    });
+        return x;
+      };
+    for (const r of E.rows) zu(zu(G, r.p.sport, r).art, r.p.type, r);
+    const viel = o => Object.keys(o).sort((a, b) => o[b].n - o[a].n),
+      sp = viel(G),
+      n = T.sum(sp, s => G[s].n),
+      d = T.sum(sp, s => G[s].d),
+      name = (s, k) => (['lauf', 'schwimm', 'kraft'].includes(k) ? T.SP[s] : `${T.SP[s]}: ${T.TY[k] || k}`);
+    return (
+      n && [
+        'plan',
+        'Geplant und gemacht',
+        `${nf(d)} von ${nf(n)} Einheiten, ${nf((d / n) * 100)}\u00a0%`,
+        () => [
+          fig('', '', 'Seit Beginn des Plans', {
+            wide: 1,
+            plot: false,
+            body: balken(sp.map(s => zeile(T.SP[s] || s, G[s].d, G[s].n, G[sp[0]].n, `${G[s].d} von ${G[s].n}`, s))),
+            info: 'Die Dauer vergleicht nur erledigte Einheiten.',
+            tab: T.table(
+              ['Einheit', 'Gemacht', 'Geplant', 'Dauer Ist / Soll', 'Deutlich härter'],
+              sp.flatMap(s =>
+                viel(G[s].art).map(k => {
+                  const x = G[s].art[k];
+                  return [name(s, k), x.d, x.n, x.soll ? nf((x.ist / x.soll) * 100) + ' %' : '–', x.hart || '–'];
+                })
+              )
+            )
+          })
+        ]
+      ]
+    );
   }
 
-  /* ---------- Blockrückblick ---------- */
-  T.blockView = function (b) {
+  /* ---------- Rückblick je Phase ---------- */
+  // Ziel, vier Zahlen und was Claude nach dem Abschluss dazu geschrieben hat
+  function rueckblick(b) {
     const t = D.today(),
-      ms = (b.weeks || []).map(w => ({ w, s: T.weekStat(w.from) })).filter(x => x.w.from <= t),
+      ms = (b.weeks || []).filter(w => w.from <= t),
       R = T.env().rows.filter(r => r.p.date >= b.from && r.p.date <= b.to),
       done = R.filter(r => r.st === 'done').length,
-      ist = T.sum(ms, x => x.s.ist.ride),
-      soll = T.sum(ms, x => x.w.h * 3600),
+      ist = T.sum(ms, w => T.weekStat(w.from).ist.ride),
+      soll = T.sum(ms, w => w.h * 3600),
       ft = T.tests().filter(x => x.ftp),
       t0 = ft.filter(x => x.date < b.from).slice(-1)[0],
       t1 = ft.filter(x => x.date >= b.from && x.date <= b.to).slice(-1)[0],
       L0 = T.loadAt(b.from, 'ride'),
-      L1 = T.loadAt(b.to < t ? b.to : t, 'ride');
-    if (ms.length)
-      plot('a-block', el =>
-        T.weekBars(el, {
-          h: 220,
-          label: 'Radstunden je Woche im Block',
-          fmt: v => nf(v, v % 1 ? 1 : 0) + ' h',
-          cols: [JETZT],
-          names: ['Rad'],
-          rows: ms.map(x => ({ x: x.w.from, v: [(x.s.ist.ride || 0) / 3600], plan: x.w.h, note: x.w.t }))
-        })
-      );
-    return `<p class="muted" style="max-width:76ch">${esc(b.goal)}</p><dl class="kpi" style="margin:18px 0 22px"><div><dt>Rad</dt><dd>${hh(ist)}<small>Ziel ~${hh(soll)}</small></dd></div><div><dt>Einheiten</dt><dd>${done} / ${R.length}<small>gemacht / geplant</small></dd></div><div><dt>FTP</dt><dd>${t1 ? nf(t1.ftp) + ' W' : t0 ? nf(t0.ftp) + ' W' : '–'}<small>${t1 && t0 ? `${T.sign(t1.ftp - t0.ftp)} W im Block` : t1 ? 'erster Messwert' : 'kein neuer Test'}</small></dd></div><div><dt>Rad-Fitness</dt><dd>${L1 ? nf(L1.c) : '–'}<small>${L0 && L1 ? `${T.sign(L1.c - L0.c)} seit Blockbeginn` : ''}</small></dd></div></dl>${
-      ms.length
-        ? `${T.legend([
-            [JETZT, 'Rad'],
-            ['var(--ink)', 'geplant', 'o']
-          ])}<div class="plot" id="a-block" style="max-width:640px"></div>`
-        : ''
-    }`;
-  };
+      L1 = T.loadAt(b.to < t ? b.to : t, 'ride'),
+      zahl = (n, w, k) => `<div><dt>${n}</dt><dd>${w}<small>${k}</small></dd></div>`;
+    return `<p class="muted" style="max-width:76ch">${esc(b.goal)}</p><dl class="kpi" style="margin:18px 0 0">${zahl('Rad', hh(ist), `Ziel ~${hh(soll)}`)}${zahl('Einheiten', `${done} / ${R.length}`, 'gemacht / geplant')}${zahl(
+      'FTP',
+      t1 || t0 ? nf((t1 || t0).ftp) + ' W' : '–',
+      t1 && t0 ? `${T.sign(t1.ftp - t0.ftp)} W im Block` : t1 ? 'erster Messwert' : 'kein neuer Test'
+    )}${zahl('Rad-Fitness', L1 ? nf(L1.c) : '–', L0 && L1 ? `${T.sign(L1.c - L0.c)} seit Blockbeginn` : '')}</dl>${b.sum ? `<p style="max-width:76ch;margin-top:18px">${T.br(b.sum)}</p>` : ''}`;
+  }
+  function block() {
+    const bs = T.blocks().filter(b => b.from <= D.today()),
+      cur = bs.find(b => b.id === T.ui.blk) || bs[bs.length - 1];
+    return (
+      cur && [
+        'block',
+        'Rückblick je Phase',
+        'Ziel, Stunden, Einheiten, FTP und Fitness',
+        () =>
+          `<div class="head"><h3>${esc(cur.name)}</h3>${
+            bs.length > 1
+              ? `<div class="seg" role="group" aria-label="Phase">${bs.map(b => `<button type="button" data-a="blk" data-id="${esc(b.id)}" aria-pressed="${b === cur}">${esc(b.name)}</button>`).join('')}</div>`
+              : ''
+          }</div>${rueckblick(cur)}`
+      ]
+    );
+  }
 
   /* ---------- Notizen von Claude ---------- */
   const note = i =>
@@ -605,51 +457,27 @@
   function notizen() {
     const I = [...S.insight.values()].sort((a, b) => a.pos - b.pos),
       sv = [...S.coach.values()].filter(x => x.art === 'antwort').sort((a, b) => (a.at < b.at ? 1 : -1)),
-      rb = T.blocks()
-        .filter(b => b.sum)
-        .reverse();
-    if (!I.length && !sv.length && !rb.length) return null;
+      gruppe = ([k, n, c]) => {
+        const l = I.filter(i => i.art === k);
+        return l.length ? `<section style="--k:${c}"><h3>${n}</h3><ul>${l.map(note).join('')}</ul></section>` : '';
+      };
+    if (!I.length && !sv.length) return null;
     return [
       'notizen',
       'Notizen von Claude',
-      [I.length && pl(I.length, 'Erkenntnis', 'Erkenntnisse'), rb.length && pl(rb.length, 'Rückblick', 'Rückblicke')]
+      [I.length && pl(I.length, 'Erkenntnis', 'Erkenntnisse'), sv.length && pl(sv.length, 'Antwort', 'Antworten')]
         .filter(Boolean)
-        .join(', ') || 'Gespeicherte Antworten',
+        .join(', '),
       () =>
-        `${
-          I.length
-            ? `<div class="ins">${GRP.map(
-                ([k, n, c]) =>
-                  `<section style="--k:${c}"><h3>${n}</h3><ul>${I.filter(i => i.art === k)
-                    .map(note)
-                    .join('')}</ul></section>`
-              ).join('')}</div>`
-            : ''
-        }${rb.map(b => `<details><summary>Rückblick ${esc(b.name)}</summary><p style="max-width:76ch;margin:8px 0 14px">${T.br(b.sum)}</p></details>`).join('')}${sv.map(x => `<details><summary>${esc(D.short(x.date))} ${esc(x.titel)}</summary><p class="ans">${esc(x.text)}</p><button type="button" class="btn q" data-a="unkeep" data-id="${esc(x.id)}" style="margin:10px 0">Löschen</button></details>`).join('')}`
+        `${I.length ? `<div class="ins">${GRP.map(gruppe).join('')}</div>` : ''}${sv.map(x => `<details><summary>${esc(D.short(x.date))} ${esc(x.titel)}</summary><p class="ans">${esc(x.text)}</p><button type="button" class="btn q" data-a="unkeep" data-id="${esc(x.id)}" style="margin:10px 0">Löschen</button></details>`).join('')}`
     ];
   }
 
-  /* ---------- Themen ---------- */
-  function einheiten(E, mehr) {
-    return [schluessel(E), ...mehr, ...kadenz(E), verpflegung(E), planTreue(E, 'ride')];
-  }
-  function block() {
-    const bs = T.blocks().filter(b => b.from <= D.today()),
-      cur = bs.find(b => b.id === T.ui.blk) || bs[bs.length - 1];
-    return (
-      cur && [
-        'block',
-        'Rückblick je Phase',
-        `Zuletzt ${bs[bs.length - 1].name}: Stunden, Einheiten, FTP`,
-        () =>
-          `<div class="head"><h3>${esc(cur.name)}</h3><div class="seg" role="group" aria-label="Phase">${bs.map(b => `<button type="button" data-a="blk" data-id="${esc(b.id)}" aria-pressed="${b === cur}">${esc(b.name)}</button>`).join('')}</div></div>${T.blockView(cur)}`
-      ]
-    );
-  }
-  // Bausteine der Seite „Fortschritt“, für die anderen Sportarten siehe analysesport.js
+  // Bausteine der Seite „Fortschritt“
   T.ANA = {
-    ...{ kacheln, hinweise, notizen, bezug, planTreue, einheiten, block, scatter, satz, sicher, zeiten, plot, dayBtn, JETZT, DAVOR },
-    puls: (E, R, mehr) => [...puls(E, R), ...mehr, pulsdaten()]
+    ...{ kacheln, hinweise, notizen, bezug, planTreue, block, sicher, dayBtn },
+    puls: (E, R, mehr) => [...puls(E, R), ...mehr, pulsdaten()],
+    einheiten: E => [schluessel(E), verpflegung(E)]
   };
   Object.assign(T.ACT, {
     paar: b => {

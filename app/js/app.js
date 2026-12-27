@@ -389,7 +389,7 @@
     } else if (f.id === 'f-cfg') {
       const o = {};
       let falsch = false;
-      for (const [k, id] of Object.entries({ kg: 'kg', hfMax: 'hf', lthr: 'lt' })) {
+      for (const [k, id] of Object.entries({ hfMax: 'hf', lthr: 'lt' })) {
         const e = T.$('#v-' + id),
           v = T.feldZahl(e);
         if (Number.isNaN(v)) falsch = true;
@@ -397,7 +397,7 @@
       }
       if (falsch) return;
       if (!Object.keys(o).length) return T.toast('Nichts geändert');
-      T.put('config', 'main', Object.assign({}, S.cfg, o, o.kg ? T.mitKg(o.kg) : {}))
+      T.put('config', 'main', Object.assign({}, S.cfg, o))
         .then(() => T.toast('Gespeichert'))
         .catch(() => {});
       T.refresh();
