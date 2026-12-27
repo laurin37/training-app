@@ -1,4 +1,4 @@
-/* Saisonprofil: Rad-Fitness als Höhenprofil, Rennen als Fahnen, Blöcke als Maßstabsleiste */
+/* Saison auf der Übersicht: Rad-Fitness mit Prognose, Rennen als Fahnen, darunter die Phasen des Trainingsplans */
 (function () {
   'use strict';
   const T = window.T,
@@ -39,7 +39,8 @@
     };
     return dfs(0) ? out : F.map(() => null);
   }
-  T.season = function (el) {
+  // b: Phase, die im Verlauf hervorgehoben wird
+  T.season = function (el, b) {
     T.draw(el, w => {
       const nur = T.an('ride') && T.loadAll('ride').length ? 'ride' : '', // Rennen und Blockziele gelten dem Rad, also auch das Profil
         L = T.loadAll(nur),
@@ -54,42 +55,42 @@
         i0 = L.findIndex(p => p.c > 3),
         x0 = small ? (T.blocks()[0] ? T.blocks()[0].from : L[0].d) : L[Math.max(0, i0 - 12)].d,
         span = D.diff(x0, end);
-      const h = Math.round(Math.max(270, Math.min(410, w * 0.32))),
-        bot = 44,
-        top = small ? 84 : 118,
+      const h = Math.round(Math.max(250, Math.min(380, w * 0.3))),
+        bot = 28,
+        top = Math.max(50, Math.min(small ? 84 : 118, 28 + 18 * ev.filter(e => e.date >= x0 && (!small || e.prio === 'A')).length)), // Platz für die Namen der Rennen
         V = L.filter(p => p.d >= x0),
         mx = Math.max(60, ...V.map(p => p.c)) * 1.02;
       const X = d => (D.diff(x0, d) / span) * w,
         Y = c => h - bot - (c / mx) * (h - bot - top),
         st = Math.max(1, Math.floor(V.length / (w / 2.5)));
-      const P = V.filter((p, i) => i % st === 0 || p.d === t || i === V.length - 1),
-        past = P.filter(p => p.d <= t),
-        fut = P.filter(p => p.d >= t),
+      // Bis heute jeder Tag, die Prognose nur einmal je Woche: Das Auf und Ab einzelner Tage kennt sie nicht
+      const past = V.filter((p, i) => p.d <= t && ((V.length - 1 - i) % st === 0 || p.d === t)),
+        fut = V.filter((p, i) => p.d >= t && (D.diff(t, p.d) % 7 === 0 || i === V.length - 1)),
+        P = past.concat(fut),
         base = h - bot;
-      const line = (a, k = 1) => T.pathOf(a.map(p => [X(p.d), Y(p.c * k)])),
-        area = (a, k) => (a.length ? `${line(a, k)}L${X(a[a.length - 1].d).toFixed(1)} ${base}L${X(a[0].d).toFixed(1)} ${base}Z` : '');
-      const K = [1, 0.8, 0.61, 0.43, 0.26];
-      let s = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Saisonprofil: Fitness seit ${esc(D.mid(x0))} und Prognose bis ${esc(D.mid(end))}">`;
-      s += `<g>${K.map((k, i) => `<path d="${area(past, k)}" fill="var(--h${i + 1})"/>`).join('')}</g><g opacity=".36">${K.map((k, i) => `<path d="${area(fut, k)}" fill="var(--h${i + 1})"/>`).join('')}</g>`;
-      s += `<g fill="none" stroke="var(--contour)" stroke-width="1">${K.slice(1)
-        .map((k, i) => `<path d="${line(past, k)}" opacity="${0.35 + i * 0.1}"/><path d="${line(fut, k)}" opacity="${0.22 + i * 0.06}"/>`)
-        .join('')}</g>`;
-      s += `<path d="${line(fut)}" class="route plan"/><path d="${line(past)}" class="route"/>`;
-      // Maßstabsleiste aus den Blöcken
-      const B = T.blocks();
-      s += `<rect x="0" y="${base}" width="${w}" height="${bot}" fill="var(--land)"/>`;
-      B.forEach((b, i) => {
+      const line = a => T.pathOf(a.map(p => [X(p.d), Y(p.c)])),
+        area = a => (a.length > 1 ? `${line(a)}L${X(a[a.length - 1].d).toFixed(1)} ${base}L${X(a[0].d).toFixed(1)} ${base}Z` : '');
+      let s = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${nur ? 'Rad-Fitness' : 'Fitness'} seit ${esc(D.mid(x0))} und Prognose bis ${esc(D.mid(end))}">`;
+      s += `<defs><linearGradient id="s-grad" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--paper)" stop-opacity=".95"/><stop offset="1" stop-color="var(--paper)" stop-opacity=".35"/></linearGradient></defs>`;
+      if (b) {
         const a = Math.max(0, X(b.from)),
           e = Math.min(w, X(D.add(b.to, 1)));
-        s += `<rect x="${a}" y="${base}" width="${Math.max(0, e - a)}" height="9" fill="${i % 2 ? 'var(--land)' : 'var(--ink)'}" stroke="var(--ink)" stroke-width="1.2"/>`;
-        const nm = [b.name, b.k, String(b.n)].find(x => x && x.length * 7.4 < e - a - 4);
-        if (nm)
-          s += `<text x="${(a + e) / 2}" y="${base + 28}" text-anchor="middle" class="sb${t >= b.from && t <= b.to ? ' cur' : ''}">${esc(nm)}</text>`;
-      });
-      if (!small && B[0]) {
-        const a = X(B[0].from);
-        if (a > 200) s += `<text x="${a - 12}" y="${base + 28}" text-anchor="end" class="sb">${esc(T.S.cfg.vorher || '')}</text>`;
+        if (e > a) s += `<rect x="${a}" y="${top - 12}" width="${e - a}" height="${base - top + 12}" rx="6" class="phb"/>`;
       }
+      const yt = T.nice(0, mx, 3).filter(v => v > 0);
+      for (const v of yt) s += `<path d="M0 ${Y(v)}H${w}" class="sgrid"/>`;
+      s += `<path d="${area(past)}" fill="url(#s-grad)"/><path d="${area(fut)}" fill="url(#s-grad)" opacity=".5"/>`;
+      s += `<path d="${line(fut)}" class="route plan"/><path d="${line(past)}" class="route"/><path d="M0 ${base}H${w}" class="sbase"/>`;
+      for (const v of yt) s += `<text x="${small ? 6 : 10}" y="${Y(v) - 5}" class="sax">${T.nf(v)}</text>`;
+      // Monate, jeder an seinem Ersten
+      const mb = (30.4 / span) * w,
+        jeder = Math.max(1, Math.ceil(32 / mb));
+      for (let m = D.first(x0), i = 0; m <= end; m = D.addM(m, 1), i++) {
+        const x = X(m);
+        if (m < x0 || i % jeder || x + 28 > w) continue;
+        s += `<path d="M${x} ${base}v6" class="sbase"/><text x="${x + 4}" y="${base + 18}" class="sax">${D.MO[+m.slice(5, 7) - 1]}</text>`;
+      }
+      const B = T.blocks();
       // FTP-Messpunkte, die neuesten zuerst beschriften
       let lx = 1e9;
       for (const x of T.tests()
@@ -137,7 +138,7 @@
       const now = T.loadAt(t, nur),
         nx = X(t),
         ny = Y(now.c);
-      s += `<path d="M${nx} ${ny}V${base + 9}" class="nowl"/><circle cx="${nx}" cy="${ny}" r="7" class="nowd"/><text x="${nx + 7}" y="${base - 9}" class="nowt">Heute</text>`;
+      s += `<path d="M${nx} ${ny}V${base}" class="nowl"/><circle cx="${nx}" cy="${ny}" r="7" class="nowd"/><text x="${nx + 7}" y="${base - 9}" class="nowt">Heute</text>`;
       s += `<line class="cross" x1="0" x2="0" y1="20" y2="${base}" visibility="hidden"/><rect class="hit" x="0" y="0" width="${w}" height="${h}" fill="transparent"/></svg>`;
       el.innerHTML = s;
       const cr = T.$('.cross', el),
@@ -150,13 +151,13 @@
         cr.setAttribute('x1', X(p.d));
         cr.setAttribute('x2', X(p.d));
         cr.setAttribute('visibility', 'visible');
-        const b = T.weekOf(B, p.d),
-          x = ev.find(q => q.date <= p.d && (q.to || q.date) >= p.d);
+        const q = T.weekOf(B, p.d),
+          x = ev.find(e => e.date <= p.d && (e.to || e.date) >= p.d);
         T.tip(e.clientX, r.top + 60, D.day(p.d) + p.d.slice(0, 4), [
           ['var(--ride)', T.nf(p.c), (nur ? 'Rad-Fitness' : 'Fitness') + (p.fut ? ' (Prognose)' : '')],
           ['', T.nf(p.f), 'Ermüdung'],
           ['', T.nf(T.formPct(p)) + ' %', 'Form'],
-          ...(b ? [['', b.b.name, b.w ? b.w.t : '']] : []),
+          ...(q ? [['', q.b.name, q.w ? q.w.t : '']] : []),
           ...(x ? [['', x.name, x.goal || x.res || '']] : [])
         ]);
       };
@@ -170,5 +171,54 @@
         T.openWeek(d);
       };
     });
+  };
+
+  /* ---------- Phasen des Trainingsplans ---------- */
+  // Je Phase eine Karte mit den geplanten Radstunden jeder Woche. Antippen zeigt ihr Ziel und hebt sie im Verlauf hervor
+  T.phasen = function (el, bild) {
+    const B = T.blocks(),
+      t = D.today(),
+      std = w => Math.max(0, +w.h || 0),
+      wo = b => (Array.isArray(b.weeks) ? b.weeks : []).filter(w => w && D.ok(w.from)),
+      max = Math.max(1, ...B.flatMap(b => wo(b).map(std))),
+      rennen = b => T.events().filter(e => !e.kind && /[AB]/.test(e.prio) && e.date >= b.from && e.date <= b.to),
+      jetzt = B.findIndex(b => b.from <= t && t <= b.to);
+    if (!B.length) return;
+    el.innerHTML = `<h2>Trainingsphasen</h2><ol>${B.map((b, i) => {
+      const r = rennen(b);
+      return `<li style="flex-grow:${Math.max(2, wo(b).length)}"><button type="button" class="ph${b.to < t ? ' war' : i === jetzt ? ' jetzt' : ''}" data-a="phase" data-i="${i}" aria-expanded="false" aria-controls="phinfo"${i === jetzt ? ' aria-current="step"' : ''}><b>${esc(b.k || b.name)}</b><small>ab ${esc(D.short(b.from))}</small><span class="wo" aria-hidden="true">${wo(
+        b
+      )
+        .map(
+          w =>
+            `<i${D.add(w.from, 6) < t ? ' class="war"' : w.from <= t ? ' class="jetzt"' : ''} style="height:${((std(w) / max) * 100).toFixed(0)}%"></i>`
+        )
+        .join(
+          ''
+        )}</span>${r.length ? `<span class="ziel" title="${esc(r.map(e => e.name).join(', '))}">${T.ic('flag')}</span>` : ''}</button></li>`;
+    }).join('')}</ol><div id="phinfo" aria-live="polite"></div>`;
+    // Auf schmalen Bildschirmen lassen sich die Karten schieben. Die laufende steht vorn, die davor schaut noch heraus
+    const ol = T.$('ol', el),
+      k = T.$$('li', el)[jetzt];
+    if (k) ol.scrollLeft = k.offsetLeft - ol.offsetLeft - 44;
+    T.ACT.phase = z => {
+      const an = z.getAttribute('aria-expanded') !== 'true',
+        b = B[+z.dataset.i],
+        h = wo(b).map(std),
+        r = rennen(b);
+      for (const x of T.$$('.ph', el)) x.setAttribute('aria-expanded', String(an && x === z));
+      T.$('#phinfo', el).innerHTML = an
+        ? `<div><h3>${esc(b.name)}</h3><p class="muted sm">${esc(
+            [
+              `${D.short(b.from)} bis ${D.short(b.to)}`,
+              h.some(Boolean) ? `${[Math.min(...h), Math.max(...h)].map(v => T.nf(v, v % 1 ? 1 : 0)).join(' bis ')} h Rad je Woche` : '',
+              ...r.map(e => e.name)
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          )}</p>${b.goal ? `<p>${esc(b.goal)}</p>` : ''}</div><button type="button" class="btn q" data-a="cal" data-m="woche" data-d="${esc(b.from)}">Zum Kalender</button>`
+        : '';
+      T.season(bild, an ? b : null);
+    };
   };
 })();

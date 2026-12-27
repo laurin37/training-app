@@ -177,6 +177,11 @@ test('Übersicht: Kennzahl führt zum Diagramm, die Woche zum Tag', async () => 
   const a = await welt().oeffne();
   assert.equal(a.$$('.wbar button').length, 7);
   assert.match(a.$('.wbar .heut').getAttribute('aria-label'), /^Mi 10\.3\.: .*geplant$/);
+  // Heute in der Mitte, drei Tage davor und danach
+  assert.deepEqual(
+    a.$$('.wbar button').map(b => b.dataset.d),
+    ['07', '08', '09', '10', '11', '12', '13'].map(d => '2027-03-' + d)
+  );
   assert.equal(a.$$('.kz svg').length, 4);
   for (const [z, sport] of [
     ['c-fit', 'alle'],
@@ -189,6 +194,29 @@ test('Übersicht: Kennzahl führt zum Diagramm, die Woche zum Tag', async () => 
     assert.deepEqual([a.T.ui.view, a.T.ui.sport], ['fortschritt', sport]);
     assert.ok(a.$('#' + z), z);
   }
+});
+
+test('Übersicht: Phase antippen zeigt ihr Ziel, noch einmal schließt es', async () => {
+  const w = welt(),
+    a = await w.oeffne(),
+    B = a.T.blocks(),
+    jetzt = B.findIndex(b => b.from <= HEUTE && HEUTE <= b.to),
+    karten = () => a.$$('.ph');
+  assert.equal(karten().length, B.length);
+  assert.deepEqual(
+    karten().map(k => k.getAttribute('aria-current') === 'step'),
+    Array.from(B, (_, i) => i === jetzt)
+  );
+  assert.doesNotMatch(a.text('.hero'), /Woche \d+ von/);
+  a.klick(karten()[jetzt]);
+  assert.ok(a.text('#phinfo').includes(B[jetzt].goal));
+  assert.equal(a.$$('.phb').length, 1);
+  a.klick(karten()[jetzt]);
+  assert.equal(a.text('#phinfo'), '');
+  assert.equal(a.$$('.phb').length, 0);
+  // Eine Woche ohne Datum hält die Übersicht nicht auf
+  w.lege('block/kaputt', { n: 99, name: 'Kaputt', from: '2028-01-03', to: '2028-01-09', weeks: [{ h: 5 }] });
+  assert.equal((await w.oeffne()).$$('.ph').length, B.length + 1);
 });
 
 test('Tag und Einheit sind getrennt: der Tag zählt auf, die Einheit zeigt alles und führt zurück', async () => {
