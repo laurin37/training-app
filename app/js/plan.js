@@ -1,5 +1,5 @@
 /* Trainingsplan: Phasen, Wochen mit ihren Einheiten, Kraftplan, Rennen, Zonen und Regeln.
-   Hier steht alles, was geplant ist. Was gemacht wurde, zeigen Kalender, „Fortschritt“ und „Analyse“ */
+   Hier steht alles, was geplant ist. Was gemacht wurde, zeigen Kalender und „Fortschritt“ */
 (function () {
   'use strict';
   const T = window.T,
@@ -152,6 +152,10 @@
   };
   Object.assign(T.ACT, {
     phase: z => T.go({ phase: z.dataset.id }, true),
-    rueckblick: z => T.go({ view: 'analyse', sport: 'ride', ana: 'einheiten', blk: z.dataset.id })
+    rueckblick: z => {
+      T.go({ view: 'fortschritt', sport: 'ride', auf: { ...T.ui.auf, 'ride-block': true }, blk: z.dataset.id });
+      const f = T.$('#th-ride-block');
+      if (f) f.scrollIntoView({ block: 'start' });
+    }
   });
 })();

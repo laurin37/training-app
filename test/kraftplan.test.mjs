@@ -95,7 +95,7 @@ test('Überspringen: Das nächste ist dran, im Kalender steht es auch, Rückgän
 test('Monat: gemacht und geplant, blättern, ein Tag führt in den Kalender', async () => {
   const a = await kraft(welt());
   assert.equal(a.$('.kmo'), null, 'die Kraft-Seite ist nur zum Planen und Trainieren da');
-  a.T.go({ view: 'fortschritt', sport: 'gym' });
+  a.T.go({ view: 'fortschritt', sport: 'gym', auf: { 'gym-kalender': true } });
   const tage = art => texte(a, `.kt.${art}`);
   assert.match(a.text('.kmo'), /^MoDiMi/);
   assert.deepEqual(tage('ja'), ['1OK 2', '5UK 2', '8OK 1']);
@@ -450,7 +450,8 @@ test('Rückblick: Übung wählen, antippen, Sätze je Muskel, Bestwerte', async 
   const a = await kraft(welt());
   a.T.go({ view: 'fortschritt' });
   a.klick('[data-a="sport"][data-s="gym"]');
-  assert.match(a.text('.kpi'), /Trainings pro Woche2,0.*Geplant pro Woche2,0.*Sätze pro Woche28/);
+  a.klick('[data-a="thema"][data-n="gym-uebungen"]');
+  assert.match(a.text(), /28 Sätze pro Woche im Schnitt/);
   const titel = () => a.$('.fig.wide h3').textContent;
   assert.match(titel(), /^Kreuzheben: zuletzt 95 kg × 6$/, 'zuerst eine schwere Übung');
   assert.ok(a.$('#c-ex svg'));
@@ -459,11 +460,11 @@ test('Rückblick: Übung wählen, antippen, Sätze je Muskel, Bestwerte', async 
   wahl.melde('change');
   assert.match(titel(), /^Klimmzüge mit Unterstützung/);
   assert.match(a.text('.fig.wide'), /5 kg weniger Hilfe/);
-  a.klick('[data-a="guebung"][data-n="Klimmzüge"]');
+  a.klick('.ueb [data-a="guebung"][data-n="Klimmzüge"]');
   assert.match(titel(), /^Klimmzüge: zuletzt 10 Wdh\.$/);
   // Fünfmal gemacht, eins davon in der Entlastungswoche
-  assert.match(a.text('[data-n="Klimmzüge"]'), /4 Trainings$/);
+  assert.match(a.text('.ueb [data-n="Klimmzüge"]'), /4 Trainings$/);
   assert.match(a.text(), /Bewusst leichte Trainings sind nicht dabei/);
-  assert.match(a.text('.muskeln'), /Brust2,8.*Rumpf2,8/);
-  assert.match(a.text(), /Neueste Bestwerte.*Bankdrücken\s?62,5 kg × 8/);
+  assert.match(a.text(), /Brust2,8.*Rumpf2,8/);
+  assert.match(a.text(), /neue Bestwerte.*Bankdrücken\s?62,5 kg × 8/);
 });

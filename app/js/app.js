@@ -12,18 +12,19 @@
       ['plan', 'plan', 'Plan'],
       ['kraft', 'gym', 'Kraft'],
       ['fortschritt', 'prog', 'Fortschritt'],
-      ['analyse', 'ana', 'Analyse'],
       ['einstellungen', 'regler', 'Einstellungen']
     ],
-    // Am Handy ist unten Platz für sechs. „Einstellungen“ steht dort oben rechts
+    // Am Handy ist unten Platz für fünf. „Einstellungen“ steht dort oben rechts
     LEISTEN = { nav: () => true, tabs: k => k !== 'einstellungen', oben: k => k === 'einstellungen' },
     BEREICH = { training: 'kraft', kraftplan: 'plan' }; // Ansichten innerhalb eines Bereichs
-  T.ui = { view: 'start', mode: 'woche', date: D.today(), sport: 'alle', range: '6m' };
+  T.ui = { view: 'start', mode: 'woche', date: D.today(), sport: 'alle', range: '12w' };
   const main = T.$('#main');
 
   /* ---------- Adresse und Navigation ---------- */
   const read = () => {
-    const h = decodeURIComponent(location.hash.slice(1)).replace(/^daten$/, 'einstellungen'), // hieß früher so
+    const h = decodeURIComponent(location.hash.slice(1))
+        .replace(/^daten$/, 'einstellungen')
+        .replace(/^analyse$/, 'fortschritt'), // hießen früher so
       m = h.match(/^tag-(\d{4}-\d\d-\d\d)$/),
       plan = h.match(/^kraftplan-(.+)$/),
       einheit = h.match(/^einheit-(.+)$/);
@@ -111,7 +112,6 @@
     kraftplan: () => T.viewKraftplan(main),
     training: () => T.viewTraining(main),
     fortschritt: () => T.viewProg(main),
-    analyse: () => T.viewAna(main),
     einstellungen: () => T.viewEinst(main)
   };
   // Beim Tippen nicht neu zeichnen. Ein Klick im Tages-Check ist dagegen schon gespeichert und hält nichts auf

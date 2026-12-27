@@ -1206,12 +1206,6 @@ svg text {
 .kgneu .btn {
   width: auto;
 }
-.rest {
-  margin-top: 26px;
-}
-.rest > .figs {
-  margin-top: 16px;
-}
 .besch > .form {
   margin-top: 8px;
 }
@@ -1633,7 +1627,7 @@ dialog .in {
   opacity: 0.82;
 }
 
-/* Analyse */
+/* Notizen von Claude */
 .ins {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2000,7 +1994,7 @@ table.nw td:last-child {
   }
 }
 
-/* Puls prüfen und Analyse */
+/* Puls prüfen */
 .pulsz {
   justify-content: space-between;
   margin-top: 6px;
@@ -2863,7 +2857,7 @@ body:has(#laeuft:not([hidden], .pause)) main {
   }
 }
 
-/* Analyse: Kacheln, Einheiten als Reihe, Farbtafel */
+/* Fortschritt: Kacheln, Themen zum Aufklappen, Einheiten als Reihe, Farbtafel */
 .ana {
   gap: 10px;
 }
@@ -2872,6 +2866,48 @@ body:has(#laeuft:not([hidden], .pause)) main {
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   gap: 10px;
   margin-top: 14px;
+}
+.themen {
+  padding-top: 0;
+}
+.thema {
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 70px;
+}
+.thema:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.thema > h2 > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 68px;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: left;
+}
+.thema > h2 small {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--ink2);
+}
+.thema > h2 .ic {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  transition: transform 0.15s;
+}
+.thema > h2 [aria-expanded='true'] .ic {
+  transform: rotate(90deg);
+}
+.thema > .inhalt {
+  padding: 8px 0 34px;
 }
 .kacheln li {
   display: grid;
@@ -3039,6 +3075,9 @@ body:has(#laeuft:not([hidden], .pause)) main {
   .kacheln {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
+  }
+  .kacheln li:last-child:nth-child(odd) {
+    grid-column: 1/-1;
   }
   .ana .seg,
   .einzel .seg {
