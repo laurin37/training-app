@@ -1,4 +1,4 @@
-/* Saison auf der Übersicht: Rad-Fitness mit Prognose, Rennen als Fahnen, darunter die FTP. Das FTP-Bild zeigt auch „Fortschritt“ */
+/* Saison auf der Übersicht: Rad-Fitness mit Prognose, Rennen als Fahnen, wahlweise die FTP. Das FTP-Bild zeigt auch „Fortschritt“ */
 (function () {
   'use strict';
   const T = window.T,
@@ -108,7 +108,8 @@
         const i = big.indexOf(f),
           q = i >= 0 ? pos[i] : null;
         if (!q) {
-          s += `<path d="M${f.px} ${f.py}V${f.py - 18}" class="pole"/><path d="M${f.px} ${f.py - 18}l9 4-9 4z" class="pen${f.A ? ' a' : ''}"/>`;
+          const b = f.px > w - 12 ? -9 : 9; // am rechten Rand weht die Fahne nach links
+          s += `<path d="M${f.px} ${f.py}V${f.py - 18}" class="pole"/><path d="M${f.px} ${f.py - 18}l${b} 4 ${-b} 4z" class="pen${f.A ? ' a' : ''}"/>`;
           return;
         }
         const [y, r] = q,
@@ -137,7 +138,7 @@
         T.tip(e.clientX, r.top + 60, D.day(p.d) + p.d.slice(0, 4), [
           ['var(--ride)', T.nf(p.c), (nur ? 'Rad-Fitness' : 'Fitness') + (p.fut ? ' (Prognose)' : '')],
           ['', T.nf(p.f), 'Ermüdung'],
-          ['', T.nf(T.formPct(p)) + ' %', 'Form'],
+          ['', T.formZahl(p), 'Form'],
           ...(q ? [['', q.b.name, q.w ? q.w.t : '']] : []),
           ...(x ? [['', x.name, x.goal || x.res || '']] : [])
         ]);
@@ -162,12 +163,14 @@
     const l = T.events().filter(e => !e.done && !e.kind && e.date > m.heute && e.date <= m.bis);
     return l.find(e => e.prio === 'A') || l[0] || { date: m.bis };
   };
-  // Überschrift und eine Zeile zum Bild
+  // Überschrift und eine Zeile zum Bild, dazu Tag und Spanne für den Kopf der Übersicht
   T.ftpText = m => {
     const e = ziel(m),
       r = m.at(e.date),
       n = m.tests.length;
     return {
+      ziel: e.date,
+      spanne: spanne(r),
       titel: `FTP indoor ${e.bis ? `bis ${e.bis}` : `am ${D.mid(e.date)}`}: etwa ${spanne(r)}`,
       kurz: `Geschätzt aus ${n} ${n === 1 ? 'Test' : 'Tests'} und deinem Radtraining. Heute etwa ${w0(m.at(m.heute).w)}, eingestellt sind ${w0(T.ftpAt(T.S.cfg, m.heute, true))}, outdoor ${w0(T.ftpAt(T.S.cfg, m.heute, false))}`
     };

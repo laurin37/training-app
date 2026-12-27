@@ -26,6 +26,15 @@ App im Browser  ⇄  training-daten (privat)  ⇄  GitHub Action „Abgleich“ 
 4. **MyWhoosh und Wahoo verbinden:** In den Einstellungen von Intervals.icu müssen beide verbunden sein, mit Hochladen der geplanten und Herunterladen der fertigen Einheiten.
 5. **App öffnen:** Sie führt durch das Anlegen des Zugangsschlüssels. Der gilt nur für `training-daten`, bleibt im Browser und läuft nach einem Jahr ab. Am iPhone die App zuerst auf den Home-Bildschirm legen und dort verbinden.
 
+## Was wo steht
+
+- **Übersicht:** Noch wie viele Tage, vier Werte, heute mit dem Tages-Check, die Tage davor und danach und die Saison als Bild, wahlweise mit Fitness oder FTP.
+- **Kalender:** Monat, Woche, Tag und jede Einheit für sich. Einheiten verschiebst, planst und trägst du hier ein.
+- **Plan:** Phasen und Wochen, Rennen und Termine, Kraftplan, Zonen und wie du mit Claude planst.
+- **Kraft:** Trainieren, sonst nichts.
+- **Fortschritt:** Was sich verändert hat, erst für alle Sportarten, dann für jede einzeln. Oben stehen wenige Bilder, der Rest liegt darunter zum Aufklappen. FTP-Tests trägst du bei „Rad“ ein, dein Gewicht bei „Alle“.
+- **Einstellungen** (Regler oben rechts): Sportarten ausblenden, Pulsgrenzen, Verbindung zu Intervals.icu, Sicherung.
+
 ## Krafttraining
 
 Krafttraining planst, machst und siehst du ganz in der App, ohne Umweg über Intervals.icu.
@@ -33,10 +42,10 @@ Krafttraining planst, machst und siehst du ganz in der App, ohne Umweg über Int
 - **Pläne:** Unter „Plan“ liegen beliebig viele Trainingspläne, einer ist aktiv. Den ersten legst du aus deinen letzten Trainings oder aus einer Vorlage an. Auch Claude kann im Daten-Repository Pläne schreiben und ändern.
 - **Training:** Das nächste steht oben, du startest oder überspringst es. Gewicht und Wiederholungen sind für jeden Satz vorausgefüllt: erst mehr Wiederholungen, dann mehr Gewicht. Nach jedem Haken läuft die Pause, die für diese Übung eingestellt ist.
 - **Entlastung:** „Leicht starten“ nimmt je Übung einen Satz und gut 10 % Gewicht weniger. Danach geht es vom letzten normalen Training aus weiter.
-- **Anstrengung:** Am Ende tippst du an, wie anstrengend es war. Daraus und aus der Dauer schätzt die App die Belastung, damit Kraft in Fitness, Ermüdung und Form mitzählt. Die Werte nur fürs Rad stehen unter „Fortschritt“, Rad.
+- **Anstrengung:** Am Ende tippst du an, wie anstrengend es war. Daraus und aus der Dauer schätzt die App die Belastung, damit Kraft in Fitness, Ermüdung und Form mitzählt. Das Saisonbild auf der Übersicht und die FTP-Prognose rechnen nur mit dem Rad.
 - **Schlechter Empfang:** Ein laufendes Training liegt auf dem Gerät, braucht kein Netz und übersteht einen Neustart der App.
 - **Bildschirm und Ton:** Während eines Trainings bleibt der Bildschirm an, am iPhone als App auf dem Home-Bildschirm ab iOS 18.4 und nicht im Stromsparmodus. Der Ton am Ende der Pause kommt nur, solange die App offen und das iPhone nicht stumm geschaltet ist.
-- **Rückblick:** Unter „Fortschritt“, Kraft siehst du, was sich gegenüber den Wochen davor geändert hat, Gewichte je Übung und Sätze pro Woche. Bestwerte und der Kalender deiner Trainings stehen darunter zum Aufklappen.
+- **Rückblick:** Unter „Fortschritt“, Kraft siehst du, was sich gegenüber den Wochen davor geändert hat, Gewichte je Übung und Sätze pro Woche. Alle Übungen mit Entwicklung und Bestwert stehen darunter zum Aufklappen.
 
 ## Kosten
 

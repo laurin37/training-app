@@ -202,9 +202,9 @@
     const i = D.diff(L[0].d, d);
     return L[Math.max(0, Math.min(L.length - 1, i))];
   };
+  // Eine Woche ab Montag m: Sekunden je Sportart (soll, ist), Belastung geplant, gemacht und davon Rad (tS, tI, tR), Einheiten (ses, d erledigt)
   T.weekStat = m => {
-    const t = D.today(),
-      r = { soll: {}, ist: {}, tS: 0, tI: 0, tR: 0, lmh: [0, 0, 0], wo: [0, 0], sl: [0, 0, 0], n: 0, d: 0, ses: 0 };
+    const r = { soll: {}, ist: {}, tS: 0, tI: 0, tR: 0, d: 0, ses: 0 };
     for (let i = 0; i < 7; i++) {
       const d = D.add(m, i),
         x = T.dayOf(d);
@@ -216,16 +216,12 @@
         }
         r.soll[p.sport] = (r.soll[p.sport] || 0) + (p.dur || 0);
         r.tS += T.tssVon(p);
-        const q = p.sport === 'ride' && T.planOf(p);
-        if (q) q.lmh.forEach((v, k) => (r.sl[k] += v));
       }
       for (const a of T.actsBy().get(d) || []) {
         r.tI += T.tssVon(a);
         if (a.sport === 'ride') r.tR += a.tss || 0;
         if (a.cm) continue;
         r.ist[a.sport] = (r.ist[a.sport] || 0) + a.sec;
-        if (a.sport === 'ride') r.wo[T.drin(a)] += a.sec; // [outdoor, indoor]
-        if (a.lmh) a.lmh.forEach((v, k) => (r.lmh[k] += v));
       }
     }
     return r;

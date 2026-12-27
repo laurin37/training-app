@@ -95,7 +95,7 @@
   T.gymPlaene = (l, aktiv) =>
     `<ul class="plaene">${[...l.filter(p => p === aktiv), ...l.filter(p => p !== aktiv)]
       .map(
-        p => `<li><div><h3>${esc(p.name)}</h3><p class="muted sm">${p === aktiv ? '' : 'nicht aktiv · '}${viele(p.tage.length, 'Training', 'Trainings')}${p !== aktiv && p.tage.length ? ': ' + esc(p.tage.map(t => t.name).join(', ')) : ''}</p></div>
+        p => `<li><div><h3>${esc(p.name)}</h3><p class="muted sm">${p === aktiv ? '' : 'nicht aktiv · '}${viele(p.tage.length, 'Training', 'Trainings')}${p.tage.length ? ': ' + esc(p.tage.map(t => t.name).join(', ')) : ''}</p></div>
     ${p === aktiv ? `<span class="st ok">${ic('check')}aktiv</span>` : `<button type="button" class="btn q" data-a="gaktiv" data-p="${esc(p.id)}">Aktivieren</button>`}<button type="button" class="ib" data-a="gplan" data-p="${esc(p.id)}" aria-label="${esc(p.name)} bearbeiten">${ic('edit')}</button></li>`
       )
       .join(
@@ -176,7 +176,8 @@
     while (da.includes(von + i)) i++;
     return von + i;
   };
-  const kennung = name => {
+  // Dateiname aus einem Namen, noch nicht vergeben in der Sammlung m
+  T.kennung = (name, m, sonst) => {
     const k =
       K.key(name)
         .replace(/ä/g, 'ae')
@@ -185,8 +186,8 @@
         .replace(/ß/g, 'ss')
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '')
-        .slice(0, 40) || 'plan';
-    return S.gym.has(k) ? frei(k + '-', [...S.gym.keys()]) : k;
+        .slice(0, 40) || sonst;
+    return m.has(k) ? frei(k + '-', [...m.keys()]) : k;
   };
 
   /* ---------- Fenster: Plan, Training, Übung ---------- */
@@ -226,7 +227,7 @@
             ? vorlage.tage
             : [],
       name = T.$('#np-name', f).value.trim() || (vorlage ? vorlage.name : 'Mein Trainingsplan'),
-      id = kennung(name),
+      id = T.kennung(name, S.gym, 'plan'),
       erster = !S.gym.size;
     T.$('#dlg').close();
     T.put('gym', id, { name, ...(erster ? { seit: D.now() } : {}), tage }).catch(() => {});
@@ -415,7 +416,7 @@
     gkopie: b => {
       const o = S.gym.get(b.dataset.p),
         name = `${o.name || 'Trainingsplan'}, Kopie`,
-        id = kennung(name);
+        id = T.kennung(name, S.gym, 'plan');
       T.put('gym', id, { name, info: o.info, tage: o.tage }).catch(() => {});
       T.toast('Kopie angelegt, du siehst sie hier');
       T.go({ gp: id });

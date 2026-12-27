@@ -527,14 +527,6 @@ svg text {
 #phasen:empty {
   padding: 0 0 20px;
 }
-.hero .sh {
-  font-size: 17px;
-  margin: 18px max(16px, calc((100vw - 1240px) / 2)) 0;
-}
-#phasen h2 {
-  font-size: 17px;
-  margin-bottom: 10px;
-}
 #phasen ol {
   display: flex;
   gap: 6px;
@@ -655,6 +647,10 @@ svg text {
   line-height: 1.25;
   overflow-wrap: anywhere;
   hyphens: auto;
+}
+.ses .t,
+.ses .d {
+  grid-column: 2;
 }
 .ses .d {
   font-size: 14px;
@@ -828,6 +824,10 @@ svg text {
   line-height: 1.35;
   padding: 0 3px;
 }
+/* Kurze Tageskarten auf der Übersicht */
+.wk.kurz .dayc {
+  min-height: 44px;
+}
 .mo {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr)) 116px;
@@ -939,37 +939,8 @@ svg text {
   display: grid;
   gap: 10px;
 }
-.dl {
-  display: grid;
-  grid-template-columns: 92px minmax(0, 1fr);
-  gap: 12px;
-  padding: 12px 0;
-  border-top: 1px solid var(--line);
-}
-.dl:first-child {
-  border-top: 0;
-}
-.dl .when {
-  font-weight: 700;
-  border: 0;
-  background: none;
-  text-align: left;
-  padding: 6px 0;
-  align-self: start;
-  min-height: 44px;
-}
-.dl .when small {
-  display: block;
-  font-weight: 600;
-  color: var(--ink2);
-  font-size: 13px;
-}
-.dl.today .when {
-  color: var(--ride);
-}
-.dl > div {
-  display: grid;
-  gap: 8px;
+.stand7 {
+  max-width: 640px;
 }
 .meters {
   display: grid;
@@ -995,7 +966,7 @@ svg text {
   border-radius: 6px;
 }
 
-/* Übersicht: Heute mit Tages-Check, darunter die letzten und die nächsten Einheiten */
+/* Übersicht: Heute mit Tages-Check */
 .heute article + article,
 .heute :not(.head) + .sonst {
   margin-top: 18px;
@@ -1010,7 +981,6 @@ svg text {
   grid-column: 3;
 }
 @media (min-width: 981px) {
-  /* gleich breit, so steht die Trennlinie über dem Anfang von „Als Nächstes“ */
   .heute .two {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: stretch;
@@ -1030,89 +1000,39 @@ svg text {
     border-top: 1px solid var(--line);
   }
 }
+/* Tages-Check: Beine und Schlaf nebeneinander, darunter das Aufklappbare */
+.form.check {
+  gap: 0;
+}
+.check > .besch,
+.check > label:last-child:not(:nth-child(2)) {
+  grid-column: 1/-1;
+  margin-top: 10px;
+}
+.check .neben {
+  grid-template-columns: minmax(0, 1fr) 110px;
+  align-items: center;
+}
+.check .falsch {
+  grid-column: 1/-1;
+}
 @media (min-width: 721px) {
   /* Beschriftung, Eingabe und der Grund, falls eine Zahl nicht passt, stehen je auf einer Höhe */
-  .form.kurz {
+  .form.check {
     grid-template: repeat(3, auto) / minmax(0, 1fr) 140px;
     gap: 0 14px;
   }
-  .form.kurz > .fld {
+  .check > .fld:nth-child(-n + 2) {
     grid-row: span 3;
     grid-template-rows: subgrid;
     align-items: end;
   }
 }
 @media (max-width: 720px) {
-  .form.kurz > label {
+  .check > label:nth-child(2) {
     grid-template-columns: minmax(0, 1fr) 110px;
     align-items: center;
-  }
-  .form.kurz .falsch {
-    grid-column: 1/-1;
-  }
-}
-.paar {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: auto repeat(3, auto);
-  gap: 10px clamp(10px, 3vw, 44px);
-}
-.paar > div {
-  display: grid;
-  grid-template-rows: subgrid;
-  grid-row: span 4;
-}
-.paar > div > p {
-  grid-row: span 3;
-}
-.paar .ses .w {
-  font-weight: 600;
-  font-size: 14px;
-  color: var(--ink2);
-}
-@media (min-width: 721px) {
-  .paar .ses {
-    grid-template-columns: 34px minmax(0, 1fr) auto auto;
-    align-content: center;
-  }
-  .paar .ses .t,
-  .paar .ses .d {
-    grid-column: 2;
-  }
-  .paar .ses .w {
-    grid-row: 1/3;
-    grid-column: 3;
-  }
-  .paar .ses .st {
-    grid-column: 4;
-  }
-}
-@media (max-width: 720px) {
-  .paar .ses {
-    grid-template-columns: 28px minmax(0, 1fr) auto;
-    padding: 9px;
-    align-content: start;
-  }
-  .paar .ses .tile {
-    grid-row: 1;
-    width: 28px;
-    height: 28px;
-  }
-  .paar .ses .tile .ic {
-    width: 18px;
-    height: 18px;
-  }
-  .paar .ses .w {
-    grid-row: 1;
-    grid-column: 2;
-  }
-  .paar .ses .st {
-    grid-row: 1;
-    grid-column: 3;
-  }
-  .paar .ses .t,
-  .paar .ses .d {
-    grid-column: 1/-1;
+    margin-top: 12px;
   }
 }
 
@@ -1175,6 +1095,9 @@ svg text {
   color: var(--warn);
 }
 /* Ampel für heute: Farbe, Symbol und Wort */
+[data-ampel]:empty {
+  display: none;
+}
 .ampel {
   display: flex;
   gap: 10px;
@@ -1212,6 +1135,11 @@ svg text {
 }
 .besch > .form {
   margin-top: 8px;
+}
+.besch summary small {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--ink2);
 }
 .lziel {
   max-width: 640px;
@@ -1285,6 +1213,25 @@ svg text {
 }
 .facts dd {
   line-height: 1.45;
+}
+/* Kurze Angaben untereinander, Name links */
+.zeilen {
+  margin-top: 10px;
+}
+.zeilen > div {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 2px 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+.zeilen dt {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+.zeilen dd {
+  overflow-wrap: anywhere;
 }
 .plot {
   margin-top: 14px;
@@ -1444,7 +1391,8 @@ td {
 }
 .f2 {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  align-items: end;
   gap: 14px;
 }
 .fld {
@@ -1783,6 +1731,35 @@ dialog .in {
     grid-row: 1/3;
     grid-column: 3;
   }
+  .wk.kurz {
+    gap: 4px;
+  }
+  .wk.kurz .dayc {
+    grid-template-columns: 68px minmax(0, 1fr);
+    gap: 4px;
+    padding: 4px 6px;
+  }
+  .wk.kurz .dcs {
+    align-content: center;
+  }
+  .wk.kurz .ses {
+    grid-template-columns: 28px minmax(0, 1fr) auto auto;
+    min-height: 44px;
+    padding: 6px 8px;
+  }
+  .wk.kurz .ses .tile {
+    grid-row: 1;
+    width: 28px;
+    height: 28px;
+  }
+  .wk.kurz .ses .d {
+    grid-row: 1;
+    grid-column: 3;
+  }
+  .wk.kurz .ses .st {
+    grid-row: 1;
+    grid-column: 4;
+  }
   .mo {
     grid-template-columns: repeat(7, minmax(0, 1fr));
   }
@@ -1876,9 +1853,6 @@ dialog .in {
   .uh > .st {
     grid-column: 2;
   }
-  .dl {
-    grid-template-columns: 70px minmax(0, 1fr);
-  }
   table {
     font-size: 14px;
   }
@@ -1959,17 +1933,13 @@ table.nw td:last-child {
 .evl li:last-child {
   border-bottom: 1px solid var(--line);
 }
-.evl summary,
-.evl .ohne {
+.evl summary {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: 60px;
   padding: 8px 0;
   font-weight: 400;
-}
-.evl .ohne {
-  padding-left: 23px;
 }
 .evl span:first-child {
   flex: 1;
@@ -1987,10 +1957,10 @@ table.nw td:last-child {
   font-weight: 800;
 }
 .evl details > p {
-  padding: 0 0 14px 23px;
+  padding: 0 0 10px 23px;
 }
-.ins details > ul > li:last-child {
-  border-bottom: 0;
+.evl details > .btn {
+  margin: 0 0 14px 23px;
 }
 @media (max-width: 720px) {
   .hero .top {
@@ -2000,8 +1970,13 @@ table.nw td:last-child {
 
 /* Puls prüfen */
 .pulsz {
+  flex-wrap: nowrap;
+  max-width: 560px;
   justify-content: space-between;
   margin-top: 6px;
+}
+.pulsz .btn {
+  flex: none;
 }
 .puls {
   margin-top: 16px;
@@ -2194,48 +2169,6 @@ details.tag > :not(summary) {
 }
 .ueb.wahl.breit small {
   grid-column: 1/3;
-}
-.kmo {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
-}
-.kmo .wh {
-  padding: 2px 0;
-  font-size: 13px;
-  font-weight: 700;
-  text-align: center;
-  color: var(--ink2);
-}
-.kt {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  min-height: 48px;
-  padding: 2px 0;
-  border: 1.5px solid transparent;
-  border-radius: 8px;
-  background: none;
-  font-size: 14px;
-  line-height: 1.25;
-  font-variant-numeric: tabular-nums;
-}
-.kt span {
-  max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 700;
-}
-.kt.soll {
-  border-color: var(--c);
-}
-.kt.heute {
-  background: var(--sky);
-}
-.kt.ja {
-  background: var(--c);
-  color: var(--paper);
 }
 .plaene li {
   display: grid;
@@ -2705,7 +2638,29 @@ body:has(#laeuft:not([hidden], .pause)) main {
   }
 }
 
-/* Übersicht: Kennzahlen mit kleinem Verlauf, die Woche als Säulen */
+/* Übersicht: oben Kennzahlen mit kleinem Verlauf, unten ein Bild für die Saison */
+.hero.kopfz {
+  padding-bottom: clamp(16px, 2.4vw, 30px);
+}
+.hero.kopfz .top {
+  margin: 0;
+}
+.hero.saison .top {
+  align-items: start;
+  margin-bottom: 10px;
+}
+.saison .innen {
+  margin: 0 max(16px, calc((100vw - 1240px) / 2));
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--paper);
+}
+.hero.saison:has(.innen) {
+  padding-bottom: 24px;
+}
+.band.rund {
+  padding-top: 0;
+}
 .kzs {
   display: grid;
   grid-template-columns: repeat(4, minmax(118px, 1fr));
@@ -2759,93 +2714,15 @@ body:has(#laeuft:not([hidden], .pause)) main {
 .hinw > p {
   margin-top: 8px;
 }
+.hinw > h3 {
+  margin: 22px 0 6px;
+}
 .panel.hinw {
   padding-block: 10px;
-}
-.wbar {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
-}
-.wbar button {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  border: 0;
-  border-radius: 10px;
-  padding: 8px 0;
-  background: none;
-}
-.wbar button:hover {
-  background: var(--paper);
-}
-.wbar .heut {
-  background: var(--sky);
-}
-.wbar .s {
-  position: relative;
-  width: min(44px, 70%);
-  height: 110px;
-  margin-top: 20px;
-  border-bottom: 1px solid var(--ink2);
-}
-.wbar .s > * {
-  position: absolute;
-  inset: auto 0 0;
-}
-.wbar .s > small {
-  inset-inline: -12px;
-  text-align: center;
-  font-size: 13px;
-  font-weight: 700;
-}
-.wbar .soll {
-  border-top: 2.5px solid var(--ink);
-  margin-inline: -4px;
-}
-/* Solange nichts gemacht ist, füllt sich die geplante Zeit hell */
-.wbar .leer + .soll {
-  background: linear-gradient(var(--paper) 0 0) center / calc(100% - 8px) 100% no-repeat;
-}
-.wbar .ist {
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 2px;
-  border-radius: 5px 5px 0 0;
-  overflow: hidden;
-}
-.wbar .ist i {
-  background: var(--c);
-  min-height: 2px;
-}
-.wbar .sy {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  min-height: 24px;
-  color: var(--ink2);
-}
-.wbar .sy .ic {
-  width: 19px;
-  height: 19px;
-  color: var(--c);
-}
-.wbar b {
-  font-size: 14px;
-  line-height: 1.3;
-}
-.wbar b small {
-  display: block;
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--ink2);
 }
 @media (max-width: 1180px) {
   #phasen {
     padding-inline: 0;
-  }
-  #phasen h2 {
-    margin-inline: 16px;
   }
   #phasen ol {
     padding-inline: 16px;
@@ -2855,9 +2732,26 @@ body:has(#laeuft:not([hidden], .pause)) main {
   }
 }
 @media (max-width: 720px) {
+  /* Vier nebeneinander ohne Verlauf: „Heute“ soll ohne Schieben zu sehen sein */
   .kzs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+    gap: 6px;
+    flex-basis: 100%;
+  }
+  .kz {
+    padding: 8px 5px;
+    border-radius: 10px;
+  }
+  .kz > span,
+  .kz > small {
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  .kz > b {
+    font-size: 19px;
+  }
+  .kz > i {
+    display: none;
   }
 }
 
@@ -2954,36 +2848,6 @@ body:has(#laeuft:not([hidden], .pause)) main {
 }
 .spur.soll i {
   position: relative;
-}
-/* Davor und jetzt untereinander */
-.spur.zwei {
-  display: grid;
-  gap: 2px;
-  height: 18px;
-}
-.muskeln strong small {
-  font-size: 13px;
-  font-weight: 400;
-}
-/* Mehr nach rechts, weniger nach links */
-.spur.mitte {
-  background: linear-gradient(var(--ink2), var(--ink2)) center / 1.5px 100% no-repeat;
-}
-.spur.mitte i {
-  position: absolute;
-  left: 50%;
-}
-.spur.mitte i.minus {
-  left: auto;
-  right: 50%;
-  border-radius: 4px 0 0 4px;
-  background: var(--other);
-}
-.muskeln .lnk {
-  overflow-wrap: anywhere;
-  hyphens: auto;
-  min-height: 44px;
-  text-align: left;
 }
 .urteile {
   display: grid;
@@ -3193,13 +3057,14 @@ body:has(#laeuft:not([hidden], .pause)) main {
   gap: 2px 10px;
   align-items: center;
 }
-.pwo .wt small,
 .pwo .wn {
+  display: grid;
+  text-align: right;
+}
+.pwo .wt span,
+.pwo .wn span {
   font-size: 14px;
   color: var(--ink2);
-}
-.pwo .wn {
-  text-align: right;
 }
 .pwo .dran {
   padding: 1px 9px;
@@ -3207,38 +3072,41 @@ body:has(#laeuft:not([hidden], .pause)) main {
   background: var(--sky);
   font-size: 13px;
 }
-.pwo .ses {
-  grid-template-columns: 34px minmax(0, 1fr) auto auto;
+.pwo .wt .dran {
+  font-size: 13px;
+  color: var(--ink);
 }
-.pwo .ses .t,
-.pwo .ses .d {
+/* Eine Einheit je Zeile: Tag, Sport, Name, Dauer */
+.pwo > .list {
+  gap: 4px;
+}
+.pwo .ses {
+  grid-template-columns: 62px 28px minmax(0, 1fr) auto minmax(18px, auto);
+  min-height: 44px;
+  padding: 6px 10px;
+}
+.pwo .ses > * {
+  grid-row: 1;
+}
+.pwo .ses .tile {
   grid-column: 2;
+  width: 28px;
+  height: 28px;
 }
 .pwo .ses .w {
-  grid-row: 1/3;
-  grid-column: 3;
+  grid-column: 1;
   font-weight: 600;
   font-size: 14px;
   color: var(--ink2);
 }
-.pwo .ses .st {
+.pwo .ses .t {
+  grid-column: 3;
+}
+.pwo .ses .d {
   grid-column: 4;
 }
-.ktag {
-  border-top: 1px solid var(--line);
-}
-.ktag small {
-  display: block;
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--ink2);
-}
-.ktag > summary {
-  min-height: 56px;
-  padding: 6px 0;
-}
-.ktag > .ueb {
-  padding: 0 0 10px 23px;
+.pwo .ses .st {
+  grid-column: 5;
 }
 .regeln {
   padding: 0 0 8px 20px;
@@ -3260,5 +3128,14 @@ body:has(#laeuft:not([hidden], .pause)) main {
   .plan table.nw td,
   .plan table.nw th {
     padding-right: 6px;
+  }
+  .plan table.nw .name {
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+}
+@media (max-width: 420px) {
+  .f2 input[type='date'] {
+    padding-inline: 8px 5px;
   }
 }

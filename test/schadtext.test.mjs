@@ -89,7 +89,8 @@ const tag = date => app.T.go({ view: 'kalender', mode: 'tag', date }),
   // mit allen Themen aufgeklappt
   analyse = sport => app.T.go({ view: 'fortschritt', sport, range: '12w', auf: new Proxy({}, { get: () => true }) });
 const ZEIGE = {
-  start: () => app.T.go({ view: 'start' }),
+  start: () => app.T.go({ view: 'start', saison: 'fit' }),
+  startftp: () => app.T.go({ view: 'start', saison: 'ftp' }),
   woche: () => kalender('woche'),
   monat: () => kalender('monat'),
   heute: () => tag(HEUTE),
@@ -118,6 +119,8 @@ const ZEIGE = {
   eintrag: () => app.T.logDlg({ a: app.T.acts().find(a => a.id === kraft.id), d: HEUTE }),
   gemacht: () => app.T.logDlg({ p: app.T.plans().find(p => p.sport === 'gym' && p.date > HEUTE), d: HEUTE }),
   verschieben: () => app.T.moveDlg(plan.id),
+  termin: () => app.T.terminDlg('alt'),
+  ftptest: () => app.T.testDlg(app.T.acts().find(a => a.best)),
   // Krafttraining: Übersicht, Plan mit seinen Fenstern und ein laufendes Training
   plan: () => app.T.go({ view: 'plan' }),
   trainings: () => app.T.go({ view: 'kraft' }),
@@ -161,6 +164,7 @@ const TAGE = ['heute', 'fahrt', 'kraft', 'krafttag', 'lauf', 'geplant', 'ausgefa
       'schwimmen',
       'eintrag',
       'gemacht',
+      'ftptest',
       'trainings'
     ],
     plan: [
@@ -179,11 +183,11 @@ const TAGE = ['heute', 'fahrt', 'kraft', 'krafttag', 'lauf', 'geplant', 'ausgefa
       'laeuftFrei'
     ],
     gym: ['start', 'plan', 'heute', 'kraft', 'gym', 'trainings', 'trainingsplan', 'planname', 'planTraining', 'planUebung', ...LAEUFT],
-    config: ['start', 'plan', 'geplant', 'alle', 'rad', 'daten'],
+    config: ['start', 'startftp', 'plan', 'geplant', 'alle', 'rad', 'daten', 'ftptest'],
     day: ['start', 'heute', 'krafttag', 'fahrt', 'alle', 'rad'],
     block: ['start', 'plan', 'woche', 'monat', 'geplant'],
-    event: ['start', 'plan', 'woche', 'monat', 'alle', 'rad', 'laufen'],
-    test: ['start', 'alle', 'rad', 'daten'],
+    event: ['start', 'startftp', 'plan', 'termin', 'woche', 'monat', 'alle', 'rad', 'laufen'],
+    test: ['start', 'startftp', 'alle', 'rad', 'daten'],
     insight: ['analyse'],
     coach: ['start', 'plan', 'heute'],
     meta: ['start', 'geplant', 'fahrt', 'daten']

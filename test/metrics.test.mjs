@@ -124,6 +124,41 @@ test('Belastung: Kraft zählt über Dauer und Anstrengung, das Rad bleibt für s
   assert.deepEqual(letzte([plan, kraft], '', [gym, rad, { ...gym, id: 'g2', date: t, rpe: 5 }]), [86, 85]);
   assert.deepEqual(letzte([{ ...plan, status: 'skipped' }], '', [gym, rad]), [86, 0]);
 });
+test('Form: in den ersten sechs Wochen ohne Wert, danach der Abstand von Fitness und Ermüdung', () => {
+  const t = '2027-03-10',
+    acts = Array.from({ length: 60 }, (_, i) => ({ id: 'a' + i, date: D.add(t, i - 59), sport: 'ride', sec: 3600, tss: 60 })),
+    L = T.load(acts, [], [], t, t);
+  assert.equal(L.length, 60);
+  assert.equal(
+    L.findIndex(x => T.formPct(x) != null),
+    42
+  );
+  for (const x of [L[10], null]) assert.deepEqual([T.formZahl(x), T.formText(T.formPct(x))], ['–', 'noch zu früh']);
+  assert.deepEqual(
+    [59, 40, 50].map(f => T.formZahl({ c: 50, f })),
+    ['−18\u00a0%', '+20\u00a0%', '0\u00a0%']
+  );
+});
+test('Pause vor dem Lauf: Vergleich erst ab je drei Läufen mit und ohne Schmerzen', () => {
+  const acts = [
+      ['2027-02-01', 'schmerzfrei'],
+      ['2027-02-03', 'tut weh'],
+      ['2027-02-07', 'ohne Schmerzen'],
+      ['2027-02-09', 'Schmerzen'],
+      ['2027-02-14', 'schmerzfrei'],
+      ['2027-02-15', 'mit Schmerzen'],
+      ['2027-02-19', 'ohne Schmerzen'],
+      ['2027-02-22', 'schöne Runde'] // ohne Angabe
+    ].map(([date, txt]) => ({ id: date, date, start: '07:00', sport: 'run', sec: 1800, km: 5, txt })),
+    pause = l => T.B.laufPause({ acts: l, days: new Map(), today: '2027-03-10' }),
+    p = pause(acts);
+  assert.deepEqual([p.ohne, p.mit, p.n], [4, 2, 6]);
+  assert.ok(p.p > 0 && p.p <= 1);
+  assert.deepEqual([p.tage.has('2027-02-01'), p.tage.get('2027-02-03'), p.tage.get('2027-02-22')], [false, 2, 3]);
+  const wenig = pause(acts.slice(0, 5));
+  assert.deepEqual([wenig.mit, wenig.p, wenig.tage.size], [undefined, undefined, 4]);
+  assert.equal(pause([]).n, 0);
+});
 test('Ampel: Beine, Schlaf, Ermüdung, Krankheit und Schmerzen in der Brust', () => {
   const rad = { sport: 'ride', type: 'vo2', key: 1 },
     uk = { sport: 'gym', type: 'uk' },

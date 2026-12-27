@@ -122,7 +122,7 @@
           p,
           first,
           x: {
-            form: l ? T.formPct(l) : null,
+            form: T.formPct(l),
             t3: tss(E, y) + tss(E, D.add(y, -1)) + tss(E, D.add(y, -2)),
             t1: tss(E, y),
             legs: c.legs,
@@ -490,34 +490,16 @@
       d = med(b) - med(a);
     return { A, C, ok: 1, k, a: med(a), b: med(b), d, w: -d / k, p: pDiff(a, b, med) };
   };
-  // Wie weit läuft der Puls im Lauf der Fahrt weg? Bezogen auf Minute 10 bis 35 derselben Fahrt, auf gleiche Leistung umgerechnet
-  B.BINS = [
-    [10, 35, '0:20'],
-    [40, 70, '1:00'],
-    [75, 105, '1:30'],
-    [110, 140, '2:05'],
-    [145, 175, '2:40']
-  ];
-  B.drift = function (E, r) {
-    const L = E.rides
-      .filter(x => inR(x.a.date, r) && x.a.st && x.a.sec >= 5000 && x.a.in)
-      .map(x => {
-        const s = x.a.st.filter(q => q[1] >= 0.5 * x.a.ftp && q[1] <= 0.8 * x.a.ftp),
-          z = B.BINS.map(([a, b]) => {
-            const l = s.filter(q => q[0] >= a && q[0] <= b).map(q => q[2] - (q[1] - 150) * 0.42);
-            return l.length ? mean(l) : null;
-          });
-        return z[0] == null ? null : { a: x.a, z: z.map(v => (v == null ? null : v - z[0])) };
-      })
-      .filter(x => x && x.z.slice(1).some(v => v != null));
-    return {
-      L,
-      m: B.BINS.map((_, i) => {
-        const l = L.map(x => x.z[i]).filter(v => v != null);
-        return l.length >= 2 ? mean(l) : null;
-      }),
-      n: B.BINS.map((_, i) => L.filter(x => x.z[i] != null).length)
-    };
+  /* ---------- Pause vor dem Lauf ---------- */
+  // tage: Pause vor jedem Lauf außer dem ersten. Ab je 3 Läufen mit und ohne Schmerzen dazu der mittlere Wert für beide (mit, ohne)
+  B.laufPause = function (E) {
+    const l = E.acts.filter(a => a.sport === 'run' && a.date <= E.today),
+      tage = new Map(l.slice(1).map((a, i) => [a.id, D.diff(l[i].date, a.date)])),
+      von = k => l.filter(a => tage.has(a.id) && T.laufWeh(a, E.days) === k).map(a => tage.get(a.id)),
+      ohne = von(1),
+      mit = von(0),
+      o = { tage, n: ohne.length + mit.length };
+    return Math.min(ohne.length, mit.length) < 3 ? o : { ...o, ohne: med(ohne), mit: med(mit), p: pDiff(ohne, mit, med) };
   };
 
   /* ---------- Schlüsseleinheiten: Ergebnis und Umstände ---------- */
@@ -669,7 +651,7 @@
         return {
           a: { date: c.date, name: '' },
           x: {
-            form: l ? T.formPct(l) : null,
+            form: T.formPct(l),
             t1: tss(E, y),
             t3: tss(E, y) + tss(E, D.add(y, -1)) + tss(E, D.add(y, -2)),
             h1: sum((E.actsBy.get(y) || []).filter(a => !a.cm).map(a => a.sec)) / 3600,
