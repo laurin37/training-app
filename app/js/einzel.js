@@ -68,10 +68,10 @@
   };
 
   /* ---------- Runden ---------- */
-  // Einheiten ohne Blöcke in gleiche Stücke: Laufen je Kilometer, Schwimmen je 200 m, Rad nach Zeit.
-  // Ergebnis: { nach: 'km' | 'm' | 'min', je, l: [{ von, dauer, w, v (m/s), hr, cad, ef }] }. Ein kurzer Rest am Ende fällt weg
-  Z.runden = function (a, tr, cfg) {
-    if (!tr) return null;
+  // geraet: die Runden vom Gerät (a.rd), sonst gleiche Stücke: Laufen je Kilometer, Schwimmen je 200 m, Rad nach Zeit.
+  // Ergebnis: { nach: 'rd' | 'km' | 'm' | 'min', je, l: [{ von, dauer, w, v (m/s), hr, cad, ef }] }. Ein kurzer Rest am Ende fällt weg
+  Z.runden = function (a, tr, cfg, geraet) {
+    if (!tr || (geraet && !(Array.isArray(a.rd) && a.rd.length > 1))) return null;
     const dt = tr.dt,
       n = Math.max(...['w', 'v', 'cad'].map(k => (tr[k] || []).length), Math.floor(((tr.h || []).length * M.HD) / dt)),
       s = Z.spur(a, tr, cfg),
@@ -86,9 +86,7 @@
         const q = r ? r.slice(i, j).filter(x => x != null && x > lo) : [];
         return q.length ? mittel(q) : null;
       };
-    let i0 = 0,
-      sum = 0;
-    const ab = j => {
+    const stueck = (i0, j) => {
       const von = i0 * dt,
         dauer = (j - i0) * dt,
         x = { von, dauer, w: aus(tr.w, i0, j, -1), v: null, hr: null, cad: aus(tr.cad, i0, j, 25), ef: null };
@@ -100,6 +98,28 @@
       }
       if (x.hr) x.ef = x.w ? x.w / x.hr : a.sport !== 'ride' && x.v ? (x.v * 60) / x.hr : null;
       l.push(x);
+    };
+    if (geraet) {
+      for (const [von, dauer, m] of a.rd) {
+        const i = Math.round(von / dt),
+          j = Math.min(n, Math.max(i + 1, Math.round((von + dauer) / dt)));
+        if (i >= j) continue;
+        stueck(i, j);
+        const x = l[l.length - 1]; // genauer als das Raster des Verlaufs
+        x.von = von;
+        x.dauer = dauer;
+        if (m) {
+          x.v = m / dauer;
+          x.m = m;
+          if (x.hr && a.sport !== 'ride') x.ef = (x.v * 60) / x.hr;
+        }
+      }
+      return l.length > 1 ? { nach: 'rd', l } : null;
+    }
+    let i0 = 0,
+      sum = 0;
+    const ab = j => {
+      stueck(i0, j);
       i0 = j;
     };
     for (let i = 0; i < n; i++) {

@@ -224,6 +224,7 @@ export function beispiel({ dir = mkdtempSync(join(tmpdir(), 'training-')), t = h
       cfg
     );
     const f = T.actFull(a, s, cfg);
+    if (art === 'lang') f.act.rd = [0, 1, 2, 3, 4].map(i => [i * 1800, 1800, 15480]); // Rundentaste alle 30 min
     o.schreib('act', a.id, f.act);
     o.schreib('trace', a.id, f.trace);
     o.schreib('day', d, {
