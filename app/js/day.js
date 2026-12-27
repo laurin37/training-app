@@ -137,6 +137,26 @@
 
   /* ---------- Leistungsverlauf ---------- */
   const hm2 = s => (s < 60 ? s + ' s' : s % 60 ? T.ms(s) : s / 60 + ' min');
+  // Mittel um die Stelle i herum, Lücken zählen nicht
+  const mitte = (l, i, n) => {
+    let s = 0,
+      k = 0;
+    for (let j = Math.max(0, i - (n >> 1)); j <= Math.min(l.length - 1, i + (n >> 1)); j++)
+      if (l[j] != null) {
+        s += l[j];
+        k++;
+      }
+    return k ? s / k : null;
+  };
+  // Runde Zeiten pro Kilometer für eine Achse in km/h
+  const paceTicks = (T.paceTicks = (lo, hi) => {
+    const a = 3600 / hi,
+      b = 3600 / lo,
+      st = [10, 15, 30, 60, 120, 300].find(x => (b - a) / x <= 5) || 600,
+      o = [];
+    for (let v = Math.ceil(a / st) * st; v <= b; v += st) o.push(3600 / v);
+    return o;
+  });
   T.ridePlot = function (el, p, a, tr) {
     // Beim Laufen und Schwimmen gibt es keine Watt: dort in Prozent der Schwelle zeichnen
     let q = p && T.planOf(p);
@@ -145,19 +165,30 @@
       el.remove();
       return;
     }
+    const lauf = a && a.sport === 'run',
+      tempo = v => T.ms(3600 / v),
+      rd = (tr && a && Array.isArray(a.rd) && a.rd) || [];
     if (q && !ride) q = Object.assign({}, q, { w: q.w.map(v => (v / q.ftp) * 100), ftp: 100 });
     T.draw(el, w => {
       const L = 44,
         R = 10,
+        hoch = w > 700 ? 1.35 : 1, // auf breiten Seiten auch höher, sonst wird alles flach
         dur = Math.max(q ? q.w.length : 0, tr ? Math.max((tr.w || tr.v || tr.cad || []).length * tr.dt, (tr.h || []).length * TM.HD) : 0),
         X = s => L + (s / dur) * (w - L - R),
         ftp = ride ? (a && a.ftp) || (q && q.ftp) : 100;
       const rows = [];
       if (q || tr.w) rows.push({ k: 'w', n: ride ? 'Leistung' : 'Intensität in % der Schwelle', u: ride ? 'W' : '%', h: 176 });
-      if (tr && tr.v) rows.push({ k: 'v', n: a.sport === 'run' ? 'Tempo' : 'Geschwindigkeit', u: 'km/h', h: 130, f: v => v * 0.036 });
+      if (tr && tr.v)
+        rows.push(
+          lauf
+            ? { k: 'v', n: 'Pace', u: 'min/km', h: 176, f: v => (v > 80 ? v * 0.036 : null), glatt: Math.round(20 / tr.dt), txt: tempo } // Stehen zählt nicht
+            : { k: 'v', n: 'Geschwindigkeit', u: 'km/h', h: 130, f: v => v * 0.036 }
+        );
       if (tr && tr.h && tr.h.some(Boolean))
-        rows.push({ k: 'h', dt: TM.HD, n: `Puls${a && a.hrq < 97 ? ` (${a.hrq} % gewertet)` : ''}`, u: 'bpm', h: 108 });
-      if (tr && tr.cad && tr.cad.some(Boolean)) rows.push({ k: 'cad', n: 'Kadenz', u: a.sport === 'ride' ? 'rpm' : 'spm', h: 92 });
+        rows.push({ k: 'h', dt: TM.HD, n: `Puls${a && a.hrq < 97 ? ` (${a.hrq} % gewertet)` : ''}`, u: 'bpm', h: lauf ? 140 : 108 });
+      if (tr && tr.cad && tr.cad.some(Boolean))
+        rows.push({ k: 'cad', n: 'Kadenz', u: a.sport === 'ride' ? 'rpm' : 'spm', h: 92, f: v => v * T.kadenzMal(a) });
+      if (tr && tr.alt && tr.alt.some(Boolean)) rows.push({ k: 'alt', n: 'Höhe', u: 'm', h: 92 });
       let y = 0,
         s = '';
       for (const r of rows) {
@@ -166,21 +197,30 @@
           gut = i => (a.hrOk || []).some(q => (i + 0.5) * dt >= q[0] && (i + 0.5) * dt < q[1]),
           act =
             tr && tr[r.k]
-              ? tr[r.k].map(v => (v == null || (r.k === 'cad' && v < 30) || (r.k === 'h' && (v < 60 || v > 210)) ? null : g(v)))
+              ? (r.glatt > 1 ? tr[r.k].map((_, i, l) => mitte(l, i, r.glatt)) : tr[r.k]).map(v =>
+                  v == null || (r.k === 'cad' && v < 30) || (r.k === 'h' && (v < 60 || v > 210)) ? null : g(v)
+                )
               : [],
           ok = r.k === 'h' ? act.map((v, i) => (v != null && gut(i) ? v : null)) : act,
           vals = (z => (z.length > 10 ? z : act))(ok).filter(v => v != null),
-          hi = (r.k === 'w' ? Math.max(ftp * 1.12, q ? Math.max(...q.w) : 0, ...vals) : Math.max(...vals)) * (r.k === 'w' ? 1.06 : 1.02),
-          lo = r.k === 'w' || r.k === 'v' ? 0 : Math.min(...vals) - 4,
+          sort = r.txt ? vals.slice().sort((m, n) => m - n) : [], // Pace: Ausreißer und Gehpausen reißen die Achse nicht auf
+          hi = sort.length
+            ? sort[Math.floor(sort.length * 0.995)] * 1.04
+            : (r.k === 'w' ? Math.max(ftp * 1.12, q ? Math.max(...q.w) : 0, ...vals) : Math.max(...vals)) * (r.k === 'w' ? 1.06 : 1.02),
+          lo = sort.length
+            ? Math.min(sort[Math.floor(sort.length * 0.03)], hi * 0.8) * 0.96
+            : r.k === 'w' || r.k === 'v'
+              ? 0
+              : Math.min(...vals) - 4,
           t = y + 24,
-          H = r.h - 30,
+          H = r.h * hoch - 30,
           Y = v => t + ((hi - v) / (hi - lo)) * H;
         r.act = act;
         r.ok = ok;
         r.dt = dt;
         s += `<text x="0" y="${y + 14}" class="lb" style="stroke:none">${esc(r.n)}</text>`;
-        for (const v of T.nice(lo, hi, r.k === 'w' ? 4 : 3))
-          s += `<line class="grid" x1="${L}" x2="${w - R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${nf(v)}</text>`;
+        for (const v of sort.length ? paceTicks(lo, hi) : T.nice(lo, hi, r.k === 'w' ? 4 : 3))
+          s += `<line class="grid" x1="${L}" x2="${w - R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${r.txt ? r.txt(v) : nf(v)}</text>`;
         if (r.k === 'w') {
           if (q) {
             const n = Math.min(q.w.length, Math.round(w)),
@@ -195,18 +235,34 @@
           }
           s += `<line class="ref" x1="${L}" x2="${w - R}" y1="${Y(ftp)}" y2="${Y(ftp)}"/>`;
         }
-        const pfad = l => T.pathOf(l.map((v, i) => [X((i + 0.5) * dt), v == null || v < lo - 3 || v > hi + 3 ? null : Y(v)]));
+        const pfad = l =>
+          T.pathOf(
+            l.map((v, i) => [
+              X((i + 0.5) * dt),
+              v == null || (!r.txt && (v < lo - 3 || v > hi + 3)) ? null : Math.max(t, Math.min(t + H, Y(v)))
+            ])
+          );
         if (r.k === 'h' && ok.some((v, i) => v == null && act[i] != null))
           s += `<path d="${pfad(act)}" fill="none" stroke="var(--ink2)" stroke-width="1" opacity=".55"/>`;
         if (act.length) s += `<path d="${pfad(ok)}" fill="none" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"/>`;
         if (r.k === 'w')
           s += `<text class="lb" x="${w - R}" y="${Y(ftp) - 5}" text-anchor="end">${ride ? `FTP ${nf(ftp)} W` : 'Schwelle'}</text>`; // über der Linie, sonst unlesbar
-        y += r.h;
+        y += r.h * hoch;
       }
       const step = dur > 9000 ? 1800 : dur > 3600 ? 900 : dur > 1200 ? 300 : 120;
       for (let v = 0; v <= dur - step * 0.3; v += step)
         s += `<text class="ax" x="${X(v)}" y="${y + 12}" text-anchor="${v ? 'middle' : 'start'}">${T.uhr(v, dur)}</text>`;
-      const Hh = y + 20;
+      // Runden vom Gerät als senkrechte Linien durch alle Reihen, die Nummer steht oben, solange Platz ist
+      const oben = rd.length ? 16 : 0,
+        runden = rd
+          .map(([von, d], i) => [i, X(von), X(von + d)])
+          .filter(x => isFinite(x[1]) && isFinite(x[2]))
+          .map(
+            ([i, x0, x1]) =>
+              `${x0 > L + 1 ? `<line x1="${x0.toFixed(1)}" x2="${x0.toFixed(1)}" y1="0" y2="${y}" stroke="var(--ink2)" stroke-dasharray="2 4" opacity=".7"/>` : ''}${x1 - x0 > 18 ? `<text class="ax" x="${((x0 + x1) / 2).toFixed(1)}" y="-4" text-anchor="middle">${i + 1}</text>` : ''}`
+          )
+          .join('');
+      const Hh = y + 20 + oben;
       el.innerHTML = `${
         p && tr && q && tr.w
           ? T.legend([
@@ -214,7 +270,7 @@
               ['var(--ink)', 'Ist', 'l']
             ])
           : ''
-      }<svg viewBox="0 0 ${w} ${Hh}" width="${w}" height="${Hh}" role="img" aria-label="Verlauf der Einheit"><g>${s}</g><line class="cross" x1="0" x2="0" y1="20" y2="${y}" visibility="hidden"/><rect class="hit" x="${L}" y="0" width="${w - L - R}" height="${Hh}" fill="transparent"/></svg>`;
+      }<svg viewBox="0 0 ${w} ${Hh}" width="${w}" height="${Hh}" role="img" aria-label="Verlauf der Einheit"><g transform="translate(0 ${oben})">${s}${runden}</g><line class="cross" x1="0" x2="0" y1="${oben + 20}" y2="${y + oben}" visibility="hidden"/><rect class="hit" x="${L}" y="0" width="${w - L - R}" height="${Hh}" fill="transparent"/></svg>`;
       const cr = T.$('.cross', el),
         hit = T.$('.hit', el);
       hit.onpointermove = e => {
@@ -231,11 +287,12 @@
           if (v != null)
             rr.push([
               'var(--land)',
-              nf(v, r.k === 'v' ? 1 : 0) + ' ' + r.u,
+              (r.txt ? r.txt(v) : nf(v, r.k === 'v' ? 1 : 0)) + ' ' + r.u,
               r.n.split(' (')[0] + (r.ok[i] == null ? ', nicht gewertet' : '')
             ]);
         }
-        T.tip(e.clientX, b.top + 40, T.ms(x), rr);
+        const nr = rd.findIndex(z => x >= z[0] && x < z[0] + z[1]);
+        T.tip(e.clientX, b.top + 40, T.ms(x) + (nr < 0 ? '' : `, Runde ${nr + 1}`), rr);
       };
       hit.onpointerleave = () => {
         cr.setAttribute('visibility', 'hidden');
@@ -353,13 +410,15 @@
           null,
           `${one.hr}${one.hrMax ? ' / ' + one.hrMax : ''} bpm`
         ]);
-      if (one.cad) rows.push(['Ø Kadenz', null, nf(one.cad)]);
+      if (one.cad) rows.push(['Ø Kadenz', null, nf(one.cad * T.kadenzMal(one))]);
       if (one.dec != null) rows.push(['Entkopplung', null, nf(one.dec, 1) + ' %']);
       if (one.temp != null) rows.push(['Temperatur', null, one.temp + ' °C']);
     }
     return rows;
   };
-  const unit = function (p, acts) {
+  const spalten = (links, rechts) => (rechts ? `<div class="two"><div>${links}</div>${rechts}</div>` : `<div>${links}</div>`);
+  // rechts: was neben den Einzelheiten steht. Der Verlauf darüber nimmt die ganze Breite
+  const unit = function (p, acts, rechts) {
     const t = D.today(),
       main = acts.slice().sort((a, b) => b.sec - a.sec)[0],
       sp = p ? p.sport : main.sport,
@@ -378,10 +437,11 @@
     return `<article class="unit ${sp}"><div class="uh"><span class="tile">${ic(sp)}</span><div><h1>${esc(p ? p.title : main.name || T.SP[sp])}</h1><p class="muted">${esc([p ? T.TY[p.type] || T.SP[sp] : main.gt ? T.TY[main.art] : 'ungeplant', has && main.leicht && !(p && T.K.sollLeicht(p, main)) ? 'leicht' : '', p && p.key ? 'Schlüsseleinheit' : '', p && sp === 'ride' ? (p.in === 0 ? 'draußen' : 'indoor') : '', p && p.was ? 'verschoben vom ' + D.day(p.was) : '', has ? `${main.start} Uhr` + (p && main.name && main.name !== p.title && !T.K.passt(p, main) ? `, aufgezeichnet als „${main.name}“` : '') : ''].filter(Boolean).join(' · '))}</p></div>${v ? `<span class="st ${v.k === 'ok' ? 'ok' : 'warn'}">${ic(v.k === 'ok' ? 'check' : 'warn')}${esc(v.t)}</span>` : T.badge(st)}</div>
   ${p && p.why && st === 'skipped' ? `<p class="muted" style="margin-top:10px">${esc(p.why)}</p>` : ''}${p && p.cond && !has ? `<p class="cond">${ic('warn')}<span>${esc(p.cond)}</span></p>` : ''}
   ${sp !== 'gym' ? `<div class="plot" data-plot></div>${has ? '<div data-pb></div>' : ''}` : ''}
-  <div style="margin-top:14px;max-width:560px">${T.table(
-    ['', ...(p ? [has ? 'Soll' : 'Plan'] : []), ...(has ? ['Ist'] : [])],
-    rows.filter(r => (p && r[1]) || (has && r[2])).map(r => [r[0], ...(p ? [r[1] || '–'] : []), ...(has ? [r[2] || '–'] : [])])
-  )}</div>
+  ${spalten(
+    `<div style="margin-top:14px;max-width:560px">${T.table(
+      ['', ...(p ? [has ? 'Soll' : 'Plan'] : []), ...(has ? ['Ist'] : [])],
+      rows.filter(r => (p && r[1]) || (has && r[2])).map(r => [r[0], ...(p ? [r[1] || '–'] : []), ...(has ? [r[2] || '–'] : [])])
+    )}</div>
   ${has ? (sp === 'gym' ? '' : '<div class="einzel" data-einzel></div>') : sp === 'ride' ? T.ivTable(p, null) : ''}
   ${main && main.ex ? `<div style="margin-top:16px">${T.gymSaetze(main, true)}</div>` : ''}${sp === 'gym' && st === 'planned' ? T.gymGeplant(p) : ''}
   ${main && main.txt ? `<p class="muted" style="margin-top:12px">Notiz zur Aufzeichnung: ${T.br(main.txt)}</p>` : ''}
@@ -395,7 +455,9 @@
   ${f.length ? `<dl class="facts">${f.map(([a, b]) => `<div><dt>${a}</dt><dd>${T.br(b)}</dd></div>`).join('')}</dl>` : ''}
   ${p && p.code ? `<details style="margin-top:12px"><summary>Workout-Text für Intervals.icu</summary><pre class="code">${esc(p.code)}</pre><div class="row" style="margin-top:10px"><button type="button" class="btn q" data-a="copy" data-id="${esc(p.id)}">${ic('copy', 's')}Kopieren</button></div></details>` : ''}
   ${p && p.alt ? p.alt.map((x, k) => `<details><summary>${esc(x.t)}</summary><pre class="code">${esc(x.code)}</pre><div class="row" style="margin-top:10px"><button type="button" class="btn q" data-a="copy" data-id="${esc(p.id)}" data-n="${k}">${ic('copy', 's')}Kopieren</button>${st === 'planned' && is ? `<button type="button" class="btn q" data-a="usealt" data-id="${esc(p.id)}" data-n="${k}">Stattdessen planen</button>` : ''}</div></details>`).join('') : ''}
-  ${p && is ? `<div class="row" style="margin-top:16px">${!has ? `<button type="button" class="btn q" data-a="edit" data-id="${esc(p.id)}">${ic('edit', 's')}Bearbeiten</button><button type="button" class="btn q" data-a="move" data-id="${esc(p.id)}">${ic('move', 's')}Verschieben</button><button type="button" class="btn q" data-a="skip" data-id="${esc(p.id)}">${st === 'skipped' ? 'Doch machen' : 'Fällt aus'}</button>` : `<button type="button" class="btn q" data-a="edit" data-id="${esc(p.id)}">${ic('edit', 's')}Plan bearbeiten</button>`}${!has && p.date <= t && p.status !== 'done' ? `<button type="button" class="btn q" data-a="log" data-id="${esc(p.id)}">${ic('check', 's')}Gemacht, eintragen</button>` : ''}</div>${st === 'planned' && T.ziele ? T.ziele(p) : ''}` : ''}${main && main.src === 'ich' && is ? `<div class="row" style="margin-top:12px"><button type="button" class="btn q" data-a="log" data-act="${esc(main.id)}">${ic('edit', 's')}Eintrag ändern</button></div>` : ''}</article>`;
+  ${p && is ? `<div class="row" style="margin-top:16px">${!has ? `<button type="button" class="btn q" data-a="edit" data-id="${esc(p.id)}">${ic('edit', 's')}Bearbeiten</button><button type="button" class="btn q" data-a="move" data-id="${esc(p.id)}">${ic('move', 's')}Verschieben</button><button type="button" class="btn q" data-a="skip" data-id="${esc(p.id)}">${st === 'skipped' ? 'Doch machen' : 'Fällt aus'}</button>` : `<button type="button" class="btn q" data-a="edit" data-id="${esc(p.id)}">${ic('edit', 's')}Plan bearbeiten</button>`}${!has && p.date <= t && p.status !== 'done' ? `<button type="button" class="btn q" data-a="log" data-id="${esc(p.id)}">${ic('check', 's')}Gemacht, eintragen</button>` : ''}</div>${st === 'planned' && T.ziele ? T.ziele(p) : ''}` : ''}${main && main.src === 'ich' && is ? `<div class="row" style="margin-top:12px"><button type="button" class="btn q" data-a="log" data-act="${esc(main.id)}">${ic('edit', 's')}Eintrag ändern</button></div>` : ''}`,
+    rechts
+  )}</article>`;
   };
   // Letzte vergleichbare Einheit und Ampel vor Schlüsseleinheiten
   T.lastLike = function (p) {
@@ -439,7 +501,6 @@
       }</div>`
     );
   };
-  const spalten = (links, rechts) => (rechts ? `<div class="two"><div>${links}</div>${rechts}</div>` : `<div>${links}</div>`);
   // Der Tag zählt seine Einheiten nur auf. Alles Genaue steht auf der Seite der Einheit
   T.viewDay = function (el) {
     const d = T.ui.date,
@@ -473,10 +534,7 @@
       s = p ? side(p, acts) : '',
       offen = p && T.stateOf(p, acts, D.today()) === 'planned';
     T.ui.date = d; // nach dem Verschieben führt der Weg zurück zum neuen Tag
-    el.innerHTML = `<section class="band"><div class="wrap"><div class="head" style="align-items:center"><button type="button" class="btn q" data-a="day" data-d="${d}">${ic('left', 's')}${esc(D.day(d))}</button><div class="seg" role="group" aria-label="Zum Kalender"><button type="button" data-a="cal" data-m="woche">Woche</button><button type="button" data-a="cal" data-m="monat">Monat</button></div></div>${spalten(
-      `${offen ? `<div data-ampel="${d}">${T.ampelZeile(d)}</div>` : ''}${unit(p, acts)}`,
-      s && `<div class="list" style="gap:20px">${s}</div>`
-    )}</div></section>`;
+    el.innerHTML = `<section class="band"><div class="wrap"><div class="head" style="align-items:center"><button type="button" class="btn q" data-a="day" data-d="${d}">${ic('left', 's')}${esc(D.day(d))}</button><div class="seg" role="group" aria-label="Zum Kalender"><button type="button" data-a="cal" data-m="woche">Woche</button><button type="button" data-a="cal" data-m="monat">Monat</button></div></div>${offen ? `<div data-ampel="${d}">${T.ampelZeile(d)}</div>` : ''}${unit(p, acts, s && `<div class="list" style="gap:20px;margin-top:14px">${s}</div>`)}</div></section>`;
     const box = T.$('[data-plot]', el);
     if (!box) return;
     const a = acts.slice().sort((m, n) => n.sec - m.sec)[0];
@@ -553,12 +611,22 @@
     return o;
   };
   T.editDlg = function (id, date) {
-    const p = id ? S.plan.get(id) : { date: date || D.today(), sport: 'ride', type: 'ga', in: 1 };
+    const p = id ? S.plan.get(id) : { date: date || D.today(), sport: T.SPORT.find(T.an), type: 'ga', in: 1 };
     const sp = TYPES[p.sport] ? p.sport : 'ride';
     T.dlg(
       id ? 'Einheit bearbeiten' : 'Neue Einheit',
       `<form class="form" id="f-edit" data-id="${esc(id || '')}"><label class="fld">Titel<input id="e-title" value="${esc(p.title || '')}" required maxlength="120"></label>
-  <div class="f2"><label class="fld">Tag<input type="date" id="e-date" value="${esc(p.date)}" required></label><label class="fld">Sportart<select id="e-sport">${['ride', 'run', 'swim', 'gym'].map(s => `<option value="${s}"${s === sp ? ' selected' : ''}>${T.SP[s]}</option>`).join('')}</select></label><label class="fld">Art<select id="e-type"></select></label><label class="fld">Dauer (h:mm)<input id="e-dur" value="${p.dur ? Math.floor(p.dur / 3600) + ':' + String(Math.round(p.dur / 60) % 60).padStart(2, '0') : ''}" placeholder="1:15" inputmode="text"></label></div>
+  <div class="f2"><label class="fld">Tag<input type="date" id="e-date" value="${esc(p.date)}" required></label><label class="fld">Sportart<select id="e-sport">${[
+    'ride',
+    'run',
+    'swim',
+    'gym'
+  ]
+    .filter(s => T.an(s) || s === sp)
+    .map(s => `<option value="${s}"${s === sp ? ' selected' : ''}>${T.SP[s]}</option>`)
+    .join(
+      ''
+    )}</select></label><label class="fld">Art<select id="e-type"></select></label><label class="fld">Dauer (h:mm)<input id="e-dur" value="${p.dur ? Math.floor(p.dur / 3600) + ':' + String(Math.round(p.dur / 60) % 60).padStart(2, '0') : ''}" placeholder="1:15" inputmode="text"></label></div>
   <div class="row" style="gap:6px 24px"><label class="sw" id="e-inw"><input type="checkbox" id="e-in"${p.in !== 0 ? ' checked' : ''}>Indoor</label><label class="sw"><input type="checkbox" id="e-key"${p.key ? ' checked' : ''}>Schlüsseleinheit</label></div>
   <label class="fld" id="e-codew">Workout-Text <small>Format von Intervals.icu, z. B. „- 20m 90% 85-90rpm“. Dauer und Belastung rechne ich daraus.</small><textarea class="mono" id="e-code" spellcheck="false">${esc(p.code || '')}</textarea></label><div id="e-prev" class="${sp}"></div>
   <label class="fld">Ablauf<textarea id="e-struct">${esc(p.struct || '')}</textarea></label><div class="f2"><label class="fld">Verpflegung<textarea id="e-fuel">${esc(p.fuel || '')}</textarea></label><label class="fld">Bedingung<textarea id="e-cond">${esc(p.cond || '')}</textarea></label></div>

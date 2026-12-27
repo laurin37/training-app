@@ -42,7 +42,7 @@
   // b: Phase, die im Verlauf hervorgehoben wird
   T.season = function (el, b) {
     T.draw(el, w => {
-      const nur = T.loadAll('ride').length ? 'ride' : '', // Rennen und Blockziele gelten dem Rad, also auch das Profil
+      const nur = T.an('ride') && T.loadAll('ride').length ? 'ride' : '', // Rennen und Blockziele gelten dem Rad, also auch das Profil
         L = T.loadAll(nur),
         t = D.today(),
         small = w < 700;

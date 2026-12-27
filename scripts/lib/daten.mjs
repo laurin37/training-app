@@ -96,8 +96,9 @@ export class Ordner {
 
 // Umgebung für die Auswertungen aus app/js/befunde.js
 export function umgebung(o, t = heute()) {
-  const acts = o.acts(),
-    plans = o.plaene(),
+  const alle = [o.acts(), o.plaene()], // Fitness und Form rechnen mit allem
+    aus = T.aus(o.cfg), // in der App ausgeblendet
+    [acts, plans] = alle.map(l => l.filter(x => !aus.includes(x.sport))),
     by = l => {
       const m = new Map();
       for (const x of l) {
@@ -110,7 +111,7 @@ export function umgebung(o, t = heute()) {
     P = by(plans),
     c = new Map(),
     blocks = [...o.block.values()].sort((a, b) => a.n - b.n),
-    [L, LR] = ['', 'ride'].map(nur => T.load(acts, plans, blocks, t, t, nur)),
+    [L, LR] = ['', 'ride'].map(nur => T.load(...alle, blocks, t, t, nur)),
     am = (l, d) => (l.length ? l[Math.max(0, Math.min(l.length - 1, D.diff(l[0].d, d)))] : null),
     pc = new Map();
   const planOf = p => {

@@ -13,7 +13,8 @@
       H = s.heart_rate ? [] : null,
       C = s.cadence ? [] : null,
       D = s.distance ? [] : null,
-      V = s.velocity_smooth ? [] : null;
+      V = s.velocity_smooth ? [] : null,
+      A = s.altitude ? [] : null;
     const gaps = [];
     for (let i = 1; i < n0; i += Math.max(1, n0 >> 9)) gaps.push(t[i] - t[i - 1]);
     gaps.sort((a, b) => a - b);
@@ -28,9 +29,28 @@
         if (C) C.push(+s.cadence[i] || 0);
         if (D) D.push(+s.distance[i] || 0);
         if (V) V.push(+s.velocity_smooth[i] || 0);
+        if (A) A.push(+s.altitude[i] || 0);
       }
     }
-    return { t: T, w: W, hr: H, cad: C, dist: D, v: V, n: T.length };
+    return { t: T, w: W, hr: H, cad: C, dist: D, v: V, alt: A, n: T.length };
+  };
+  // Runden vom Gerät [[Beginn, Ende, Meter]] in Sekunden seit dem Start auf die Reihen aus M.clean legen, in denen Pausen fehlen:
+  // [[Start s, Dauer s, Meter]]. Eine einzige Runde ist die ganze Einheit und sagt nichts, dann bleibt die Liste leer
+  M.rundenLage = function (stream, l) {
+    const t = M.clean(stream).t,
+      t0 = t[0] || 0,
+      ab = x => {
+        let a = 0,
+          b = t.length;
+        while (a < b) {
+          const m = (a + b) >> 1;
+          if (t[m] - t0 < x) a = m + 1;
+          else b = m;
+        }
+        return a;
+      },
+      r = (l || []).map(([x, y, m]) => [ab(x), ab(y) - ab(x), m == null ? null : Math.round(m)]).filter(x => x[1] >= 5);
+    return r.length > 1 ? r : [];
   };
   const prefix = a => {
     const p = new Float64Array(a.length + 1);
@@ -568,6 +588,7 @@
         c.v.map(x => x * 100),
         k
       );
+    if (c.alt) o.alt = f(c.alt, k);
     if (c.hr && c.hr.some(x => x > 30)) o.h = f(c.hr, M.HD, 30);
     return o;
   };

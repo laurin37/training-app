@@ -1753,7 +1753,7 @@ dialog .in {
   max-width: 62ch;
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 1180px) {
   .nav button span {
     display: none;
   }
@@ -1820,7 +1820,8 @@ dialog .in {
     inset: auto 0 0;
     z-index: 30;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     background: var(--paper);
     border-top: 1px solid var(--line);
     padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
@@ -2646,7 +2647,7 @@ body:has(#laeuft:not([hidden], .pause)) main {
   bottom: calc(150px + env(safe-area-inset-bottom, 0px));
 }
 
-/* „Daten“ steht am Handy oben, unten ist Platz für fünf */
+/* „Einstellungen“ steht am Handy oben, unten ist Platz für fünf */
 .oben {
   display: none;
 }
@@ -3069,4 +3070,67 @@ body:has(#laeuft:not([hidden], .pause)) main {
     padding: 0 6px;
     min-height: 44px;
   }
+}
+
+/* Einstellungen: Sportarten ein- und ausblenden */
+.sw.sport {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+}
+.sw.sport > span:nth-child(2) {
+  flex: 1;
+}
+.sw.sport small {
+  display: block;
+  font-weight: 400;
+  font-size: 14px;
+  color: var(--ink2);
+}
+.sw.sport .tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--c) 15%, var(--paper));
+  color: var(--c);
+}
+.sw.sport:not(:has(:checked)) .tile {
+  opacity: 0.45;
+}
+.sw.sport input {
+  appearance: none;
+  position: relative;
+  width: 48px;
+  height: 28px;
+  margin: 0;
+  border: 1px solid var(--ink2);
+  border-radius: 999px;
+  background: var(--soft);
+  cursor: inherit;
+}
+.sw.sport input::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--ink2);
+  transition: transform 0.15s;
+}
+.sw.sport input:checked {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.sw.sport input:checked::after {
+  background: var(--land);
+  transform: translateX(20px);
+}
+.sw.sport input:disabled {
+  opacity: 0.5;
+  cursor: default;
 }

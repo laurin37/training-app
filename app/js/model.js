@@ -65,6 +65,12 @@
 
   /* ---------- Sportarten & Einheitstypen ---------- */
   T.SP = { ride: 'Rad', gym: 'Kraft', run: 'Laufen', swim: 'Schwimmen', other: 'Sonstiges' };
+  T.SPORT = ['ride', 'gym', 'run', 'swim'];
+  // Sportarten, die in den Einstellungen ausgeblendet sind. Eine bleibt immer übrig
+  T.aus = cfg => {
+    const l = T.SPORT.filter(s => cfg && Array.isArray(cfg.aus) && cfg.aus.includes(s));
+    return l.length < T.SPORT.length ? l : [];
+  };
   T.TY = {
     ga: 'Grundlage',
     lang: 'Lange Fahrt',
@@ -198,6 +204,8 @@
     if (r.tss != null) delete o.est;
     return { act: o, trace: Object.assign({ id: o.id }, tr) };
   };
+  // Schritte pro Minute: Beim Laufen zählen viele Geräte nur ein Bein
+  T.kadenzMal = a => (a.sport === 'run' && a.cad > 0 && a.cad < 120 ? 2 : 1);
   // Pulswerte nach einer neuen Markierung neu rechnen
   T.actPuls = function (a, tr, ranges, cfg, by) {
     const o = Object.assign({}, a),
