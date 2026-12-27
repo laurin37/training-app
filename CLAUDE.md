@@ -52,7 +52,8 @@ Gewöhnliche Skripte in fester Reihenfolge (siehe `app/index.html`), jedes in ei
 | `app/js/app.js` | Navigation, Klicks (`data-a="…"` ruft `T.ACT[…]`), Zeichnen |
 | `app/sw.js` | Start ohne Netz und bei schwachem Empfang |
 | `scripts/abgleich.mjs`, `scripts/lib/intervals.mjs` | Austausch mit Intervals.icu. Runden vom Gerät stehen nur in der Originaldatei, `scripts/lib/fit.mjs` liest sie |
-| `scripts/strava.mjs`, `scripts/lib/strava.mjs` | führt Aufträge aus `post/` aus: Aufzeichnung von Intervals.icu holen, hochladen, Titel und Text ändern, Zugang erneuern. Schreibt das Ergebnis in dieselbe Datei |
+| `scripts/strava.mjs`, `scripts/lib/strava.mjs` | führt Aufträge aus `post/` aus: Aufzeichnung von Intervals.icu holen, hochladen, Titel und Text ändern, Zugang erneuern. Schreibt das Ergebnis in dieselbe Datei. Die Adresse der Schnittstelle steht nur in `ruf` |
+| `scripts/lib/stravakraft.mjs`, `scripts/lib/stravaliste.mjs` | Krafttraining als Sätze für Strava: ordnet deutsche und englische Übungsnamen den 656 Kennungen von Strava zu (`kennung`) und baut die Datei (`kraftdatei`) |
 | `scripts/pruefen.mjs`, `scripts/befunde.mjs` | Pläne prüfen und mit `main` vergleichen, Auswertungen als Text (beides nutzt Claude im Daten-Repository) |
 | `test/dom.mjs` | kleiner Ersatz für den Browser: `oeffne` startet die ganze App in Node, zum Klicken und Tippen, auch auf mehreren Geräten. `test/welt.mjs` legt ein Daten-Repository mit den Beispieldaten dazu an. `test/stravalokal.mjs` ist ein nachgebautes Strava |
 | `vorlage/` | Startinhalt für das Daten-Repository |
@@ -88,6 +89,8 @@ Die Felder der Daten beschreibt `vorlage/CLAUDE.md`. Ändert sich dort etwas, be
 **FTP-Prognose:** Ein neuer Einfluss gehört in `F.last` und `F.anpassen` (`app/js/ftp.js`), aber erst, wenn `rueck()` damit frühere Tests besser trifft. Bei wenigen Tests bestimmen die Annahmen in `F.A` das Ergebnis, deshalb steht immer die Spanne dabei.
 
 **Rennzeit:** `L.strecke` lernt den Luftwiderstand aus eigenen Fahrten draußen, `L.prognose` rechnet daraus Zeit und Spanne. Strecke und Zielzeit liest `L.lies` und `L.ziel` aus den Feldern des Rennens. Jede Annahme steht bei der Zeit unter „Details“ (`L.text`).
+
+**Übung, die Strava nicht kennt:** Zeile in `UEBUNGEN` (`scripts/lib/stravakraft.mjs`) mit Muster, Kennung und genaueren Kennungen je Merkmal (Gerät, Griff, Haltung). Die erste passende Zeile gilt. Nennt der Name kein Gerät, gilt die Kennung ohne Gerät. Lieber keine Zuordnung als eine falsche: Dann fehlen die Sätze dort, und die App sagt es.
 
 **Text für Strava:** Ein neuer Abschnitt gehört in `P.TEILE` und `P.abschnitte` (`app/js/strava.js`). Er nennt nur, was zur Einheit gehört, nie Notizen, Gewicht, Puls oder den Tages-Check: Den Text sehen andere.
 

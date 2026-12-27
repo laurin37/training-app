@@ -145,9 +145,11 @@ test('Vom Knopf bis Strava und zurück: erst ansehen, dann geht genau diese Einh
   S.zugang = 'alt';
   w.auf(a, w.kraft);
   assert.equal(a.text('#dlgt'), 'Auf Strava posten');
-  const [name, text] = felder(a);
-  assert.equal(name, w.lies('act/' + w.kraft).name);
+  const [name, text] = felder(a),
+    training = w.lies('act/' + w.kraft);
+  assert.equal(name, training.name);
   assert.match(text, /^[^\n]+: [\d,]+ kg × \d+/);
+  assert.match(a.text('#dlg'), /Dazu bekommt Strava jeden Satz/);
   a.T.$('#dlg').close();
   await a.fertig();
   assert.equal(w.lies('post/' + w.kraft), null, 'Ansehen allein postet nichts');
@@ -171,8 +173,11 @@ test('Vom Knopf bis Strava und zurück: erst ansehen, dann geht genau diese Einh
   });
   S.zu();
   await a.fertig();
-  const [[sid, x]] = [...S.akt];
+  const [[sid, x]] = [...S.akt],
+    { sets, elapsed_time } = JSON.parse(x.inhalt);
   assert.deepEqual([S.akt.size, x.name, x.description], [1, 'Beine am Abend', text]);
+  assert.deepEqual([sets.length, elapsed_time], [training.sets, training.sec], 'kein Satz fehlt');
+  assert.equal(Math.round(T.sum(sets, s => (s.weight || 0) * (s.repetitions || 0))), training.vol);
   assert.equal(a.$('.ziele a').href, 'https://www.strava.com/activities/' + sid);
   assert.equal(w.knopf(a).textContent, 'Text auf Strava ändern');
 
@@ -180,6 +185,7 @@ test('Vom Knopf bis Strava und zurück: erst ansehen, dann geht genau diese Einh
   w.auf(a, w.kraft);
   assert.equal(a.text('#dlgt'), 'Text auf Strava ändern');
   assert.ok(!a.$('#p-wer'), 'wer es sieht, stellst du dann in Strava ein');
+  assert.doesNotMatch(a.text('#dlg'), /jeden Satz/, 'die Sätze dort bleiben, wie sie sind');
   a.klick('#f-post .pri');
   assert.match(a.text('#toast'), /Nichts geändert/);
   w.auf(a, w.kraft);
@@ -212,6 +218,7 @@ test('Was im Text steht, merkt sich die App, und zwar nur, was du umstellst', as
     zonen = /Zonen: /;
   w.auf(a, w.fahrt);
   assert.match(felder(a)[1], zonen);
+  assert.doesNotMatch(a.text('#dlg'), /jeden Satz/);
   a.klick(haken('zonen'));
   assert.doesNotMatch(felder(a)[1], zonen);
   // Inzwischen kam von einem anderen Gerät ein neues Gewicht und ein anderer abgewählter Teil
@@ -230,9 +237,25 @@ test('Was im Text steht, merkt sich die App, und zwar nur, was du umstellst', as
   assert.doesNotMatch(felder(a)[1], /Fitness/);
   a.klick(haken('form'));
   assert.match(felder(a)[1], /\nFitness/);
+  a.klick(haken('saetze'));
+  assert.match(felder(a)[1], /^\d+ Sätze/);
   a.klick('#f-post .pri');
   await a.fertig();
-  assert.deepEqual(w.lies('config/main').strava.ohne, ['zonen']);
+  assert.deepEqual(w.lies('config/main').strava.ohne, ['zonen', 'saetze']);
+  // Ohne die Sätze im Text steht bei einer Fahrt trotzdem, was du gemacht hast
+  w.auf(
+    a,
+    a.T.acts()
+      .filter(x => x.sport === 'ride')
+      .at(-2).id
+  );
+  assert.ok(haken('was').checked);
+  // Krafttraining ohne eingetragene Sätze: Dann gibt es auch keine zu schicken
+  const { ex, k, sets, vol, mus, rir, ...leer } = w.lies('act/' + w.kraft);
+  w.lege('act/leer', { ...leer, start: '21:00' });
+  await a.fertig();
+  w.auf(a, 'leer');
+  assert.doesNotMatch(a.text('#dlg'), /jeden Satz/);
 });
 test('Entwurf von Claude: Er steht im Fenster, hinaus geht er erst mit deinem Knopf', async () => {
   const w = mitStrava();

@@ -1,6 +1,26 @@
 // Nachgebautes Strava für die Tests: gerade so viel, wie scripts/lib/strava.mjs benutzt. Merkt sich alles, was ankommt
 import { createServer } from 'node:http';
+import KENNUNGEN from '../scripts/lib/stravaliste.mjs';
 
+// Krafttraining mit Sätzen, geprüft nach der Beschreibung auf developers.strava.com/docs/uploads. '' heißt in Ordnung
+function pruefeSaetze(text, sportart) {
+  const ganz = x => Number.isInteger(x) && x > 0,
+    o = JSON.parse(text),
+    satz = x =>
+      KENNUNGEN.includes(x.exercise_type) &&
+      [x.repetitions, x.duration].every(v => v === undefined || ganz(v)) &&
+      (x.weight === undefined || x.weight > 0) &&
+      Object.keys(x).every(k => ['exercise_type', 'repetitions', 'weight', 'duration'].includes(k));
+  return !['WeightTraining', 'HighIntensityIntervalTraining', 'Workout', 'Crossfit'].includes(sportart)
+    ? 'sport_type'
+    : Object.keys(o).join() !== 'version,start_time,utc_offset,elapsed_time,sets' || o.version !== '1.0'
+      ? 'fields'
+      : !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(o.start_time) || !Number.isInteger(o.utc_offset) || !ganz(o.elapsed_time)
+        ? 'time'
+        : o.sets.length && o.sets.every(satz)
+          ? ''
+          : 'sets';
+}
 export async function stravaLokal() {
   const S = {
     n: 9007199254740993n, // länger, als eine Zahl in JavaScript genau sein kann
@@ -12,6 +32,8 @@ export async function stravaLokal() {
     down: {}, // 'POST /uploads': 500, 'weg' trennt die Verbindung
     langsam: 0, // so oft heißt es noch „in Arbeit“
     standard: 'everyone', // wer neue Aktivitäten sieht
+    knapp: false, // in den Antworten steht nur private, nicht visibility
+    stur: false, // wer sie sieht, lässt sich nicht ändern
     schlecht: '' // Fehler beim Verarbeiten der nächsten Datei
   };
   const server = createServer(async (q, a) => {
@@ -42,6 +64,7 @@ export async function stravaLokal() {
       return zurueck(200, { access_token: 'zugang-' + S.zugang, refresh_token: S.zugang, athlete: { id: 1, firstname: 'Beispiel' } });
     }
     if (q.headers.authorization !== 'Bearer zugang-' + S.zugang) return fehler(401, 'Authorization Error', 'Athlete', 'access_token');
+    if (S.stur) delete felder.visibility;
     const neu = o => {
       const id = String(S.n++);
       S.akt.set(id, { visibility: S.standard, ...o });
@@ -51,11 +74,12 @@ export async function stravaLokal() {
       const { file, ...rest } = felder,
         inhalt = Buffer.from(await file.arrayBuffer()).toString('latin1'),
         da = [...S.akt].find(x => x[1].inhalt === inhalt),
-        id = String(S.n++);
+        id = String(S.n++),
+        schlecht = S.schlecht || (rest.data_type === 'json' && pruefeSaetze(Buffer.from(inhalt, 'latin1').toString(), rest.sport_type));
       S.uploads.set(id, {
         nochmal: S.langsam,
-        error: da ? `${file.name} duplicate of <a href='/activities/${da[0]}' target='_blank'>${da[1].name}</a>` : S.schlecht || null,
-        fertig: () => (da || S.schlecht ? null : neu({ ...rest, datei: file.name, inhalt }))
+        error: da ? `${file.name} duplicate of <a href='/activities/${da[0]}' target='_blank'>${da[1].name}</a>` : schlecht || null,
+        fertig: () => (da || schlecht ? null : neu({ ...rest, datei: file.name, inhalt }))
       });
       return zurueck(201, { id: BigInt(id), error: null, status: 'Your activity is still being processed.', activity_id: null });
     }
@@ -66,13 +90,16 @@ export async function stravaLokal() {
       if (u.nochmal-- > 0)
         return zurueck(200, { id: BigInt(m[1]), error: null, status: 'Your activity is still being processed.', activity_id: null });
       u.sid = u.sid || u.fertig();
+      if (u.sid && !S.akt.has(u.sid))
+        return zurueck(200, { id: BigInt(m[1]), error: null, status: 'The created activity has been deleted.', activity_id: null });
       return zurueck(200, { id: BigInt(m[1]), error: u.error, status: 'x', activity_id: u.sid && BigInt(u.sid) });
     }
     if (ruf === 'POST /activities') return zurueck(201, { id: BigInt(neu(felder)) });
     m = ruf.match(/^(GET|PUT) \/activities\/(\d+)$/);
     if (!m || !S.akt.has(m[2])) return zurueck(404, { message: 'Record Not Found' });
     if (m[1] === 'PUT') Object.assign(S.akt.get(m[2]), felder);
-    return zurueck(200, { id: BigInt(m[2]), ...S.akt.get(m[2]) });
+    const { visibility, ...rest } = S.akt.get(m[2]);
+    return zurueck(200, { id: BigInt(m[2]), ...rest, private: visibility === 'only_me', ...(S.knapp ? {} : { visibility }) });
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   return Object.assign(S, { seite: `http://127.0.0.1:${server.address().port}`, zu: () => server.close() });

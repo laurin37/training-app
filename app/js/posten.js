@@ -85,6 +85,7 @@
       `<form class="form" id="f-post" data-id="${esc(id)}"><label class="fld">Titel<input id="p-name" value="${esc(x.name || P.titel(a, p))}" maxlength="120" required></label>
       <label class="fld">Text<textarea id="p-text" rows="9" maxlength="5000">${esc(text)}</textarea></label>
       ${teile.length ? `<details><summary>Was im Text steht</summary><div class="teile">${teile.map(([k, t]) => `<label class="sw"><input type="checkbox" data-teil="${k}"${(x.text == null ? !ohne.includes(k) : text.includes(t)) ? ' checked' : ''}>${P.TEILE[k]}</label>`).join('')}</div></details>` : ''}
+      ${an() && !da && a.src === 'ich' && a.sport === 'gym' && a.sets ? '<p class="muted sm">Dazu bekommt Strava jeden Satz mit Übung, Wiederholungen und Gewicht.</p>' : ''}
       ${
         an() && !da
           ? `<label class="fld">Wer es sieht<select id="p-wer">${[

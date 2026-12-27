@@ -3,21 +3,26 @@
 // Schreibt nur Dateien; Commit und Push macht der Workflow. Schlüssel erscheinen in keiner Ausgabe.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { Ordner, T } from './lib/daten.mjs';
+import { K, Ordner, T } from './lib/daten.mjs';
 import { Intervals } from './lib/intervals.mjs';
 import { Halt, Strava, datei } from './lib/strava.mjs';
+import { kraftdatei } from './lib/stravakraft.mjs';
 
 const P = T.P,
   VIELE = 10, // mehr auf einmal ist eher ein Versehen, der Rest wartet auf den nächsten Lauf
   DAUER = 8 * 6e4, // danach beginnt kein neuer Auftrag, sonst bricht GitHub mitten darin ab
   SICHT = { follower: 'followers_only', ich: 'only_me' },
-  ENGER = ['everyone', 'followers_only', 'only_me'],
-  // Sportarten, die Strava kennt. Bei allen anderen entscheidet die Datei
+  // offen: Strava sagt nur, dass die Einheit nicht privat ist. Das können alle sein oder die Follower
+  ENGER = ['everyone', 'offen', 'followers_only', 'only_me'],
+  zuWeit = (soll, sieht) => !!sieht && ENGER.indexOf(soll) - ENGER.indexOf(sieht) > (sieht === 'offen' ? 1 : 0),
+  // Sportarten, die Strava kennt (sport_type). Bei allen anderen entscheidet die Datei
   ARTEN = new Set(
     (
-      'AlpineSki BackcountrySki Canoeing Crossfit EBikeRide Elliptical EMountainBikeRide GravelRide Handcycle HighIntensityIntervalTraining ' +
-      'Hike IceSkate InlineSkate Kayaking MountainBikeRide NordicSki Pilates Ride RockClimbing RollerSki Rowing Run Snowshoe StairStepper ' +
-      'StandUpPaddling Swim TrailRun VirtualRide VirtualRow VirtualRun Walk WeightTraining Workout Yoga'
+      'AlpineSki BackcountrySki Badminton Basketball Canoeing Cricket Crossfit Dance EBikeRide Elliptical EMountainBikeRide Golf GravelRide ' +
+      'Handcycle HighIntensityIntervalTraining Hike HybridRacing IceSkate InlineSkate Kayaking Kitesurf MountainBikeRide NordicSki Padel ' +
+      'PhysicalTherapy Pickleball Pilates Racquetball Ride RockClimbing RollerSki Rowing Run Sail Skateboard Snowboard Snowshoe Soccer Squash ' +
+      'StairStepper StandUpPaddling Surfing Swim TableTennis Tennis TrailRun Velomobile VirtualRide VirtualRow VirtualRun Volleyball Walk ' +
+      'WeightTraining Wheelchair Windsurf Workout Yoga'
     ).split(' ')
   ),
   SONST = { ride: 'Ride', run: 'Run', swim: 'Swim', gym: 'WeightTraining' };
@@ -36,18 +41,30 @@ async function aufzeichnung(icu, a) {
   }
   throw new Halt('Intervals.icu hat zu dieser Einheit keine Datei, die Strava annimmt.');
 }
-async function neu(a, felder, s, icu) {
+async function neu(a, felder, s, icu, namen) {
   const art = ARTEN.has(a.type) ? a.type : null,
     name = String(a.id).replace(/[^\w-]/g, '');
   if (a.src !== 'ich') return s.hochladen(await aufzeichnung(icu, a), name, { ...felder, sport_type: art, trainer: a.in ? 1 : null });
-  return s.eintragen({
-    ...felder,
-    ...{ sport_type: art || SONST[a.sport] || 'Workout', start_date_local: `${a.date}T${a.start}:00Z`, elapsed_time: a.el || a.sec },
-    ...{ distance: a.km ? Math.round(a.km * 1000) : null, trainer: a.in ? 1 : null }
-  });
+  const sport_type = art || SONST[a.sport] || 'Workout',
+    kraft = a.sport === 'gym' ? kraftdatei(a, namen) : { ohne: [] };
+  let hinweis = kraft.ohne.length ? `Diese Übungen kennt Strava nicht, ihre Sätze fehlen dort: ${kraft.ohne.join(', ')}.` : '';
+  if (kraft.roh)
+    try {
+      return { ...(await s.hochladen(kraft, name, { ...felder, sport_type })), hinweis };
+    } catch (e) {
+      if (!e.datei) throw e;
+      hinweis = `Die einzelnen Sätze fehlen dort. ${e.message}`; // dann wenigstens Titel, Text und Dauer
+    }
+  return {
+    ...(await s.eintragen({
+      ...{ ...felder, sport_type, start_date_local: `${a.date}T${a.start}:00Z`, elapsed_time: a.el || a.sec },
+      ...{ distance: a.km ? Math.round(a.km * 1000) : null, trainer: a.in ? 1 : null }
+    })),
+    hinweis
+  };
 }
 // Ergebnis: { sid, hinweis }, sonst wirft es Halt
-async function erledigen(x, a, s, icu) {
+async function erledigen(x, a, s, icu, namen) {
   const text = { name: String(x.name || P.titel(a)), description: String(x.text || '') },
     uralt = /^\d+$/.test(a.id), // kam früher einmal von Strava und trägt noch die Kennung von dort
     soll = SICHT[x.wer];
@@ -58,19 +75,25 @@ async function erledigen(x, a, s, icu) {
       return null; // dann eben noch einmal hochladen
     });
   const frisch = !r;
-  if (frisch) r = await neu(a, { ...text, visibility: soll }, s, icu);
+  if (frisch) r = await neu(a, { ...text, visibility: soll }, s, icu, namen);
   try {
-    // Neu Hochgeladenes hat Titel und Text schon
-    let sieht = frisch && !r.doppelt ? await s.ansehen(r.sid) : await s.aendern(r.sid, text);
-    // Weiter öffnen lässt Strava keine App, einschränken schon
-    if (!x.sid && sieht && ENGER.indexOf(soll) > ENGER.indexOf(sieht)) sieht = await s.aendern(r.sid, { visibility: soll });
+    const mit = frisch && !r.doppelt; // Titel, Text und wer es sieht gingen schon beim Hochladen mit
+    let sieht = mit ? await s.ansehen(r.sid) : await s.aendern(r.sid, text),
+      unklar = false;
+    // Weiter öffnen lässt Strava keine App, einschränken schon. Beim Ändern des Textes bleibt, was in Strava eingestellt ist
+    if (soll && !x.sid && (mit ? zuWeit(soll, sieht) : ENGER.indexOf(soll) > ENGER.indexOf(sieht)))
+      unklar = await s.aendern(r.sid, { visibility: soll }).then(
+        v => zuWeit(soll, (sieht = v)),
+        () => true
+      );
     return {
       sid: r.sid,
       hinweis: [
-        r.doppelt ? 'War dort schon, Titel und Text sind angepasst.' : '',
+        r.doppelt ? 'War dort schon, Titel und Text sind angepasst.' : r.hinweis,
         sieht === 'only_me' && x.wer !== 'ich'
           ? 'Dort siehst bisher nur du sie. Das änderst du in Strava unter „Aktivität bearbeiten“.'
-          : ''
+          : '',
+        unklar ? 'Strava hat nicht bestätigt, wer sie sieht. Sieh dort unter „Aktivität bearbeiten“ nach.' : ''
       ]
         .filter(Boolean)
         .join(' ')
@@ -114,6 +137,7 @@ async function arbeiten(o, { code, secret, token, key, tresor, jetzt, strava, in
   }
   const acts = new Map(o.acts().map(a => [a.id, a])),
     icu = new Intervals(key, intervals),
+    namen = K.namen([...o.gym.values()].map(K.plan)),
     ende = Date.now() + DAUER;
   for (const x of offen.slice(0, VIELE)) {
     if (Date.now() > ende) break;
@@ -121,7 +145,7 @@ async function arbeiten(o, { code, secret, token, key, tresor, jetzt, strava, in
       a = acts.get(x.id);
     try {
       if (!a) throw new Halt('Diese Einheit gibt es nicht mehr.');
-      Object.assign(e, await erledigen(x, a, s, icu));
+      Object.assign(e, await erledigen(x, a, s, icu, namen));
     } catch (f) {
       e.grund = f instanceof Halt ? f.message : `Unerwarteter Fehler: ${f.message}`;
       if (f.uid) e.uid = f.uid;

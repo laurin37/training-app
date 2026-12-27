@@ -3,7 +3,8 @@
 import { gunzipSync } from 'node:zlib';
 
 // Etwas ging nicht. Der Text ist der Satz, der in der App steht. Dazu, was der Aufrufer wissen muss:
-// getrennt (ohne neue Verbindung geht nichts mehr), weg (gibt es dort nicht mehr), uid (Upload noch in Arbeit)
+// getrennt (ohne neue Verbindung geht nichts mehr), weg (gibt es dort nicht mehr), uid (Upload noch in Arbeit),
+// datei (nur die Datei passt Strava nicht)
 export class Halt extends Error {
   constructor(text, mehr) {
     super(text);
@@ -52,6 +53,8 @@ export class Strava {
       return { code: 0, text: '', json: null };
     }
   }
+  // Ab dem 4. Januar 2027 gibt es zusätzlich https://api-v3.strava.com. Wann diese Adresse hier endet, steht noch nicht fest,
+  // siehe developers.strava.com/docs/changelog
   ruf(methode, pfad, felder) {
     return this.senden(methode, `${this.seite}/api/v3${pfad}`, felder, { Authorization: 'Bearer ' + this.schluessel });
   }
@@ -91,7 +94,7 @@ export class Strava {
       da = doppeltVon(r.json && r.json.error);
     if (da) return { sid: da, doppelt: true };
     if (r.code === 0) throw new Halt(UNKLAR);
-    if (!gut(r) || !r.json) throw gescheitert(r);
+    if (!gut(r) || !r.json) throw Object.assign(gescheitert(r), { datei: r.code === 400 || r.code === 422 });
     return this.nachsehen(r.json.id, r);
   }
   // Strava verarbeitet Dateien nach dem Hochladen, meist in wenigen Sekunden. r: die erste Antwort, wenn sie schon da ist
@@ -99,11 +102,12 @@ export class Strava {
     for (let i = 0; i < this.blicke; i++) {
       r = r || (await this.ruf('GET', `/uploads/${uid}`));
       if ([401, 402, 403, 404].includes(r.code)) throw gescheitert(r);
-      const { activity_id, error } = (gut(r) && r.json) || {},
+      const { activity_id, error, status } = (gut(r) && r.json) || {},
         da = doppeltVon(error);
       if (activity_id) return { sid: activity_id };
       if (da) return { sid: da, doppelt: true };
-      if (error) throw new Halt(`Strava kann die Datei nicht lesen: ${klar(error)}`);
+      if (error) throw new Halt(`Strava kann die Datei nicht lesen: ${klar(error)}`, { datei: true });
+      if (/has been deleted/.test(status)) throw new Halt(WEG, { weg: true });
       r = null;
       await new Promise(x => setTimeout(x, this.warten));
     }
@@ -116,21 +120,23 @@ export class Strava {
     if (!gut(r) || !(r.json && r.json.id)) throw gescheitert(r);
     return { sid: r.json.id };
   }
-  // Ergebnis: wer die Einheit dort sieht, everyone, followers_only oder only_me
+  // Ergebnis: wer die Einheit dort sieht, everyone, followers_only, only_me, offen (nicht privat) oder '' (unbekannt)
   async aendern(sid, felder) {
     const r = await this.ruf('PUT', `/activities/${sid}`, new URLSearchParams(felder));
     if (r.code === 0) throw new Halt('Strava hat nicht geantwortet. Versuch es später noch einmal.');
-    if (r.code === 404)
-      throw new Halt('Auf Strava gibt es die Einheit nicht mehr. Poste sie noch einmal, dann legt die App sie neu an.', { weg: true });
+    if (r.code === 404) throw new Halt(WEG, { weg: true });
     if (!gut(r)) throw gescheitert(r);
     return sicht(r.json);
   }
   async ansehen(sid) {
-    return sicht((await this.ruf('GET', `/activities/${sid}`)).json);
+    const r = await this.ruf('GET', `/activities/${sid}`);
+    return gut(r) ? sicht(r.json) : '';
   }
 }
 const UNKLAR = 'Strava hat nicht geantwortet. Schau dort nach, ob die Einheit angekommen ist, bevor du es noch einmal versuchst.',
-  sicht = o => (o && (o.visibility || (o.private ? 'only_me' : ''))) || '';
+  WEG = 'Auf Strava gibt es die Einheit nicht mehr. Poste sie noch einmal, dann legt die App sie neu an.',
+  // Beschrieben ist nur private. Ohne visibility bleibt offen, ob alle oder die Follower sie sehen
+  sicht = o => (!o ? '' : o.visibility || (o.private ? 'only_me' : o.private === false ? 'offen' : ''));
 
 // Aufzeichnung vom Gerät, wie Strava sie nimmt: { roh, art }. null bei allem anderen
 export function datei(b) {

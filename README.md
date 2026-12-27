@@ -53,7 +53,8 @@ Krafttraining planst, machst und siehst du ganz in der App, ohne Umweg über Int
 Von selbst geht nichts an Strava. An jeder fertigen Einheit steht „Auf Strava posten“: Die App schlägt Titel und Text vor, du änderst sie, wenn du magst, und schickst genau diese Einheit ab.
 
 - **Text:** Er nennt die Blöcke mit Watt und Prozent der FTP, NP, IF, TSS und kJ, Bestwerte, Zonen, Fitness und Form. Beim Krafttraining stehen darin alle Übungen mit ihren Sätzen, der Umfang und neue Bestwerte. Was du abwählst, schlägt die App künftig nicht mehr vor. Notizen, Gewicht, Puls und der Tages-Check kommen nie hinein.
-- **Später ändern:** Titel und Text änderst du in der App. Löschen und mehr Leuten zeigen geht nur in Strava, das lässt Strava keine App tun.
+- **Krafttraining:** Zusätzlich zum Text bekommt Strava jeden Satz mit Übung, Wiederholungen und Gewicht. Kennt Strava eine Übung nicht, fehlen ihre Sätze dort, und an der Einheit steht welche.
+- **Später ändern:** Titel und Text änderst du in der App. Die Sätze eines Krafttrainings bleiben in Strava, wie sie beim Posten waren. Löschen und mehr Leuten zeigen geht nur in Strava, das lässt Strava keine App tun.
 - **Ohne Verbindung:** Der Text lässt sich kopieren und in Strava einfügen.
 
 Voraussetzungen für die Verbindung:

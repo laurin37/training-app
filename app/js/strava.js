@@ -9,7 +9,14 @@
     nf = T.nf,
     P = (T.P = {});
   // Abschnitte in der Reihenfolge, in der sie im Text stehen. Der erste ist im Feed von Strava sofort zu sehen
-  P.TEILE = { was: 'Was du gemacht hast', werte: 'Werte', best: 'Bestwerte', zonen: 'Zonen', form: 'Fitness und Form' };
+  P.TEILE = {
+    was: 'Was du gemacht hast',
+    saetze: 'Übungen und Sätze',
+    werte: 'Werte',
+    best: 'Bestwerte',
+    zonen: 'Zonen',
+    form: 'Fitness und Form'
+  };
   const W = x => `${nf(x)} W`,
     punkte = l => l.filter(Boolean).join(' · '),
     // Blöcke auf halbe Minuten genau, ab zehn Minuten auf ganze: 2:30 min, 15 min, 1:05 h
@@ -79,7 +86,8 @@
     const kraft = a.sport === 'gym',
       t = a.vol >= 1000 ? `${nf(a.vol / 1000, 1)} t` : a.vol > 0 ? `${nf(a.vol)} kg` : '';
     return Object.entries({
-      was: kraft ? saetze(a, o) : bloecke(a) || locker(a),
+      was: kraft ? '' : bloecke(a) || locker(a),
+      saetze: kraft ? saetze(a, o) : '',
       werte: kraft
         ? punkte([a.sets && `${nf(a.sets)} ${a.sets === 1 ? 'Satz' : 'Sätze'}`, t && `${t} bewegt`])
         : punkte([a.np && `NP ${W(a.np)}`, a.if && `IF ${nf(a.if, 2)}`, a.tss && !a.est && `${nf(a.tss)} TSS`, a.kj && `${nf(a.kj)} kJ`]),
