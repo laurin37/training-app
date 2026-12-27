@@ -317,6 +317,8 @@
   };
 
   /* ---------- Fitness / Ermüdung / Form ---------- */
+  // Geplante Wochen einer Phase. Eine ohne lesbares Datum hält nichts auf
+  T.wochen = b => (Array.isArray(b.weeks) ? b.weeks : []).filter(w => w && D.ok(w.from));
   // Istwerte bis heute, danach Plan; ohne Tagesplan das Wochenziel des Blocks (52 TSS je Stunde Rad), dazu die anderen Sportarten
   // wie im Schnitt der letzten 6 Wochen. nur: allein diese Sportart zählt
   T.load = function (acts, plans, blocks, today, end, nur) {
@@ -346,7 +348,7 @@
           T.tssVon
         ) / 42;
     const wk = {};
-    for (const b of blocks) for (const w of b.weeks || []) wk[w.from] = w;
+    for (const w of blocks.flatMap(T.wochen)) wk[w.from] = w;
     const SH = [0, 0.15, 0.16, 0.13, 0, 0.32, 0.24];
     let c = 0,
       f = 0;
@@ -379,8 +381,9 @@
     for (const b of blocks)
       if (b.from <= date && date <= b.to) {
         const m = D.mon(date),
-          i = (b.weeks || []).findIndex(w => w.from === m);
-        return { b, w: b.weeks && b.weeks[i], i, n: (b.weeks || []).length };
+          W = T.wochen(b),
+          i = W.findIndex(w => w.from === m);
+        return { b, w: W[i], i, n: W.length };
       }
     return null;
   };

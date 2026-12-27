@@ -196,6 +196,12 @@
         ...{ cfg: S.cfg, today: D.today(), end: bisWann() }
       })
     );
+  // Zeiten auf Strecken: Modell aus eigenen Fahrten draußen, und was es für ein Rennen erwartet (siehe leistung.js)
+  T.strecke = () => ({
+    ...{ modell: der('strecke', () => T.L.strecke(T.acts(), S.cfg, D.today())), ftp: T.ftpModell() },
+    ...{ cfg: S.cfg, heute: D.today(), plans: T.plans() }
+  });
+  T.rennzeit = e => (T.an('ride') ? T.L.rennen(e, T.strecke()) : null);
   T.loadAt = (d, nur) => {
     const L = T.loadAll(nur);
     if (!L.length) return null;

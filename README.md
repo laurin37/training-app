@@ -30,9 +30,9 @@ App im Browser  ⇄  training-daten (privat)  ⇄  GitHub Action „Abgleich“ 
 
 - **Übersicht:** Noch wie viele Tage, vier Werte, heute mit dem Tages-Check, die Tage davor und danach und die Saison als Bild, wahlweise mit Fitness oder FTP.
 - **Kalender:** Monat, Woche, Tag und jede Einheit für sich. Einheiten verschiebst, planst und trägst du hier ein.
-- **Plan:** Phasen und Wochen, Rennen und Termine, Kraftplan, Zonen und wie du mit Claude planst.
+- **Plan:** Phasen und Wochen, Rennen und Termine, Kraftplan, Zonen und wie du mit Claude planst. Bei Radrennen mit Strecke steht, welche Zeit zu erwarten ist, und für jede andere Strecke lässt sie sich ausrechnen.
 - **Kraft:** Trainieren, sonst nichts.
-- **Fortschritt:** Was sich verändert hat, erst für alle Sportarten, dann für jede einzeln. Oben stehen wenige Bilder, der Rest liegt darunter zum Aufklappen. FTP-Tests trägst du bei „Rad“ ein, dein Gewicht bei „Alle“.
+- **Fortschritt:** Was sich verändert hat, erst für alle Sportarten, dann für jede einzeln. Oben stehen wenige Bilder, der Rest liegt darunter zum Aufklappen. Beim Rad stehen dort auch, wie lange du deine FTP hältst, und eine geschätzte VO2max. FTP-Tests trägst du bei „Rad“ ein, dein Gewicht bei „Alle“.
 - **Einstellungen** (Regler oben rechts): Sportarten ausblenden, Pulsgrenzen, Verbindung zu Intervals.icu, Sicherung.
 
 ## Krafttraining

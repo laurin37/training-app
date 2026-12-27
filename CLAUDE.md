@@ -35,6 +35,7 @@ Gewöhnliche Skripte in fester Reihenfolge (siehe `app/index.html`), jedes in ei
 | `app/js/befunde.js` (`T.B`) | Statistik für „Fortschritt“, ohne Oberfläche |
 | `app/js/einzel.js` (`T.Z`) | Analyse einer einzelnen Einheit ohne Oberfläche: Entkopplung mit Begründung, Blöcke, Runden, ähnliche Einheiten. Gezeichnet wird sie in `einzelbild.js` unter der Einheit |
 | `app/js/ftp.js` (`T.F`) | FTP zwischen den Tests und Prognose mit Spannweite, ohne Oberfläche. Annahmen in `F.A`. Gezeichnet in `season.js` (`T.ftpBild`) für Übersicht und „Fortschritt“ |
+| `app/js/leistung.js` (`T.L`) | Wie lange die FTP gehalten wurde, geschätzte VO2max und Zeiten auf Strecken, ohne Oberfläche. Annahmen in `L.A`. Gezeichnet unter „Fortschritt“, Rad und bei den Rennen auf „Plan“ |
 | `app/js/util.js` | Text, Symbole, Diagramme (`timeChart`, `weekBars`, `dotChart`, `spark`) und ihr Rahmen (`fig`, `mehr`), Tabellen, Hinweise, Zahlenfelder (`zahlFeld`, `feldZahl`) |
 | `app/js/gh.js` (`GH`) | Speicher über die GitHub-Schnittstelle: lesen, zusammenführen, Zwischenspeicher, ein Commit je Schub (10 s nach der letzten Änderung, spätestens nach 60 s, beim Verlassen der App sofort) |
 | `app/js/store.js` | Zustand `T.S`, `T.put`, `T.del`, abgeleitete Listen (`T.acts()`, `T.plans()`, `T.env()`), ohne ausgeblendete Sportarten (`T.an`). Alles steht in `T.alleActs()` und `T.allePlans()` |
@@ -80,6 +81,8 @@ Die Felder der Daten beschreibt `vorlage/CLAUDE.md`. Ändert sich dort etwas, be
 **Ampel und Laufziel:** `T.ampel` und `T.laufZiel` in `app/js/model.js`, ohne Oberfläche und mit Tests in `test/metrics.test.mjs`.
 
 **FTP-Prognose:** Ein neuer Einfluss gehört in `F.last` und `F.anpassen` (`app/js/ftp.js`), aber erst, wenn `rueck()` damit frühere Tests besser trifft. Bei wenigen Tests bestimmen die Annahmen in `F.A` das Ergebnis, deshalb steht immer die Spanne dabei.
+
+**Rennzeit:** `L.strecke` lernt den Luftwiderstand aus eigenen Fahrten draußen, `L.prognose` rechnet daraus Zeit und Spanne. Strecke und Zielzeit liest `L.lies` und `L.ziel` aus den Feldern des Rennens. Jede Annahme steht bei der Zeit unter „Details“ (`L.text`).
 
 **Neues Diagramm unter „Fortschritt“:** In `SEITE` (`app/js/progress.js`) zu einem Thema (`themen`), nicht nach oben (`haupt`): Dort stehen je Sportart höchstens fünf Bilder. Vorher prüfen, ob ein vorhandenes dasselbe sagt. Ein Thema ist `[Kürzel, Name, Befund, Inhalt]`: Der Befund steht schon zugeklappt da, und ohne Daten gibt es das Thema nicht. Welche vier Werte als Kachel erscheinen, legt `ZUERST` in `analyse.js` fest, die übrigen stehen in der Tabelle darunter.
 

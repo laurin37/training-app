@@ -1962,6 +1962,19 @@ table.nw td:last-child {
 .evl details > .btn {
   margin: 0 0 14px 23px;
 }
+/* Welche Zeit bei einem Rennen oder auf einer Strecke zu erwarten ist */
+.rzeit p + p {
+  margin-top: 4px;
+}
+.evl .rzeit {
+  padding: 0 0 6px 23px;
+}
+.evl .rzeit summary {
+  min-height: 44px;
+}
+.evl .rzeit details > p {
+  padding-left: 0;
+}
 @media (max-width: 720px) {
   .hero .top {
     margin-bottom: -2px;

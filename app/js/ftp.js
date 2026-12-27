@@ -52,7 +52,7 @@
     let soll = 0,
       ist = 0,
       n = 0;
-    for (const w of blocks.flatMap(b => b.weeks || []).filter(w => D.add(w.from, 6) < today && w.from >= D.add(today, -90))) {
+    for (const w of blocks.flatMap(T.wochen).filter(w => D.add(w.from, 6) < today && w.from >= D.add(today, -90))) {
       soll += w.h * 52;
       for (let i = 0; i < 7; i++) ist += tss.get(D.add(w.from, i)) || 0;
       n++;
@@ -66,7 +66,7 @@
         plans
           .filter(p => p.sport === 'ride')
           .map(p => D.mon(p.date))
-          .concat(blocks.flatMap(b => (b.weeks || []).map(w => w.from)))
+          .concat(blocks.flatMap(T.wochen).map(w => w.from))
       ),
       // Reicht der Plan nicht so weit, geht es weiter wie in den letzten 6 Wochen
       sonst =

@@ -11,6 +11,7 @@ require('../../app/js/kraft.js');
 require('../../app/js/befunde.js');
 require('../../app/js/einzel.js');
 require('../../app/js/ftp.js');
+require('../../app/js/leistung.js');
 export const GH = require('../../app/js/gh.js');
 export const D = T.D;
 export const K = T.K;

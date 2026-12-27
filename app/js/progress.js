@@ -612,6 +612,97 @@
       )}${T.mehr(`Draußen zeigen deine Pedale andere Watt als der Trainer, dafür gibt es die eigene FTP. Der gleiche Puls gehört deshalb nicht zur gleichen Wattzahl. Wetter, Verkehr und Höhenmeter kommen dazu.`)}</figure>`
     ];
   }
+  /* ---------- FTP halten und VO2max ---------- */
+  const vo2 = x => (x.voll ? `etwa ${nf(x.lo)} bis ${nf(x.hi)}` : `mindestens ${nf(x.lo)}`),
+    stand = () => T.L.stand(T.acts(), S.cfg, T.tests(), D.today()),
+    standText = s =>
+      [s.halten && `FTP ${nf(s.halten.s / 60)} min am Stück gehalten`, s.vo2 && `VO2max ${vo2(s.vo2)}`].filter(Boolean).join(', ');
+  // jetzt: das Beste der letzten 12 Wochen. Die Bilder zeigen den gewählten Zeitraum
+  function koennen(from, jetzt) {
+    const t = D.today(),
+      A = fahrten(from),
+      { n, l } = T.L.gehalten(A, S.cfg),
+      H = jetzt.halten,
+      F = T.L.fuenf(A, S.cfg, T.tests()),
+      V = T.L.vo2Verlauf(F, from, t),
+      x = jetzt.vo2,
+      h = [
+        fig(
+          'c-halten',
+          H ? `FTP ${nf(H.s / 60)} min am Stück gehalten` : 'Zuletzt kein Stück ab 10 min an der FTP',
+          H
+            ? `Am ${D.short(H.a.date)} mit ${nf(H.w)} W, ${T.ort(H.a).toLowerCase()}. ${nf(l.length)} von ${nf(n)} Fahrten hatten so ein Stück`
+            : 'In den letzten 12 Wochen lagen alle Blöcke darunter',
+          {
+            plot: l.length > 0,
+            info: 'Je Fahrt zählt das längste Stück ab 10 min mit mindestens 97 % der FTP, die an dem Tag dort galt. So viel kannst du sicher, deine Grenze liegt höher: Die siehst du erst, wenn du einmal an der FTP fährst, bis nichts mehr geht. In einer Studie hielten Freizeitfahrer ihre FTP im Mittel 35 min, Profis 51 min (Sitko 2022).',
+            tab: l.length
+              ? T.table(
+                  ['Einheit', 'Wo', 'Am Stück', 'Leistung', '% der FTP'],
+                  l
+                    .slice()
+                    .reverse()
+                    .map(y => [T.ANA.dayBtn(y.a), T.ort(y.a), hm(y.s), nf(y.w) + '\u00a0W', nf(y.p * 100) + '\u00a0%'])
+                )
+              : ''
+          }
+        )
+      ];
+    if (l.length)
+      jobs.push(() =>
+        T.timeChart(T.$('#c-halten'), {
+          ...{ h: 220, left: 54, x0: from, x1: t, y0: 0, y1: Math.max(40, ...l.map(y => y.s / 60)) * 1.1 },
+          fmt: v => nf(v) + ' min',
+          label: 'Längstes Stück an der FTP je Fahrt',
+          refs: [{ y: 35, t: 'Freizeitfahrer im Mittel: 35 min' }],
+          series: [
+            {
+              ...{ n: 'an der FTP', c: col('ride'), dots: 1, r: 5.5, line: false },
+              pts: l.map(y => [y.a.date, y.s / 60, `${nf(y.w)} W, ${mitOrt(y.a)}`])
+            }
+          ]
+        })
+      );
+    if (!x) return h;
+    h.push(
+      fig(
+        'c-vo2',
+        `VO2max ${vo2(x)}`,
+        `ml/min/kg, geschätzt aus ${nf(x.w)} W über 5 Minuten am ${D.short(x.a.date)}${x.voll ? '' : '. Mehr zeigt ein Test mit vollem Einsatz'}`,
+        {
+          plot: V.length > 1,
+          info: `Rechnung: 16,6 + 8,87 × W/kg aus den besten 5 Minuten (Sitko 2022, 46 Radfahrer). Eine Nachprüfung im Labor maß im Mittel 6,7 mehr, bei Einzelnen bis 4 weniger oder 17 mehr (Borszcz 2024). Die Zahl ist also grob. Aussagekräftiger ist der Verlauf, denn er rechnet immer gleich. Ein Punkt steht für den besten Wert aus vier Wochen, die Fläche für die Spanne. „Mindestens“ steht da, wenn die 5 Minuten eher ein Trainingsblock waren als ein Test. Outdoor-Watt sind auf Indoor umgerechnet.`,
+          tab: T.table(
+            ['Einheit', 'VO2max', 'Beste 5 Minuten', 'W/kg', 'Gewicht', 'Wo'],
+            V.slice()
+              .reverse()
+              .map(y => [
+                T.ANA.dayBtn(y.a),
+                y.voll ? `${nf(y.lo)}–${nf(y.hi)}` : `ab ${nf(y.lo)}`,
+                nf(y.w) + '\u00a0W',
+                nf(y.x, 2),
+                kg(y.kg),
+                T.ort(y.a)
+              ])
+          )
+        }
+      )
+    );
+    if (V.length > 1)
+      jobs.push(() =>
+        T.timeChart(T.$('#c-vo2'), {
+          ...{ h: 220, x0: from, x1: t, label: 'Geschätzte VO2max' },
+          bands: [{ c: col('ride'), lo: V.map(y => [y.a.date, y.lo]), hi: V.map(y => [y.a.date, y.hi]) }],
+          series: [
+            {
+              ...{ n: 'mindestens', c: col('ride'), dots: 1, r: 4.5 },
+              pts: V.map(y => [y.a.date, y.lo, `${nf(y.w)} W über 5 min${y.voll ? ', voller Einsatz' : ''}`])
+            }
+          ]
+        })
+      );
+    return h;
+  }
   /* ---------- Laufen und Schwimmen ---------- */
   T.schmerzfrei = a => T.laufWeh(a, T.days());
   // Wie weit es bis zur Bedingung eines Termins ist, zum Beispiel 4 Wochen lang 3 Läufe ab 30 min
@@ -758,6 +849,7 @@
       kopf: rad(E) ? '' : none('Noch keine Radeinheit.'),
       haupt: ride(Z.from),
       themen: rad(E) && [
+        (s => (s.halten || s.vo2) && ['koennen', 'FTP halten und VO2max', standText(s), () => koennen(Z.from, s)])(stand()),
         ['ort', 'Indoor und Outdoor', ortText(Z.from), () => drinDraussen(Z.from)],
         ['puls', 'Puls und Ausdauer', 'Puls bei gleicher Leistung, Entkopplung, Pulsdaten', () => T.ANA.puls(E, Z, entkopplung(Z.from))],
         ['einheiten', 'Schlüsseleinheiten und Verpflegung', 'Was gelungen ist und was du dabei vertragen hast', () => T.ANA.einheiten(E)],

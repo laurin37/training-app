@@ -92,6 +92,33 @@ if (F && !T.aus(o.cfg).includes('ride')) {
     zeile(`- Rückblick: ${rueck.filter(x => x.drin).length} von ${rueck.length} Tests lagen in der Spanne, die vorher zu erwarten war.`);
 }
 
+// Was gerade geht, wie unter „Fortschritt“, Rad, und die Rennzeiten von der Seite „Plan“
+if (!T.aus(o.cfg).includes('ride')) {
+  const tests = [...o.test.values()].filter(x => D.ok(x.date)),
+    s = T.L.stand(E.acts, o.cfg, tests, t),
+    r = { modell: T.L.strecke(E.acts, o.cfg, t), ftp: F, cfg: o.cfg, heute: t, plans: E.plans },
+    ort = a => `${D.short(a.date)}, ${T.ort(a).toLowerCase()}`;
+  if (s.halten || s.vo2) kopf('Was gerade geht (letzte 12 Wochen)');
+  if (s.halten)
+    zeile(
+      `- FTP gehalten: mindestens ${T.hm(s.halten.s)} am Stück mit ${nf(s.halten.w)} W (${ort(s.halten.a)}), aus ${s.n} Fahrten mit Leistung`
+    );
+  if (s.vo2)
+    zeile(
+      `- VO2max grob geschätzt: ${s.vo2.voll ? `${nf(s.vo2.lo)} bis ${nf(s.vo2.hi)}` : `mindestens ${nf(s.vo2.lo)}, die 5 Minuten waren kein voller Test`} (beste 5 Minuten ${nf(s.vo2.w)} W, ${nf(s.vo2.x, 2)} W/kg, ${ort(s.vo2.a)})`
+    );
+  const zeiten = [...o.event.values()]
+    .filter(e => D.ok(e.date) && !e.done && e.date >= t)
+    .sort((a, b) => (a.date < b.date ? -1 : 1))
+    .map(e => [e, T.L.rennen(e, r)])
+    .filter(x => x[1]);
+  if (zeiten.length) kopf('Rennzeiten (Spanne: 8 von 10 Fällen)');
+  for (const [e, x] of zeiten) {
+    const y = T.L.text(x, T.L.kg(o.cfg, t));
+    zeile(`- ${e.name}, ${e.dist}: ${[y.zeit + '.', y.ziel].filter(Boolean).join(' ')}`);
+  }
+}
+
 kopf('Auffällige Zusammenhänge (keine Ursachen)');
 for (const [n, art] of [
   ['Je Fahrt', B.FAHRT],

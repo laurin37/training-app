@@ -10,7 +10,7 @@
     nf = T.nf,
     hh = T.hh;
   const std = w => Math.max(0, +(w && w.h) || 0), // geplante Radstunden einer Woche
-    wo = b => (Array.isArray(b.weeks) ? b.weeks : []).filter(w => w && D.ok(w.from)),
+    wo = T.wochen,
     rennen = (von, bis) => T.events().filter(e => !e.kind && e.date >= von && e.date <= bis),
     offen = t => T.plans().filter(p => p.date >= t && p.type !== 'ruhe' && T.stateOf(p, T.dayOf(p.date).rows.find(r => r.p.id === p.id)?.acts || [], t) === 'planned'); // prettier-ignore
 
@@ -71,10 +71,32 @@
   };
 
   /* ---------- Rennen und Termine ---------- */
+  // Welche Zeit zu erwarten ist und was das Ziel verlangt
+  const prognose = r => {
+    const x = T.L.text(r, T.L.kg(S.cfg, D.today()));
+    return `<div class="rzeit"><p><b>${esc(x.zeit)}</b></p>${x.ziel ? `<p>${esc(x.ziel)}</p>` : ''}${T.mehr(x.wie)}</div>`;
+  };
+  // Dasselbe für jede andere Strecke, gerechnet mit der FTP von heute
+  T.streckeDlg = () => {
+    T.dlg(
+      'Zeit für eine Strecke',
+      `<form class="form" id="f-strecke"><div class="f2"><label class="fld">Strecke (km)${T.zahlFeld('st-km', 10, 1000, null, 'placeholder="80"')}</label><label class="fld">Höhenmeter${T.zahlFeld('st-hm', 0, 20000, null, 'placeholder="900"')}</label></div><label class="fld">Zielzeit, wenn du eine hast<input id="st-ziel" maxlength="40" autocomplete="off" placeholder="2:45 h"></label><div id="st-out" role="status"></div></form>`
+    );
+  };
+  const strecke = () => {
+    const [km, hm] = ['#st-km', '#st-hm'].map(id => T.feldZahl(T.$(id))),
+      o = T.strecke(),
+      r = km > 0 && !Number.isNaN(hm) ? T.L.rechne({ km, hm, tag: o.heute, ziel: T.L.ziel(T.$('#st-ziel').value) }, o) : null;
+    T.$('#st-out').innerHTML = r ? prognose(r) : '';
+  };
+  document.addEventListener('input', e => {
+    if (/^st-/.test(e.target.id)) strecke();
+  });
   const termin = (e, t) => {
     const n = D.diff(t, e.date),
       vorbei = e.done || (e.to || e.date) < t,
-      mehr = [e.dist, e.goal && 'Ziel: ' + e.goal, e.res && 'Ergebnis: ' + e.res, e.info].filter(Boolean).map(T.br).join('<br>');
+      mehr = [e.dist, e.goal && 'Ziel: ' + e.goal, e.res && 'Ergebnis: ' + e.res, e.info].filter(Boolean).map(T.br).join('<br>'),
+      zeit = vorbei ? null : T.rennzeit(e);
     return `<li><details><summary><span><b>${esc(e.name)}</b><small>${[
       `${e.tent ? 'voraussichtlich ' : ''}${D.mid(e.date)}${e.to > e.date ? ' bis ' + D.mid(e.to) : ''}`,
       /[ABC]/.test(e.prio) ? e.prio + '-Rennen' : ''
@@ -83,7 +105,7 @@
       .map(esc)
       .join(
         ' · '
-      )}</small></span><span class="in num">${vorbei ? esc(e.res || '') : n > 0 ? `<b>${n}</b> ${n === 1 ? 'Tag' : 'Tage'}` : '<b>jetzt</b>'}</span></summary>${mehr ? `<p>${mehr}</p>` : ''}${S.owner !== false ? `<button type="button" class="btn q" data-a="termin" data-id="${esc(e.id)}">${ic('edit', 's')}Ändern</button>` : ''}</details></li>`;
+      )}</small></span><span class="in num">${vorbei ? esc(e.res || '') : n > 0 ? `<b>${n}</b> ${n === 1 ? 'Tag' : 'Tage'}` : '<b>jetzt</b>'}</span></summary>${mehr ? `<p>${mehr}</p>` : ''}${zeit ? prognose(zeit) : ''}${S.owner !== false ? `<button type="button" class="btn q" data-a="termin" data-id="${esc(e.id)}">${ic('edit', 's')}Ändern</button>` : ''}</details></li>`;
   };
   const termine = function (t) {
     const alle = T.events(),
@@ -91,7 +113,11 @@
       l = alle.filter(e => !war.includes(e));
     return `<div class="panel"><div class="head eng"><h2>Rennen und Termine</h2>${S.owner !== false ? `<button type="button" class="btn q" data-a="termin">${ic('plus', 's')}Neu</button>` : ''}</div>${
       l.length ? `<ul class="evl">${l.map(e => termin(e, t)).join('')}</ul>` : '<p class="muted">Noch nichts eingetragen.</p>'
-    }${war.length ? `<details class="besch"><summary>Vergangene</summary><ul class="evl">${war.map(e => termin(e, t)).join('')}</ul></details>` : ''}</div>`;
+    }${war.length ? `<details class="besch"><summary>Vergangene</summary><ul class="evl">${war.map(e => termin(e, t)).join('')}</ul></details>` : ''}${
+      T.an('ride')
+        ? `<button type="button" class="btn q" data-a="strecke" style="margin-top:12px">${ic('ride', 's')}Zeit für eine Strecke</button>`
+        : ''
+    }</div>`;
   };
   // Felder im Fenster. Gespeichert wird nur, was sich darin geändert hat
   const FELD = {
@@ -244,6 +270,7 @@
       T.toast('Eintrag gelöscht', zurueck(id, alt));
       T.refresh();
     },
+    strecke: () => T.streckeDlg(),
     phase: z => T.go({ phase: z.dataset.id }, true),
     rueckblick: z => T.zuThema('ride', 'block', { blk: z.dataset.id })
   });
