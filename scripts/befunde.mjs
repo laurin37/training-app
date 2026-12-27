@@ -62,6 +62,28 @@ if (q.ok)
     `- Puls bei gleicher Leistung: ${T.nf(q.d, 1)} Schläge, das entspricht ${nf(q.w)} W (p ${nf(q.p, 3)}; Fahrten ${q.A.length}/${q.C.length})`
   );
 
+// Dieselbe Prognose wie auf der Übersicht
+const F = T.F.modell({
+  ...{ acts: o.acts(), plans: o.plaene(), blocks: E.blocks, tests: [...o.test.values()].filter(x => D.ok(x.date)), cfg: o.cfg, today: t },
+  end: [...o.event.values()].filter(e => !e.done && D.ok(e.date)).reduce((m, e) => (e.date > m ? e.date : m), D.add(t, 60))
+});
+if (F && !T.aus(o.cfg).includes('ride')) {
+  const w = d => (x => `${nf(x.w)} W (${nf(x.lo)} bis ${nf(x.hi)})`)(F.at(d)),
+    ziele = ((o.cfg.prognose || {}).realistisch || []).filter(z => z[0] > t && z[0] <= F.bis),
+    rueck = F.rueck();
+  kopf('FTP-Prognose (Trainer, Spanne: 8 von 10 Fällen)');
+  zeile(
+    `Heute geschätzt ${w(t)}, aus ${F.tests.length} ${F.tests.length === 1 ? 'Test' : 'Tests'}${F.fahrten.length ? ` und ${F.fahrten.length} ${F.fahrten.length === 1 ? 'starken Fahrt' : 'starken Fahrten'}` : ''}. Angenommen: ${nf(F.quote * 100)} % des Plans werden geschafft.`
+  );
+  for (const e of [...o.event.values()]
+    .filter(e => !e.done && !e.kind && e.date > t && e.date <= F.bis)
+    .sort((a, b) => (a.date < b.date ? -1 : 1)))
+    zeile(`- ${D.mid(e.date)} ${e.name}: ${w(e.date)}`);
+  for (const [d, z] of ziele) zeile(`- Ziel ${z} W am ${D.mid(d)}: Chance etwa ${nf(Math.round(F.chance(d, z) * 20) * 5)} %`);
+  if (rueck.length)
+    zeile(`- Rückblick: ${rueck.filter(x => x.drin).length} von ${rueck.length} Tests lagen in der Spanne, die vorher zu erwarten war.`);
+}
+
 kopf('Auffällige Zusammenhänge (keine Ursachen)');
 for (const [n, art] of [
   ['Je Fahrt', B.FAHRT],

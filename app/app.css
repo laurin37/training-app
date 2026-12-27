@@ -500,20 +500,6 @@ svg text {
   stroke: var(--ink2);
   fill: none;
 }
-.tl {
-  font-size: 13px;
-  font-weight: 700;
-  paint-order: stroke;
-  stroke: var(--sky);
-  stroke-width: 3px;
-  stroke-linejoin: round;
-}
-.trig {
-  fill: var(--paper);
-  stroke: var(--ink);
-  stroke-width: 1.6;
-  stroke-linejoin: round;
-}
 .nowl {
   stroke: var(--ink);
   stroke-width: 1.4;
