@@ -96,12 +96,12 @@
     S.v++;
     return melde(S.db.doc(c + '/' + id).set(o));
   };
-  // Neues Gewicht: Es gilt ab sofort und kommt in den Verlauf, je Tag einmal
-  T.mitKg = kg => ({
+  // Neues Gewicht: Es gilt ab sofort und kommt in den Verlauf, je Tag einmal. Ohne Eintrag verschwindet dieser Tag daraus
+  T.mitKg = (kg, tag, eintrag) => ({
     kg,
     kgHist: (S.cfg.kgHist || [])
-      .filter(x => x.from !== D.today())
-      .concat({ from: D.today(), kg })
+      .filter(x => x.from !== tag)
+      .concat(eintrag || [])
       .sort((a, b) => (a.from < b.from ? -1 : 1))
   });
   // Gelöschte Einheiten und „Rückgängig“: host.js kann beides ergänzen, zum Beispiel um den Kalendereintrag

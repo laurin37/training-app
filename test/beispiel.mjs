@@ -106,10 +106,27 @@ export function strom(code, ftp, { basis = 135, seed = 1, luecke = null, rausche
 export function beispiel({ dir = mkdtempSync(join(tmpdir(), 'training-')), t = heute() } = {}) {
   const o = new Ordner(dir),
     mo = D.add(D.mon(t), -77),
-    r = zufall(5);
+    r = zufall(5),
+    w = zufall(11),
+    rund = x => Math.round(x * 10) / 10;
+  // Gewicht: erst von Hand, seit sechs Wochen fast jeden Morgen von der Waage
+  const kgHist = [
+    { from: D.add(t, -70), kg: 73.5 },
+    { from: D.add(t, -56), kg: 73.2 }
+  ];
+  for (let i = 42; i > 0; i--)
+    if (w() > 0.15)
+      kgHist.push({
+        from: D.add(t, -i),
+        kg: rund(72 + i * 0.025 + (w() - 0.5) * 1.4),
+        fett: rund(17.4 + i * 0.015 + (w() - 0.5) * 1.2),
+        src: 'icu'
+      });
+  kgHist.push({ from: t, kg: 72, fett: 17.4, src: 'icu' });
   const cfg = {
     name: 'Beispiel',
     kg: 72,
+    kgHist,
     hfMax: 190,
     lthr: 172,
     cp: 250,

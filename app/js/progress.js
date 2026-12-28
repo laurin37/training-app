@@ -201,44 +201,83 @@
       })
     );
   }
-  // Körpergewicht: eintragen und Verlauf
-  const kg = v => `${nf(v, v % 1 ? 1 : 0)}\u00a0kg`,
-    messungen = from => (S.cfg.kgHist || []).filter(x => x && D.ok(x.from) && x.kg > 0 && x.from >= from),
+  // Körpergewicht und Körperfett: eintragen und Verlauf. Je Messung d Tag, v Wert, m Schnitt mit den drei Tagen davor und danach:
+  // Täglich gewogen schwankt das Gewicht mit Essen und Trinken um mehr, als sich in Wochen ändert. Seltener gewogen ist m der Wert selbst
+  const eins = v => nf(v, v % 1 ? 1 : 0),
+    kg = v => `${eins(v)}\u00a0kg`,
+    messungen = (from, k) =>
+      (S.cfg.kgHist || [])
+        .filter(x => x && D.ok(x.from) && x[k] > 0)
+        .map(x => ({ d: x.from, v: +x[k] }))
+        .map((x, i, l) => {
+          const nah = l.slice(Math.max(0, i - 3), i + 4).filter(y => Math.abs(D.diff(x.d, y.d)) <= 3);
+          return { ...x, m: T.sum(nah, y => y.v) / nah.length };
+        })
+        .filter(x => x.d >= from),
+    dicht = l => l.some(x => Math.abs(x.m - x.v) > 1e-9), // so oft gewogen, dass der Schnitt etwas anderes zeigt als die Werte
     gewichtText = from => {
-      const l = messungen(from),
-        d = l.length > 1 ? l[l.length - 1].kg - l[0].kg : 0;
-      return `Eintragen und Verlauf, ${kg(+S.cfg.kg)}${l.length > 1 ? `, ${Math.abs(d) < 0.05 ? 'unverändert' : `${sign(d, 1)}\u00a0kg`} seit ${D.short(l[0].from)}` : ''}`;
+      const l = messungen(from, 'kg'),
+        f = messungen(from, 'fett').pop(),
+        d = l.length > 1 ? l[l.length - 1].m - l[0].m : 0;
+      return `Eintragen und Verlauf, ${kg(+S.cfg.kg)}${l.length > 1 ? `, ${Math.abs(d) < 0.05 ? 'unverändert' : `${sign(d, 1)}\u00a0kg`} seit ${D.short(l[0].d)}` : ''}${f ? `, Körperfett ${eins(f.v)}\u00a0%` : ''}`;
     };
-  function gewicht(from) {
-    const l = messungen(from),
-      da = l.length > 1;
+  // Ein Bild dazu, ab zwei Messungen
+  function verlauf(id, l, name, einheit, o) {
+    const da = l.length > 1,
+      mitSchnitt = dicht(l),
+      blass = 'color-mix(in oklab,var(--ink2) 65%,var(--paper))',
+      reihe = (n, k, x) => ({ n, c: 'var(--ink2)', pts: l.map(y => [y.d, y[k]]), ...x });
     if (da)
       jobs.push(() =>
-        T.timeChart(T.$('#c-kg'), {
-          h: 200,
-          fmt: v => nf(v, v % 1 ? 1 : 0),
-          label: 'Körpergewicht in kg',
-          series: [{ n: 'kg', c: 'var(--ink2)', pts: l.map(x => [x.from, x.kg]), dots: 1, r: 5 }]
+        T.timeChart(T.$('#' + id), {
+          ...{ h: 200, fmt: eins, unit: einheit, label: `${name} in ${einheit}` },
+          series: mitSchnitt
+            ? [reihe('gemessen', 'v', { c: blass, dots: 1, r: 3.5, line: false }), reihe('Schnitt aus 7 Tagen', 'm')]
+            : [reihe('gemessen', 'v', { dots: 1, r: 5 })]
         })
       );
+    return fig(id, '', da ? `${name} in ${einheit}, ${nf(l.length)} Messungen` : 'Ab der zweiten Messung siehst du hier den Verlauf', {
+      plot: da,
+      legend: mitSchnitt
+        ? T.legend([
+            [blass, 'gemessen'],
+            ['var(--ink2)', 'Schnitt aus 7 Tagen', 'l']
+          ])
+        : '',
+      tab: da
+        ? T.table(
+            ['Tag', name],
+            l
+              .slice()
+              .reverse()
+              .map(x => [D.mid(x.d), `${nf(x.v, 1)}\u00a0${einheit}`])
+          )
+        : '',
+      ...o
+    });
+  }
+  function gewicht(from) {
+    const l = messungen(from, 'kg'),
+      f = messungen(from, 'fett');
     return [
-      fig('c-kg', '', da ? `${nf(l.length)} Messungen` : 'Ab der zweiten Messung siehst du hier den Verlauf', {
-        wide: 1,
-        plot: da,
+      verlauf('c-kg', l, 'Gewicht', 'kg', {
+        wide: f.length < 2,
+        info: dicht(l)
+          ? 'Einzelne Messungen schwanken mit Essen, Trinken und Training. Die Linie zeigt deshalb den Schnitt aus 7 Tagen, und damit rechnet auch die Veränderung in der Überschrift. Für W/kg, VO2max und Rennzeiten gilt die jeweils letzte Messung.'
+          : '',
         body:
           S.owner !== false
-            ? `<form class="form kgneu" id="f-kg"><label class="fld">Heute (kg)${T.zahlFeld('kg-neu', 40, 150)}</label><button class="btn">Eintragen</button></form>`
-            : '',
-        tab: da
-          ? T.table(
-              ['Tag', 'Gewicht'],
-              l
-                .slice()
-                .reverse()
-                .map(x => [D.mid(x.from), kg(x.kg)])
-            )
-          : ''
-      })
+            ? `<form class="form kgneu" id="f-kg"><label class="fld">Heute (kg)${T.zahlFeld('kg-neu', 40, 150)}</label><button class="btn">Eintragen</button></form>${
+                (S.cfg.kgHist || []).some(x => x && x.src === 'icu')
+                  ? ''
+                  : '<p class="muted sm" style="margin-top:12px">Mit einer Waage, die ihre Werte ans Handy schickt, geht es ohne Eintippen. <button type="button" class="lnk" data-a="waage">Waage verbinden</button></p>'
+              }`
+            : ''
+      }),
+      f.length > 1 &&
+        verlauf('c-fett', f, 'Körperfett', '%', {
+          info: 'Eine Waage schätzt das Körperfett aus einem schwachen Strom durch den Körper. Für Einzelne ist das ungenau und hängt davon ab, was du getrunken und trainiert hast. Achte deshalb auf den Verlauf, nicht auf den Wert, und wiege dich am besten immer morgens auf derselben Waage.'
+        })
     ];
   }
   function alle(from) {
@@ -840,7 +879,7 @@
       leer: none('In diesem Zeitraum gibt es kein Training.'),
       themen: [
         T.ANA.planTreue(E),
-        ['gewicht', 'Gewicht', gewichtText(Z.from), () => gewicht(Z.from)],
+        ['gewicht', messungen(Z.from, 'fett').length ? 'Gewicht und Körperfett' : 'Gewicht', gewichtText(Z.from), () => gewicht(Z.from)],
         E.acts.length && ['einfluss', 'Zusammenhänge', 'Womit hängen schwere Beine und Schlaf zusammen?', () => T.ANA.bezug(E, T.B.TAG)],
         T.ANA.notizen()
       ]

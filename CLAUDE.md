@@ -51,7 +51,7 @@ Gewöhnliche Skripte in fester Reihenfolge (siehe `app/index.html`), jedes in ei
 | `training.js` | laufendes Krafttraining: Sätze abhaken, Pausentimer, wacher Bildschirm, Abschluss |
 | `app/js/app.js` | Navigation, Klicks (`data-a="…"` ruft `T.ACT[…]`), Zeichnen |
 | `app/sw.js` | Start ohne Netz und bei schwachem Empfang |
-| `scripts/abgleich.mjs`, `scripts/lib/intervals.mjs` | Austausch mit Intervals.icu. Runden vom Gerät stehen nur in der Originaldatei, `scripts/lib/fit.mjs` liest sie |
+| `scripts/abgleich.mjs`, `scripts/lib/intervals.mjs` | Austausch mit Intervals.icu: Plan hin, fertige Einheiten, Gewicht und Körperfett (`gewichtHolen`) zurück. Runden vom Gerät stehen nur in der Originaldatei, `scripts/lib/fit.mjs` liest sie |
 | `scripts/strava.mjs`, `scripts/lib/strava.mjs` | führt Aufträge aus `post/` aus: Aufzeichnung von Intervals.icu holen, hochladen, Titel und Text ändern, Zugang erneuern. Schreibt das Ergebnis in dieselbe Datei. Die Adresse der Schnittstelle steht nur in `ruf` |
 | `scripts/lib/stravakraft.mjs`, `scripts/lib/stravaliste.mjs` | Krafttraining als Sätze für Strava: ordnet deutsche und englische Übungsnamen den 656 Kennungen von Strava zu (`kennung`) und baut die Datei (`kraftdatei`) |
 | `scripts/pruefen.mjs`, `scripts/befunde.mjs` | Pläne prüfen und mit `main` vergleichen, Auswertungen als Text (beides nutzt Claude im Daten-Repository) |
@@ -68,6 +68,7 @@ Die Felder der Daten beschreibt `vorlage/CLAUDE.md`. Ändert sich dort etwas, be
 - Ein laufendes Training liegt nach jeder Änderung in `localStorage` (`training.laeuft`) und kommt erst mit „Speichern“ in die Daten.
 - Eine unlesbare Datei überschreiben weder App noch Abgleich, und sie hält alles andere nicht auf.
 - Der Abgleich löscht eine Einheit erst, wenn sie in Intervals.icu mindestens 45 Minuten fehlt, höchstens drei auf einmal und nie eine mit geprüftem Puls.
+- Gewicht in `kgHist`: Was von Hand eingetragen ist, ändert der Abgleich nie, er ergänzt nur `fett`. Geholtes trägt `src: 'icu'` und folgt Intervals.icu. Es verschwindet nur, wenn dort an dem Tag keine Messung mehr steht, an anderen Tagen aber schon. An Tagen ohne Messung meldet Intervals.icu das letzte Gewicht mit `tempWeight`, das ist nie eine Messung.
 - `scripts/pruefen.mjs` lässt keinen Zweig durch, in dem mehr als drei Einheiten, Tages-Checks, Tests, Trainingspläne oder Verläufe fehlen, geprüfter Puls anders ist oder etwas an Strava ginge.
 - Auf Strava entsteht nichts doppelt: Die Ergebnisse eines Laufs liegen in einer Datei (`--merk`), bis sie gespeichert sind, und die Kennung (`sid`) bleibt auch, wenn danach etwas nicht klappt. Den neuen Zugang legt das Skript ab, bevor es hochlädt, denn der alte gilt dann nicht mehr.
 - Einen Fehler zuerst in einem Test nachstellen: Speicher in `test/gh.test.mjs`, Import in `test/intervals.test.mjs`, Oberfläche in `test/oberflaeche.test.mjs`, Kraft in `test/{kraft,kraftplan,training}.test.mjs`, Strava in `test/strava.test.mjs` (App) und `test/posten.test.mjs` (Hochladen).

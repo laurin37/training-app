@@ -406,6 +406,9 @@
       .join('')}</dl>`;
   const kalender = () =>
     `<details><summary>Plan im Google Kalender zeigen</summary><ol class="steps" style="margin-top:14px"><li><span>Öffne den <a href="https://intervals.icu/" target="_blank" rel="noopener">Kalender in Intervals.icu</a>, klicke dort auf „Options“, dann „Export Calendar“ und kopiere die Adresse.</span></li><li><span>Füge sie im Google Kalender am Computer ein: „Weitere Kalender“, Plus, „Per URL“.</span></li></ol><p class="muted sm" style="margin-top:12px">Google holt Änderungen nur alle paar Stunden.</p></details>`;
+  // Am Handy liegt der Weg über Health Connect. Beide Apps dort übertragen nur, wenn man sie öffnet
+  const waage = () =>
+    `<details id="waage"><summary>Waage verbinden (Android)</summary><p class="muted">Gewicht und Körperfett kommen dann ohne Eintippen zu „Fortschritt“: von der App deiner Waage über Health Connect und Intervals.icu. So geht es mit Renpho:</p><ol class="steps" style="margin-top:14px"><li><span>Öffne in <b>Renpho Health</b> dein Profil („Me“), dann „Apps“ und „Health Connect“. Erlaube dort Gewicht und Körperfett. Die ältere App „RENPHO“ kann das nicht. Bis Android 13 brauchst du vorher Health Connect aus dem Play Store.</span></li><li><span>Hol dir die <a href="https://play.google.com/store/apps/details?id=icu.intervals.app" target="_blank" rel="noopener">App von Intervals.icu</a>, melde dich an und verbinde in ihren Einstellungen Health Connect. Erlaube auch hier Gewicht und Körperfett.</span></li><li><span>Wiege dich. Öffne danach zuerst Renpho Health, dann die App von Intervals.icu. Sie holt den Wert nur, wenn du sie öffnest.</span></li><li><span>Klicke hier auf „Jetzt abgleichen“. Dann steht oben bei „Gewicht“ der Tag der letzten Messung.</span></li></ol><p class="muted sm" style="margin-top:12px">Schritt 4 geht später von selbst, jede Stunde und beim Öffnen der App. Was du hier von Hand einträgst, geht vor. Stimmt ein Wert nicht, ändere ihn in Intervals.icu im Kalender.</p></details>`;
   T.host.html = function () {
     const s = status(),
       an = !!(s && s.verbunden),
@@ -428,6 +431,7 @@
             ['Zuletzt', r ? seit(r.ende) : ''],
             ['Plan', s.meldung],
             ['Fertige Einheiten', s.einheitenMsg],
+            ['Gewicht', s.gewichtMsg],
             ['Angeschlossen', s.geraete],
             ['FTP in Intervals.icu', s.ftp ? `${s.ftp[0]} W indoor, ${s.ftp[1]} W outdoor` : '']
           ])}
@@ -437,7 +441,7 @@
     <ol class="steps" style="margin-top:16px"><li><span>Kopiere den Schlüssel aus den <a href="https://intervals.icu/settings" target="_blank" rel="noopener">Einstellungen von Intervals.icu</a>, ganz unten bei „Developer Settings“.</span></li><li><span>Lege ihn auf GitHub als Secret mit dem Namen <b>INTERVALS_KEY</b> ab. Danach kann ihn niemand mehr auslesen, auch die App und Claude nicht.<br><a class="btn" href="${esc(web('/settings/secrets/actions/new'))}" target="_blank" rel="noopener">Secret anlegen</a></span></li><li><span>Starte den ersten Abgleich.</span></li></ol>${s && s.meldung ? `<p class="cond">${ic('warn')}<span>${esc(s.meldung)}</span></p>` : ''}`
     }
     ${fehler ? `<p class="cond">${ic('warn')}<span>${esc(fehler)}</span></p>` : ''}${S.laufMsg ? `<p class="muted" style="margin-top:12px">${esc(S.laufMsg)}</p>` : ''}${knopf}
-    <details style="margin-top:14px"><summary>Was übertragen wird</summary><p class="muted">Dein Plan geht an Intervals.icu und von dort an MyWhoosh und Wahoo, fertige Einheiten kommen zurück. Das passiert bei jeder Planänderung, beim Öffnen der App und jede Stunde.</p><div class="row" style="gap:0 22px">${[
+    <details style="margin-top:14px"><summary>Was übertragen wird</summary><p class="muted">Dein Plan geht an Intervals.icu und von dort an MyWhoosh und Wahoo. Fertige Einheiten, Gewicht und Körperfett kommen zurück. Das passiert bei jeder Planänderung, beim Öffnen der App und jede Stunde.</p><div class="row" style="gap:0 22px">${[
       'ride',
       'run',
       'swim',
@@ -447,7 +451,7 @@
       .map(x => `<label class="sw"><input type="checkbox" data-icu="${x}"${i[x] ? ' checked' : ''}>${T.SP[x]}</label>`)
       .join(
         ''
-      )}</div><p class="muted">Krafttraining läuft ganz hier in der App. In den Kalender von Intervals.icu gehen davon nur geplante Einheiten mit eigenem Ablauf. Was du selbst in Intervals.icu anlegst, bleibt unberührt.</p></details>${an ? kalender() : ''}</div>`;
+      )}</div><p class="muted">Krafttraining läuft ganz hier in der App. In den Kalender von Intervals.icu gehen davon nur geplante Einheiten mit eigenem Ablauf. Was du selbst in Intervals.icu anlegst, bleibt unberührt.</p></details>${an ? waage() + kalender() : ''}</div>`;
   };
   // Wo die Daten liegen und wie frisch sie sind
   T.host.speicher = function () {
@@ -475,6 +479,13 @@
     abgleich: () => {
       S.laufFehler = '';
       automatik(true);
+    },
+    // Von „Fortschritt“ zur Anleitung. Ohne Intervals.icu gibt es sie noch nicht, dann kommt erst diese Verbindung
+    waage: () => {
+      T.go({ view: 'einstellungen' });
+      const d = T.$('#waage');
+      if (d) d.open = true;
+      (d || T.$('#automatik')).scrollIntoView({ block: 'start' });
     },
     cpclaude: () => T.copy(SATZ, 'Satz kopiert'),
     abmelden: async () => {
