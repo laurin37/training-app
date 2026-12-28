@@ -75,7 +75,7 @@ Fertige Einheiten holt die App über Intervals.icu, nicht über Strava. An Strav
 
 - **Doch noch aufgezeichnet:** Kommt zu einer von Hand eingetragenen Fahrt später die Aufzeichnung an, ersetzt sie den Eintrag. Titel und Notiz bleiben erhalten. Krafttraining bleibt, wie du es gemacht oder eingetragen hast, auch wenn nebenbei eine Uhr lief.
 - **Löschen:** Lösche Einheiten immer in Intervals.icu, sonst holt der Abgleich sie wieder. Ist eine noch keine fünf Tage alt, verschwindet sie danach in ein bis zwei Stunden auch hier. Hast du ihren Puls geprüft, bleibt sie, bis du sie auch in der App löschst. Ältere löscht Claude auf Zuruf im Daten-Repository.
-- **Gewicht und Körperfett:** Sie kommen von der Waage über Health Connect und die Android-App von Intervals.icu, je Tag ein Wert. Die liest Health Connect nur, wenn du sie öffnest. Trägst du ein Gewicht selbst ein, geht das vor. Änderst du einen Wert in Intervals.icu, zieht der Abgleich nach, bis zu 90 Tage zurück.
+- **Gewicht und Körperfett:** Sie kommen von der Waage über Health Connect und die Android-App von Intervals.icu, je Tag ein Wert. Die liest Health Connect nur, wenn du sie öffnest. Es zählen nur Tage mit beiden Werten, denn Gewicht allein stammt in Intervals.icu oft aus einem Profil, zum Beispiel bei Strava. Trägst du ein Gewicht selbst ein, geht das vor. Änderst du einen Wert in Intervals.icu, zieht der Abgleich nach, bis zu 90 Tage zurück.
 - **Sicherung:** Jeder frühere Stand steht im Verlauf auf GitHub. Zusätzlich lädst du unter „Einstellungen“ alles als eine Datei herunter. „Sicherung einspielen“ ergänzt nur, was fehlt, und überschreibt nichts. In einem leeren Daten-Repository bietet die App das gleich auf der Startseite an.
 
 ## Entwickeln
