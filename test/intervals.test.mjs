@@ -21,6 +21,8 @@ const leer = () =>
     akt: [],
     stroeme: {},
     dateien: {},
+    werte: [],
+    werteDown: 0,
     down: 0,
     stromDown: 0,
     rufe: [],
@@ -46,6 +48,12 @@ before(async () => {
       return zurueck(403, { error: 'Access denied' });
     if (p === '/connections') return zurueck(200, { mywhoosh_connected: true, wahoo_connected: true });
     if (p === '/sport-settings/Ride') return zurueck(200, { ftp: 242, indoor_ftp: 230 });
+    if (m === 'GET' && p === '/wellness' && I.werteDown) return zurueck(I.werteDown, { error: 'x' });
+    if (m === 'GET' && p === '/wellness')
+      return zurueck(
+        200,
+        I.werte.filter(x => !D.ok((x || {}).id) || (x.id >= u.searchParams.get('oldest') && x.id <= u.searchParams.get('newest')))
+      );
     if (m === 'GET' && p === '/activities')
       return zurueck(
         200,
@@ -537,6 +545,107 @@ test('Unlesbare Datei hält den Rest nicht auf', async () => {
   assert.equal(I.ev.size, n);
   assert.match(r.status.meldung, /Unlesbar: plan\/2026-12-30-run\.json/);
   assert.match(readFileSync(join(dir, 'plan', '2026-12-30-run.json'), 'utf8'), /^\{"date"/);
+});
+
+/* ---------- Gewicht und Körperfett ---------- */
+// Ein Tag, wie Intervals.icu ihn meldet. Ohne Messung steht dort das Gewicht von davor, erkennbar an tempWeight
+const tagWert = (tag, weight, bodyFat = null, tempWeight = false) => ({ id: tag, weight, bodyFat, tempWeight, restingHR: 48 }),
+  gewogen = (dir, o) => {
+    const n = new Ordner(dir);
+    if (o) n.schreib('config', 'main', { ...n.cfg, kg: 74, kgHist: undefined, ...o });
+    return (({ kg, kgHist }) => ({ kg, kgHist }))(new Ordner(dir).cfg);
+  };
+test('Gewicht und Körperfett: Nur echte Messungen kommen an, danach Ruhe', async () => {
+  const dir = ordner();
+  gewogen(dir, {});
+  const vorher = new Ordner(dir).cfg;
+  I.werte = [
+    tagWert(D.add(HEUTE, -91), 80),
+    tagWert('2026-12-20', 73.4000015258789, 17.96),
+    tagWert('2026-12-21', 73.4, 17.96, true),
+    tagWert('2026-12-22', null),
+    tagWert('2026-12-23', 72.96, 0),
+    tagWert(HEUTE, 73.1, 17.6)
+  ];
+  const r = await lauf(dir);
+  assert.deepEqual(gewogen(dir), {
+    kg: 73.1,
+    kgHist: [
+      { from: '2026-12-20', kg: 73.4, fett: 18, src: 'icu' },
+      { from: '2026-12-23', kg: 73, src: 'icu' },
+      { from: HEUTE, kg: 73.1, fett: 17.6, src: 'icu' }
+    ]
+  });
+  const { kg, kgHist, ...rest } = new Ordner(dir).cfg;
+  assert.deepEqual({ ...rest, kg: 74 }, vorher, 'alles andere bleibt, wie es war');
+  assert.equal(r.status.gewichtMsg, 'Letzte Messung vom Fr 25.12.');
+  assert.ok(r.geaendert.includes('config/main'));
+  assert.deepEqual((await lauf(dir)).geaendert, [], 'ohne neue Messung kein Commit');
+});
+test('Gewicht von Hand bleibt, das Körperfett kommt dazu', async () => {
+  const dir = ordner(),
+    hand = [
+      { from: '2026-12-01', kg: 74.5 },
+      { from: '2026-12-24', kg: 74 }
+    ];
+  gewogen(dir, { kgHist: hand });
+  I.werte = [tagWert('2026-12-24', 61.2, 18.3), tagWert('2026-12-22', 73.8, 18.4)];
+  await lauf(dir);
+  const soll = {
+    kg: 74,
+    kgHist: [hand[0], { from: '2026-12-22', kg: 73.8, fett: 18.4, src: 'icu' }, { ...hand[1], fett: 18.3 }]
+  };
+  assert.deepEqual(gewogen(dir), soll);
+  I.werte[0] = tagWert('2026-12-24', 74, null, true);
+  await lauf(dir);
+  assert.deepEqual(gewogen(dir), soll, 'auch wenn dort nichts mehr steht');
+});
+test('Gewicht: Korrektur und Löschung in Intervals.icu kommen an, ein Ausfall ändert nichts', async () => {
+  const dir = ordner();
+  gewogen(dir, { kgHist: [{ from: '2026-12-01', kg: 74 }] });
+  I.werte = [tagWert('2026-12-22', 73.5, 18), tagWert('2026-12-23', 73.2, 17.9), tagWert('2026-12-24', 58, 25)];
+  await lauf(dir);
+  assert.equal(gewogen(dir).kg, 58);
+  I.werte[2] = tagWert('2026-12-24', 73, 17.8);
+  await lauf(dir);
+  assert.deepEqual([gewogen(dir).kg, gewogen(dir).kgHist.at(-1)], [73, { from: '2026-12-24', kg: 73, fett: 17.8, src: 'icu' }]);
+  I.werte[2] = tagWert('2026-12-24', 73.2, null, true);
+  await lauf(dir);
+  const stand = gewogen(dir);
+  assert.deepEqual([stand.kg, stand.kgHist.map(x => x.from)], [73.2, ['2026-12-01', '2026-12-22', '2026-12-23']]);
+  for (const [was, werte] of [
+    ['leere Liste', []],
+    ['einzelne Tage fehlen', [I.werte[1]]],
+    ['nirgends mehr eine Messung', I.werte.map(x => ({ ...x, weight: null }))],
+    ['keine Liste', { filter: () => ({ error: 'x' }) }]
+  ]) {
+    I.werte = werte;
+    await lauf(dir);
+    assert.deepEqual(gewogen(dir), stand, was);
+  }
+  I.werteDown = 500;
+  const r = await lauf(dir);
+  assert.deepEqual(gewogen(dir), stand);
+  assert.match(r.status.gewichtMsg, /^Intervals\.icu ist gerade nicht erreichbar/);
+  assert.match(r.status.meldung, /Einheiten/, 'der Plan kommt trotzdem an');
+});
+test('Gewicht: Unsinniges kommt nicht an, und das aktuelle Gewicht ändert nur eine neue letzte Messung', async () => {
+  const dir = ordner();
+  gewogen(dir, { kg: 71, kgHist: [{ from: '2026-12-24', kg: 74 }] }); // 71 steht von Hand in der Datei
+  I.werte = [
+    tagWert('2026-12-10', 7.3, 18),
+    tagWert('2026-12-11', 730, 18),
+    tagWert('2026-12-12', 'viel', 18),
+    tagWert('2026-12-13', 73, 'x'),
+    tagWert('2026-12-14', 73, 99),
+    tagWert('kein Datum', 73, 18),
+    null
+  ];
+  await lauf(dir);
+  assert.deepEqual(gewogen(dir), {
+    kg: 71,
+    kgHist: [{ from: '2026-12-13', kg: 73, src: 'icu' }, { from: '2026-12-14', kg: 73, src: 'icu' }, { from: '2026-12-24', kg: 74 }] // prettier-ignore
+  });
 });
 
 /* ---------- Runden vom Gerät ---------- */

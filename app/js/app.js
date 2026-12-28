@@ -377,12 +377,18 @@
     } else if (f.id === 'f-test') T.saveTest();
     else if (f.id === 'f-kg') {
       const kg = T.feldZahl(T.$('#kg-neu')),
-        alt = S.cfg;
+        tag = D.today(),
+        kgAlt = S.cfg.kg,
+        alt = (S.cfg.kgHist || []).find(x => x.from === tag),
+        neu = { ...alt, from: tag, kg }, // Körperfett von der Waage bleibt
+        setze = (kg, x) => T.put('config', 'main', Object.assign({}, S.cfg, T.mitKg(kg, tag, x))).catch(() => {});
       if (!kg) return;
+      delete neu.src; // ab jetzt von Hand eingetragen, das überschreibt der Abgleich nicht
       document.activeElement.blur(); // sonst wartet das Diagramm, bis der Cursor das Feld verlässt
-      T.put('config', 'main', Object.assign({}, S.cfg, T.mitKg(kg))).catch(() => {});
+      setze(kg, neu);
       T.toast('Gewicht eingetragen', () => {
-        T.put('config', 'main', Object.assign({}, S.cfg, { kg: alt.kg, kgHist: alt.kgHist })).catch(() => {});
+        // Nur dieser Eintrag: Andere Tage kann der Abgleich inzwischen geholt haben
+        setze(S.cfg.kg === kg ? kgAlt : S.cfg.kg, alt);
         T.refresh();
       });
       T.refresh();

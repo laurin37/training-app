@@ -45,7 +45,7 @@ before(async () => {
   neu('event', 'lauf', { name: 'Lauf', bis: 'zum Lauf', date: '2027-04-20', prio: 'A', dist: '10 km', goal: 'x', info: 'Info', tent: 1 });
   neu('event', 'termin', { name: 'Termin', date: HEUTE, kind: 'termin', dist: 'Ort', info: 'Info' });
   neu('day', HEUTE, { date: HEUTE, legs: 2, sleep: 7.5, stomach: 1, gh: 50, felt: 1, note: 'Notiz', krank: 1, weh: 1, wo: 'Knöchel' });
-  neu('config', 'main', { kgHist: [{ from: '2027-02-01', kg: 73 }, { from: '2027-03-01', kg: 72 }] }); // prettier-ignore
+  neu('config', 'main', { kgHist: [{ from: '2027-02-01', kg: 73, fett: 18, src: 'icu' }, { from: '2027-03-01', kg: 72, fett: 17, src: 'icu' }] }); // prettier-ignore
   neu('event', 'marke', { name: 'Entscheidung', date: '2027-05-31', kind: 'marke', bereich: 'run', info: 'Info', lauf: [4, 3, 30] });
   // Für Strava: eine Einheit ist dort, bei der anderen hat es nicht geklappt. Der Hinweis steht nur einen Tag lang da
   const um = new Date().toISOString();
@@ -54,7 +54,8 @@ before(async () => {
   neu('post', fahrt.id, { name: 'Titel', text: 'Text', wer: 'ich', um, fertig: um, sid: '123', hinweis: 'Hinweis' });
   neu('post', kraft.id, { name: 'Titel', text: 'Text', wer: '', um, fertig: um, uid: '5', grund: 'Grund' });
   neu('meta', 'status', {
-    ...{ verbunden: true, meldung: 'Meldung', einheitenMsg: 'Einheiten', geraete: 'MyWhoosh', ftp: [231, 241], nurStrava: ['2027-03-09'] },
+    ...{ verbunden: true, meldung: 'Meldung', einheitenMsg: 'Einheiten', gewichtMsg: 'Gewicht', geraete: 'MyWhoosh', ftp: [231, 241] },
+    nurStrava: ['2027-03-09'],
     vermisst: { [fahrt.id]: '2026-01-01T10:00Z' },
     einheiten: { [plan.id]: { icu: '1', hash: 'x', stand: 'Fehler', hinweis: 'WAHOO: Hinweis', datum: plan.date } }
   });
@@ -111,6 +112,7 @@ const ZEIGE = {
   geplant: () => einheit(plan.id),
   ausgefallen: () => tag('2027-03-09'),
   alle: () => fortschritt('alle'),
+  gewicht: () => app.T.go({ view: 'fortschritt', sport: 'alle', range: 'all', auf: { 'alle-gewicht': true } }),
   rad: () => fortschritt('ride'),
   gym: () => fortschritt('gym'),
   laufen: () => fortschritt('run'),
@@ -197,7 +199,7 @@ const TAGE = ['heute', 'fahrt', 'kraft', 'krafttag', 'lauf', 'geplant', 'ausgefa
       ...['start', 'plan', 'heute', 'kraft', 'gym', 'trainings', 'trainingsplan', 'planname', 'planTraining', 'planUebung', 'postenKraft'],
       ...LAEUFT
     ],
-    config: ['start', 'startftp', 'plan', 'geplant', 'fahrt', 'alle', 'rad', 'daten', 'ftptest', 'posten'],
+    config: ['start', 'startftp', 'plan', 'geplant', 'fahrt', 'alle', 'gewicht', 'rad', 'daten', 'ftptest', 'posten'],
     day: ['start', 'heute', 'krafttag', 'fahrt', 'alle', 'rad'],
     block: ['start', 'plan', 'woche', 'monat', 'geplant'],
     event: ['start', 'startftp', 'plan', 'termin', 'woche', 'monat', 'alle', 'rad', 'laufen'],

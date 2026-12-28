@@ -1204,6 +1204,81 @@ test('Gewicht eintragen: gilt sofort, steht im Verlauf und lässt sich zurückne
   assert.equal(w.lies('config/main').kg, vorher.kg);
 });
 
+test('Gewicht eintragen: Das Körperfett von der Waage bleibt, Rückgängig nimmt nur den eigenen Eintrag zurück', async () => {
+  const w = welt(),
+    vorher = w.lies('config/main'),
+    [frueher, gestern] = [D.add(HEUTE, -9), D.add(HEUTE, -1)].map(from => ({ from, kg: 72.4, fett: 18, src: 'icu' })),
+    gast = { from: HEUTE, kg: 58, fett: 17.6, src: 'icu' };
+  w.lege('config/main', { ...vorher, kg: 58, kgHist: [frueher, gast] });
+  const a = await w.oeffne(),
+    verlauf = () => w.lies('config/main').kgHist;
+  a.T.go({ view: 'fortschritt', sport: 'alle', auf: { 'alle-gewicht': true } });
+  a.tippe('#kg-neu', '72,1');
+  a.klick('#f-kg .btn');
+  await a.fertig();
+  assert.deepEqual(verlauf(), [frueher, { from: HEUTE, kg: 72.1, fett: 17.6 }], 'ab jetzt gilt der Tag als von Hand eingetragen');
+  // Inzwischen holt der Abgleich eine ältere Messung nach
+  w.lege('config/main', { ...w.lies('config/main'), kgHist: [frueher, gestern, verlauf()[1]] });
+  await a.fertig();
+  a.klick(a.$('#toast').querySelector('button'));
+  await a.fertig();
+  assert.deepEqual([w.lies('config/main').kg, verlauf()], [58, [frueher, gestern, gast]]);
+});
+
+test('Gewicht und Körperfett von der Waage: beide Verläufe, tägliches Wiegen mit Schnitt', async () => {
+  const w = welt(),
+    zeige = async kgHist => {
+      w.lege('config/main', { ...w.lies('config/main'), kg: kgHist.at(-1).kg, kgHist });
+      const a = await w.oeffne();
+      a.T.go({ view: 'fortschritt', sport: 'alle', range: '12w', auf: { 'alle-gewicht': true } });
+      return a;
+    },
+    kopf = a => a.text('#th-alle-gewicht h2');
+  // Jeden Tag ein halbes Kilo rauf oder runter, im Schnitt aber nur eines weniger
+  const taeglich = Array.from({ length: 40 }, (_, i) => ({
+    ...{ from: D.add(HEUTE, i - 39), fett: 18, src: 'icu' },
+    kg: 73 - i / 39 + (i % 2 ? 0.5 : -0.5)
+  }));
+  let a = await zeige(taeglich);
+  assert.match(kopf(a), /^Gewicht und Körperfett\s?Eintragen und Verlauf, 72,5\skg, −0,\d\skg seit 30\.1\., Körperfett 18\s%$/);
+  for (const id of ['c-kg', 'c-fett']) assert.ok(a.$(`#${id} svg`), id);
+  const bild = a.$('#c-kg').closest('figure');
+  assert.match(bild.textContent, /40 Messungen[^]*Schnitt aus 7 Tagen/);
+  assert.equal(a.$$('#c-kg circle').length, 40);
+  assert.equal(bild.querySelectorAll('tbody tr').length, 40);
+  assert.equal(a.$('#c-fett').closest('figure').querySelectorAll('tbody tr').length, 40);
+  // Einmal in der Woche von Hand: Die Linie geht durch die Werte, und Körperfett gibt es nicht
+  a = await zeige([74, 73.5, 73].map((kg, i) => ({ from: D.add(HEUTE, 7 * i - 20), kg })));
+  assert.match(kopf(a), /^Gewicht\s?Eintragen und Verlauf, 73\skg, −1,0\skg seit 18\.2\.$/);
+  assert.equal(a.$('#c-fett'), null);
+  assert.doesNotMatch(a.$('#c-kg').closest('figure').textContent, /Schnitt/);
+});
+
+test('Waage verbinden: „Fortschritt“ führt zur Anleitung, dort steht die letzte Messung', async () => {
+  const w = welt(),
+    c = w.lies('config/main'),
+    hin = '#th-alle-gewicht [data-a="waage"]';
+  w.lege('config/main', { ...c, kgHist: [{ from: HEUTE, kg: 72 }] });
+  let a = await w.oeffne();
+  a.T.zuThema('alle', 'gewicht');
+  a.klick(hin);
+  assert.equal(a.T.ui.view, 'einstellungen');
+  assert.equal(a.$('#waage'), null, 'zuerst kommt die Verbindung zu Intervals.icu');
+  w.lege('meta/status', { verbunden: true, einheiten: {}, gewichtMsg: 'Letzte Messung vom Mi 10.3.' });
+  a = await w.oeffne();
+  a.T.zuThema('alle', 'gewicht');
+  a.klick(hin);
+  assert.equal(a.$('#waage').open, true);
+  assert.match(a.text('#waage'), /Renpho Health.*Health Connect.*Jetzt abgleichen/);
+  assert.match(a.text('#automatik .zeilen'), /Gewicht\s?Letzte Messung vom Mi 10\.3\./);
+  // Kommt schon etwas von der Waage, führt nichts mehr hin
+  w.lege('config/main', { ...c, kgHist: [{ from: HEUTE, kg: 72, src: 'icu' }] });
+  a = await w.oeffne();
+  a.T.zuThema('alle', 'gewicht');
+  assert.ok(a.$('#kg-neu'));
+  assert.equal(a.$(hin), null);
+});
+
 test('Eintrag von Hand mit Anstrengung: Beim Laufen ersetzt sie die Schätzung nach Dauer', async () => {
   const w = welt(),
     a = await w.oeffne();

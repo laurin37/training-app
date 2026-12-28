@@ -1,6 +1,6 @@
-// Austausch mit Intervals.icu: geplante Einheiten hin, fertige Einheiten zurück.
+// Austausch mit Intervals.icu: geplante Einheiten hin, fertige Einheiten und Gewicht zurück.
 // Strava-Aktivitäten gibt Intervals.icu nicht weiter; MyWhoosh und Wahoo müssen dort direkt verbunden sein.
-import { D, T, TM } from './daten.mjs';
+import { D, GH, T, TM } from './daten.mjs';
 import { fitRunden } from './fit.mjs';
 
 const ART = { ride: 'Ride', run: 'Run', swim: 'Swim', gym: 'WeightTraining' };
@@ -438,4 +438,35 @@ export async function einheitenHolen(api, ordner, t, { voll = false, jetzt = new
       .map(x => (x.endsWith('.') ? x : x + '.'))
       .join(' ')
   };
+}
+
+/* ---------- Gewicht und Körperfett holen ---------- */
+const WIEGEN_TAGE = 90; // so weit zurück zählt, was dort nachgetragen oder berichtigt wird
+const wert = (x, von, bis) => (x >= von && x <= bis ? Math.round(x * 10) / 10 : null);
+// Die Waage schreibt über das Handy nach Intervals.icu. An Tagen ohne Messung steht dort das Gewicht von davor (tempWeight), das zählt
+// nicht. Von Hand eingetragenes Gewicht bleibt, geholtes trägt src: 'icu' und folgt jeder Änderung dort. Gibt zurück, was in den
+// Einstellungen steht
+export async function gewichtHolen(api, ordner, t) {
+  const r = await api.ruf('GET', `/athlete/0/wellness?oldest=${D.add(t, -WIEGEN_TAGE)}&newest=${t}`);
+  if (!gut(r) || !Array.isArray(r.json)) return gut(r) ? 'Intervals.icu hat unlesbar geantwortet.' : meldung(r) + '.';
+  const tage = r.json
+      .filter(x => x && D.ok(x.id))
+      .map(x => [x.id, x.tempWeight ? null : wert(x.weight, 40, 150), wert(x.bodyFat, 2, 70)])
+      .sort((a, b) => (a[0] < b[0] ? -1 : 1)),
+    letzte = tage.filter(x => x[1]).pop();
+  if (!letzte) return ''; // noch keine Waage, oder dort ist alles weg: Dann bleibt hier alles
+  const cfg = ordner.cfg,
+    alt = (Array.isArray(cfg.kgHist) ? cfg.kgHist : []).filter(Boolean),
+    neu = new Map(alt.map(x => [x.from, x]));
+  for (const [tag, kg, fett] of tage) {
+    const da = neu.get(tag),
+      hand = da && da.src !== 'icu';
+    if (kg) neu.set(tag, { ...(hand ? da : { from: tag, kg }), ...(fett ? { fett } : {}), ...(hand ? {} : { src: 'icu' }) });
+    else if (da && !hand) neu.delete(tag);
+  }
+  const kgHist = [...neu.values()].sort((a, b) => (a.from < b.from ? -1 : 1)),
+    [vor, nach] = [alt, kgHist].map(l => l[l.length - 1] || {});
+  if (!GH.gleich(alt, kgHist))
+    ordner.schreib('config', 'main', { ...cfg, ...(vor.from === nach.from && vor.kg === nach.kg ? {} : { kg: nach.kg }), kgHist });
+  return `Letzte Messung vom ${D.day(letzte[0])}`;
 }

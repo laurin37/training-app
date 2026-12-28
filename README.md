@@ -1,6 +1,6 @@
 # Trainingszentrale
 
-Trainingsplan, Kalender, Verlauf und Auswertung für Rad, Laufen, Schwimmen und Kraft. Der Plan geht von selbst an Intervals.icu und von dort an MyWhoosh und Wahoo, fertige Einheiten kommen auf demselben Weg zurück.
+Trainingsplan, Kalender, Verlauf und Auswertung für Rad, Laufen, Schwimmen und Kraft. Der Plan geht von selbst an Intervals.icu und von dort an MyWhoosh und Wahoo, fertige Einheiten kommen auf demselben Weg zurück. Gewicht und Körperfett kommen auf Wunsch von der Waage dazu.
 
 Dieses Repository enthält nur das Programm. Die Trainingsdaten liegen in einem zweiten, privaten Repository. Hier gehören **keine persönlichen Daten und keine Schlüssel** hinein, denn GitHub Pages ist nur bei öffentlichen Repositories kostenlos.
 
@@ -8,7 +8,7 @@ Dieses Repository enthält nur das Programm. Die Trainingsdaten liegen in einem 
 
 ```
 App im Browser  ⇄  training-daten (privat)  ⇄  GitHub Action „Abgleich“  ⇄  Intervals.icu  ⇄  MyWhoosh, Wahoo
-(GitHub Pages)       eine JSON-Datei                jede Stunde, bei jeder
+(GitHub Pages)       eine JSON-Datei                jede Stunde, bei jeder            ↖  Waage über Health Connect
                      je Einheit, Tag, Test          Planänderung, beim Öffnen
                               ⇅                  ↘  GitHub Action „Strava“  →  Strava
                      Claude plant und wertet aus      nur, was du auswählst
@@ -26,6 +26,7 @@ App im Browser  ⇄  training-daten (privat)  ⇄  GitHub Action „Abgleich“ 
 4. **MyWhoosh und Wahoo verbinden:** In den Einstellungen von Intervals.icu müssen beide verbunden sein, mit Hochladen der geplanten und Herunterladen der fertigen Einheiten.
 5. **App öffnen:** Sie führt durch das Anlegen des Zugangsschlüssels. Der gilt nur für `training-daten`, bleibt im Browser und läuft nach einem Jahr ab. Am iPhone die App zuerst auf den Home-Bildschirm legen und dort verbinden.
 6. **Strava, wenn du willst:** Die App führt unter „Einstellungen“ Schritt für Schritt durch die Verbindung. Mehr dazu unter [Auf Strava posten](#auf-strava-posten).
+7. **Waage, wenn du willst:** Schreibt die App deiner Waage am Android-Handy nach Health Connect, zum Beispiel Renpho Health, kommen Gewicht und Körperfett ohne Eintippen an. Die Schritte stehen in der App unter „Einstellungen“ bei Intervals.icu.
 
 ## Was wo steht
 
@@ -33,7 +34,7 @@ App im Browser  ⇄  training-daten (privat)  ⇄  GitHub Action „Abgleich“ 
 - **Kalender:** Monat, Woche, Tag und jede Einheit für sich. Einheiten verschiebst, planst und trägst du hier ein. An jeder fertigen Einheit steht der Knopf für Strava.
 - **Plan:** Phasen und Wochen, Rennen und Termine, Kraftplan, Zonen und wie du mit Claude planst. Bei Radrennen mit Strecke steht, welche Zeit zu erwarten ist, und für jede andere Strecke lässt sie sich ausrechnen.
 - **Kraft:** Trainieren, sonst nichts.
-- **Fortschritt:** Was sich verändert hat, erst für alle Sportarten, dann für jede einzeln. Oben stehen wenige Bilder, der Rest liegt darunter zum Aufklappen. Beim Rad stehen dort auch, wie lange du deine FTP hältst, und eine geschätzte VO2max. FTP-Tests trägst du bei „Rad“ ein, dein Gewicht bei „Alle“.
+- **Fortschritt:** Was sich verändert hat, erst für alle Sportarten, dann für jede einzeln. Oben stehen wenige Bilder, der Rest liegt darunter zum Aufklappen. Beim Rad stehen dort auch, wie lange du deine FTP hältst, und eine geschätzte VO2max. FTP-Tests trägst du bei „Rad“ ein, dein Gewicht bei „Alle“. Dort steht auch das Körperfett, wenn es von der Waage kommt.
 - **Einstellungen** (Regler oben rechts): Sportarten ausblenden, Pulsgrenzen, Verbindung zu Intervals.icu und Strava, Sicherung.
 
 ## Krafttraining
@@ -74,6 +75,7 @@ Fertige Einheiten holt die App über Intervals.icu, nicht über Strava. An Strav
 
 - **Doch noch aufgezeichnet:** Kommt zu einer von Hand eingetragenen Fahrt später die Aufzeichnung an, ersetzt sie den Eintrag. Titel und Notiz bleiben erhalten. Krafttraining bleibt, wie du es gemacht oder eingetragen hast, auch wenn nebenbei eine Uhr lief.
 - **Löschen:** Lösche Einheiten immer in Intervals.icu, sonst holt der Abgleich sie wieder. Ist eine noch keine fünf Tage alt, verschwindet sie danach in ein bis zwei Stunden auch hier. Hast du ihren Puls geprüft, bleibt sie, bis du sie auch in der App löschst. Ältere löscht Claude auf Zuruf im Daten-Repository.
+- **Gewicht und Körperfett:** Sie kommen von der Waage über Health Connect und die Android-App von Intervals.icu, je Tag ein Wert. Die liest Health Connect nur, wenn du sie öffnest. Trägst du ein Gewicht selbst ein, geht das vor. Änderst du einen Wert in Intervals.icu, zieht der Abgleich nach, bis zu 90 Tage zurück.
 - **Sicherung:** Jeder frühere Stand steht im Verlauf auf GitHub. Zusätzlich lädst du unter „Einstellungen“ alles als eine Datei herunter. „Sicherung einspielen“ ergänzt nur, was fehlt, und überschreibt nichts. In einem leeren Daten-Repository bietet die App das gleich auf der Startseite an.
 
 ## Entwickeln
