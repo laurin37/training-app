@@ -443,30 +443,45 @@ export async function einheitenHolen(api, ordner, t, { voll = false, jetzt = new
 /* ---------- Gewicht und Körperfett holen ---------- */
 const WIEGEN_TAGE = 90; // so weit zurück zählt, was dort nachgetragen oder berichtigt wird
 const wert = (x, von, bis) => (x >= von && x <= bis ? Math.round(x * 10) / 10 : null);
-// Die Waage schreibt über das Handy nach Intervals.icu. An Tagen ohne Messung steht dort das Gewicht von davor (tempWeight), das zählt
-// nicht. Von Hand eingetragenes Gewicht bleibt, geholtes trägt src: 'icu' und folgt jeder Änderung dort. Gibt zurück, was in den
-// Einstellungen steht
+// Die Waage schreibt über das Handy nach Intervals.icu, Gewicht und Körperfett zusammen. Dort stehen aber auch Gewichte, die niemand gemessen
+// hat: an Tagen ohne Messung das von davor (tempWeight), an Trainingstagen oft das aus einem Profil, zum Beispiel bei Strava, als glatte Zahl
+// und manchmal anstelle der Messung. Deshalb zählt nur ein Gewicht mit Nachkommastelle und Körperfett am selben Tag. Eine schon geholte
+// Messung bleibt, wenn ein Profilgewicht sie ersetzt. Sonst folgt Geholtes (src: 'icu') jeder Änderung dort, von Hand Eingetragenes bleibt.
+// Gibt zurück, was in den Einstellungen steht
 export async function gewichtHolen(api, ordner, t) {
   const r = await api.ruf('GET', `/athlete/0/wellness?oldest=${D.add(t, -WIEGEN_TAGE)}&newest=${t}`);
   if (!gut(r) || !Array.isArray(r.json)) return gut(r) ? 'Intervals.icu hat unlesbar geantwortet.' : meldung(r) + '.';
   const tage = r.json
-      .filter(x => x && D.ok(x.id))
-      .map(x => [x.id, x.tempWeight ? null : wert(x.weight, 40, 150), wert(x.bodyFat, 2, 70)])
-      .sort((a, b) => (a[0] < b[0] ? -1 : 1)),
-    letzte = tage.filter(x => x[1]).pop();
-  if (!letzte) return ''; // noch keine Waage, oder dort ist alles weg: Dann bleibt hier alles
+    .filter(x => x && D.ok(x.id))
+    .map(x => ({
+      tag: x.id,
+      kg: x.tempWeight ? null : wert(x.weight, 40, 150),
+      fett: wert(x.bodyFat, 2, 70),
+      profil: Number.isInteger(x.weight)
+    }))
+    .sort((a, b) => (a.tag < b.tag ? -1 : 1));
+  if (!tage.some(x => x.kg)) return ''; // noch keine Waage, oder dort ist alles weg: Dann bleibt hier alles
   const cfg = ordner.cfg,
     alt = (Array.isArray(cfg.kgHist) ? cfg.kgHist : []).filter(Boolean),
     neu = new Map(alt.map(x => [x.from, x]));
-  for (const [tag, kg, fett] of tage) {
-    const da = neu.get(tag),
-      hand = da && da.src !== 'icu';
-    if (kg) neu.set(tag, { ...(hand ? da : { from: tag, kg }), ...(fett ? { fett } : {}), ...(hand ? {} : { src: 'icu' }) });
-    else if (da && !hand) neu.delete(tag);
+  for (const { tag, kg, fett, profil } of tage) {
+    const da = neu.get(tag);
+    if (da && da.src !== 'icu') neu.set(tag, fett ? { ...da, fett } : da);
+    else if (kg && fett && !profil) neu.set(tag, { from: tag, kg, fett, src: 'icu' });
+    else if (da && !(kg && fett && da.fett)) neu.delete(tag);
   }
   const kgHist = [...neu.values()].sort((a, b) => (a.from < b.from ? -1 : 1)),
     [vor, nach] = [alt, kgHist].map(l => l[l.length - 1] || {});
   if (!GH.gleich(alt, kgHist))
-    ordner.schreib('config', 'main', { ...cfg, ...(vor.from === nach.from && vor.kg === nach.kg ? {} : { kg: nach.kg }), kgHist });
-  return `Letzte Messung vom ${D.day(letzte[0])}`;
+    ordner.schreib('config', 'main', {
+      ...cfg,
+      ...(nach.kg && (vor.from !== nach.from || vor.kg !== nach.kg) ? { kg: nach.kg } : {}),
+      kgHist
+    });
+  const letzte = tage.filter(x => x.fett && (neu.get(x.tag) || {}).fett).pop(),
+    ohne = tage.filter(x => x.kg && x.fett && !neu.has(x.tag)).pop(); // von der Waage kam nur das Körperfett an
+  if (ohne && !(letzte && letzte.tag > ohne.tag))
+    return `Das Gewicht vom ${D.day(ohne.tag)} zählt nicht: Eine glatte Zahl kommt meist aus einem Profil.${ohne.tag === t ? ' Stimmt sie, trag sie unter „Fortschritt“ ein.' : ''}`;
+  if (letzte) return `Letzte Messung vom ${D.day(letzte.tag)}`;
+  return 'Noch keine Messung von der Waage. Es zählen nur Tage, an denen in Intervals.icu Gewicht und Körperfett stehen.';
 }

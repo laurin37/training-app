@@ -564,7 +564,8 @@ test('Gewicht und Körperfett: Nur echte Messungen kommen an, danach Ruhe', asyn
     tagWert('2026-12-20', 73.4000015258789, 17.96),
     tagWert('2026-12-21', 73.4, 17.96, true),
     tagWert('2026-12-22', null),
-    tagWert('2026-12-23', 72.96, 0),
+    tagWert('2026-12-23', 72.96, 17.8),
+    tagWert('2026-12-24', 73.3, 0),
     tagWert(HEUTE, 73.1, 17.6)
   ];
   const r = await lauf(dir);
@@ -572,7 +573,7 @@ test('Gewicht und Körperfett: Nur echte Messungen kommen an, danach Ruhe', asyn
     kg: 73.1,
     kgHist: [
       { from: '2026-12-20', kg: 73.4, fett: 18, src: 'icu' },
-      { from: '2026-12-23', kg: 73, src: 'icu' },
+      { from: '2026-12-23', kg: 73, fett: 17.8, src: 'icu' },
       { from: HEUTE, kg: 73.1, fett: 17.6, src: 'icu' }
     ]
   });
@@ -603,12 +604,12 @@ test('Gewicht von Hand bleibt, das Körperfett kommt dazu', async () => {
 test('Gewicht: Korrektur und Löschung in Intervals.icu kommen an, ein Ausfall ändert nichts', async () => {
   const dir = ordner();
   gewogen(dir, { kgHist: [{ from: '2026-12-01', kg: 74 }] });
-  I.werte = [tagWert('2026-12-22', 73.5, 18), tagWert('2026-12-23', 73.2, 17.9), tagWert('2026-12-24', 58, 25)];
+  I.werte = [tagWert('2026-12-22', 73.5, 18), tagWert('2026-12-23', 73.2, 17.9), tagWert('2026-12-24', 58.3, 25)];
   await lauf(dir);
-  assert.equal(gewogen(dir).kg, 58);
-  I.werte[2] = tagWert('2026-12-24', 73, 17.8);
+  assert.equal(gewogen(dir).kg, 58.3);
+  I.werte[2] = tagWert('2026-12-24', 73.1, 17.8);
   await lauf(dir);
-  assert.deepEqual([gewogen(dir).kg, gewogen(dir).kgHist.at(-1)], [73, { from: '2026-12-24', kg: 73, fett: 17.8, src: 'icu' }]);
+  assert.deepEqual([gewogen(dir).kg, gewogen(dir).kgHist.at(-1)], [73.1, { from: '2026-12-24', kg: 73.1, fett: 17.8, src: 'icu' }]);
   I.werte[2] = tagWert('2026-12-24', 73.2, null, true);
   await lauf(dir);
   const stand = gewogen(dir);
@@ -636,16 +637,68 @@ test('Gewicht: Unsinniges kommt nicht an, und das aktuelle Gewicht ändert nur e
     tagWert('2026-12-10', 7.3, 18),
     tagWert('2026-12-11', 730, 18),
     tagWert('2026-12-12', 'viel', 18),
-    tagWert('2026-12-13', 73, 'x'),
-    tagWert('2026-12-14', 73, 99),
-    tagWert('kein Datum', 73, 18),
+    tagWert('2026-12-13', 73.1, 'x'),
+    tagWert('2026-12-14', 73.1, 99),
+    tagWert('2026-12-15', 73.2, 18),
+    tagWert('kein Datum', 73.1, 18),
     null
   ];
   await lauf(dir);
   assert.deepEqual(gewogen(dir), {
     kg: 71,
-    kgHist: [{ from: '2026-12-13', kg: 73, src: 'icu' }, { from: '2026-12-14', kg: 73, src: 'icu' }, { from: '2026-12-24', kg: 74 }] // prettier-ignore
+    kgHist: [{ from: '2026-12-15', kg: 73.2, fett: 18, src: 'icu' }, { from: '2026-12-24', kg: 74 }] // prettier-ignore
   });
+});
+// Intervals.icu trägt an Trainingstagen auch das Gewicht aus einem Profil ein, zum Beispiel aus dem bei Strava. Gemessen hat das niemand
+test('Gewicht aus einem Profil zählt nicht, und schon geholtes verschwindet', async () => {
+  const dir = ordner(),
+    profil = ['2026-11-10', '2026-12-05', '2026-12-22', '2026-12-24'].map(tag => tagWert(tag, tag < '2026-12' ? 69 : 70)),
+    geholt = profil.map(x => ({ from: x.id, kg: x.weight, src: 'icu' })),
+    hand = [
+      { from: '2026-11-17', kg: 70.35, fett: 15.1 },
+      { from: '2026-12-12', kg: 70.7, fett: 15.3 }
+    ];
+  I.werte = profil;
+  gewogen(dir, { kg: 71 });
+  let r = await lauf(dir);
+  assert.deepEqual(gewogen(dir), { kg: 71, kgHist: undefined }, 'nichts davon kommt an');
+  assert.match(r.status.gewichtMsg, /^Noch keine Messung von der Waage\. .*Gewicht und Körperfett/);
+  gewogen(dir, { kg: 70, kgHist: geholt });
+  await lauf(dir);
+  assert.deepEqual(gewogen(dir), { kg: 70, kgHist: [] }, 'das aktuelle Gewicht bleibt, auch wenn kein Eintrag übrig ist');
+  gewogen(dir, { kg: 70, kgHist: [...geholt, ...hand].sort((a, b) => (a.from < b.from ? -1 : 1)) });
+  await lauf(dir);
+  assert.deepEqual(gewogen(dir), { kg: 70.7, kgHist: hand }, 'es gilt wieder die letzte echte Messung');
+  I.werte = [...profil, tagWert(HEUTE, 70.45, 15.2)];
+  r = await lauf(dir);
+  assert.deepEqual(gewogen(dir), { kg: 70.5, kgHist: [...hand, { from: HEUTE, kg: 70.5, fett: 15.2, src: 'icu' }] });
+  assert.equal(r.status.gewichtMsg, 'Letzte Messung vom Fr 25.12.');
+});
+test('Gewicht aus einem Profil ersetzt keine Messung vom selben Tag', async () => {
+  const dir = ordner(),
+    morgens = { from: '2026-12-24', kg: 70.4, fett: 15.2, src: 'icu' };
+  gewogen(dir, {});
+  I.werte = [tagWert('2026-12-24', 70.35, 15.2)];
+  await lauf(dir);
+  assert.deepEqual(gewogen(dir), { kg: 70.4, kgHist: [morgens] });
+  I.werte = [tagWert('2026-12-24', 72, 15.2)]; // nach dem Training
+  let r = await lauf(dir);
+  assert.deepEqual(gewogen(dir), { kg: 70.4, kgHist: [morgens] });
+  assert.equal(r.status.gewichtMsg, 'Letzte Messung vom Do 24.12.');
+  // War das Training zuerst da, fehlt die Messung. Das steht dann auch da
+  I.werte.push(tagWert(HEUTE, 72, 15.4));
+  r = await lauf(dir);
+  assert.deepEqual(gewogen(dir), { kg: 70.4, kgHist: [morgens] });
+  assert.match(r.status.gewichtMsg, /^Das Gewicht vom Fr 25\.12\. zählt nicht: .*Profil.*„Fortschritt“/);
+  // Von Hand eingetragen gilt es, und das Körperfett kommt dazu
+  gewogen(dir, { kg: 70.6, kgHist: [morgens, { from: HEUTE, kg: 70.6 }] });
+  r = await lauf(dir);
+  assert.deepEqual(gewogen(dir), { kg: 70.6, kgHist: [morgens, { from: HEUTE, kg: 70.6, fett: 15.4 }] });
+  assert.equal(r.status.gewichtMsg, 'Letzte Messung vom Fr 25.12.');
+  // Dort gelöscht: Dann war die Messung falsch, und das Profilgewicht hält sie nicht
+  I.werte = [tagWert('2026-12-24', 72), tagWert(HEUTE, 72, 15.4)];
+  await lauf(dir);
+  assert.deepEqual(gewogen(dir), { kg: 70.6, kgHist: [{ from: HEUTE, kg: 70.6, fett: 15.4 }] });
 });
 
 /* ---------- Runden vom Gerät ---------- */
